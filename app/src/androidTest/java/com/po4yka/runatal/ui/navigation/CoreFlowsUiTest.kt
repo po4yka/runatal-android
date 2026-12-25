@@ -158,10 +158,9 @@ class CoreFlowsUiTest {
         composeRule.onNodeWithText("Packs").performClick()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Elder Voices")
         androidx.test.espresso.Espresso.closeSoftKeyboard()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Elder Voices").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Elder Voices").performClick()
+        val pack = hasText("Elder Voices") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(pack).fetchSemanticsNodes().size == 1 }
+        composeRule.onNode(pack).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("4 of 4 in Library", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
