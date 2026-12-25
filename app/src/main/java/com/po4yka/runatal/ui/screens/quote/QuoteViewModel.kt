@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,6 +72,16 @@ internal class QuoteViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<QuoteUiState>(QuoteUiState.Loading)
     val uiState: StateFlow<QuoteUiState> = _uiState.asStateFlow()
     private val localWordByWordOverride = MutableStateFlow<Boolean?>(null)
+    // Each explicit selection has its own identity, even for consecutive random requests.
+    private class Selection(val source: QuoteSurfaceSource)
+    private data class Refresh(
+        val selection: Selection,
+        val preferences: UserPreferences,
+        val wordByWord: Boolean?
+    )
+
+    private val selection = MutableStateFlow(Selection(QuoteSurfaceSource.DAILY))
+    private var displayedSelection: Selection? = null
     private var currentQuote: Quote? = null
     private var pendingScriptRead: Pair<Long, RunicScript>? = null
     private var displayedDay: java.time.LocalDate? = null
@@ -81,116 +92,80 @@ internal class QuoteViewModel @Inject constructor(
         // Observe preferences changes and keep quote rendering in sync.
         viewModelScope.launch {
             combine(
+                selection,
                 userPreferencesManager.userPreferencesFlow,
                 localWordByWordOverride,
                 quoteRepository.observeQuoteChanges().onStart { emit(Unit) }
-            ) { preferences, wordByWordOverride, _ ->
-                preferences to wordByWordOverride
+            ) { request, preferences, wordByWordOverride, _ ->
+                Refresh(request, preferences, wordByWordOverride)
             }.retryStorageFailures {
                 Log.w(TAG, "Quote observation interrupted. Retrying.", it)
                 _uiState.value = QuoteUiState.Error("Could not read the library. Retrying…")
-            }.collectLatest { (preferences, wordByWordOverride) ->
-                refreshObservedQuote(preferences, wordByWordOverride)
+            }.collectLatest { refresh ->
+                refreshObservedQuote(refresh)
             }
         }
     }
 
-    private suspend fun refreshObservedQuote(preferences: UserPreferences, wordByWordOverride: Boolean?) {
+    private suspend fun refreshObservedQuote(refresh: Refresh) {
+        val request = refresh.selection
+        if (request !== selection.value) return
+        latestPreferences = refresh.preferences
         try {
-            latestPreferences = preferences
-            currentQuote = currentQuote?.let { quoteRepository.getQuoteById(it.id) }
-            if (currentQuote == null) {
-                loadQuoteOfTheDay(preferences = preferences, showLoading = true)
+            val selected = if (displayedSelection === request) {
+                currentQuote?.let { quoteRepository.getQuoteById(it.id) }
             } else {
-                applyPreferencesToCurrentQuote(preferences, wordByWordOverride)
+                null
+            }
+            currentCoroutineContext().ensureActive()
+            if (request !== selection.value) return
+            if (selected == null) {
+                loadSelection(refresh)
+            } else {
+                applyPreferencesToCurrentQuote(selected, refresh)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IOException) {
-            _uiState.value = QuoteUiState.Error(e.message ?: "Failed to refresh quote")
+            reportFailure(request, e.message ?: "Failed to refresh quote")
         } catch (e: android.database.SQLException) {
             Log.e(TAG, "Cannot read quote", e)
-            _uiState.value = QuoteUiState.Error("Could not read the library")
+            reportFailure(request, "Could not read the library")
         } catch (e: IllegalStateException) {
-            _uiState.value = QuoteUiState.Error(e.message ?: "Invalid quote state")
+            reportFailure(request, e.message ?: "Invalid quote state")
         }
     }
 
-    /**
-     * Loads the quote of the day based on current preferences.
-     */
-    private suspend fun loadQuoteOfTheDay(
-        preferences: UserPreferences? = null,
-        showLoading: Boolean = true
-    ) {
+    private suspend fun reportFailure(request: Selection, message: String) {
+        currentCoroutineContext().ensureActive()
+        if (request === selection.value) _uiState.value = QuoteUiState.Error(message)
+    }
+
+    private suspend fun loadSelection(refresh: Refresh) {
         pendingScriptRead = null
-        if (showLoading) {
-            _uiState.update { QuoteUiState.Loading }
+        _uiState.value = QuoteUiState.Loading
+        // If Room removed the visible quote, fall back to Today instead of drawing another random one.
+        val source = if (refresh.selection === displayedSelection) {
+            QuoteSurfaceSource.DAILY
+        } else {
+            refresh.selection.source
         }
-
-        try {
-            val resolvedPreferences = preferences ?: userPreferencesManager.userPreferencesFlow.first()
-            val loadedQuoteSurface = loadQuoteSurfaceUseCase(
-                source = QuoteSurfaceSource.DAILY,
-                selectedScript = resolvedPreferences.selectedScript
-            )
-
-            if (loadedQuoteSurface != null) {
-                currentQuote = loadedQuoteSurface.quote
-                recentQuoteCandidates = loadedQuoteSurface.recentQuoteCandidates
-                emitSuccessState(loadedQuoteSurface.presentation, resolvedPreferences)
-            } else {
-                currentQuote = null
-                recentQuoteCandidates = emptyList()
-                _uiState.update { QuoteUiState.Empty }
-            }
-        } catch (e: IOException) {
-            _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load quote") }
-        } catch (e: android.database.SQLException) {
-            Log.e(TAG, "Cannot read quote", e)
-            _uiState.value = QuoteUiState.Error("Could not read the library")
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: IllegalStateException) {
-            _uiState.update { QuoteUiState.Error(e.message ?: "Invalid state") }
+        val loaded = loadQuoteSurfaceUseCase(source, refresh.preferences.selectedScript)
+        currentCoroutineContext().ensureActive()
+        if (refresh.selection !== selection.value) return
+        displayedSelection = refresh.selection
+        currentQuote = loaded?.quote
+        recentQuoteCandidates = loaded?.recentQuoteCandidates.orEmpty()
+        if (loaded == null) {
+            _uiState.value = QuoteUiState.Empty
+        } else {
+            emitSuccessState(loaded.presentation, refresh.preferences, refresh.wordByWord)
         }
     }
 
-    /**
-     * Gets a random quote instead of the daily quote.
-     */
+    /** Gets a random quote instead of the daily quote. */
     fun getRandomQuote() {
-        pendingScriptRead = null
-        viewModelScope.launch {
-            _uiState.update { QuoteUiState.Loading }
-
-            try {
-                val preferences = userPreferencesManager.userPreferencesFlow.first()
-                val loadedQuoteSurface = loadQuoteSurfaceUseCase(
-                    source = QuoteSurfaceSource.RANDOM,
-                    selectedScript = preferences.selectedScript
-                )
-
-                if (loadedQuoteSurface != null) {
-                    currentQuote = loadedQuoteSurface.quote
-                    recentQuoteCandidates = loadedQuoteSurface.recentQuoteCandidates
-                    emitSuccessState(loadedQuoteSurface.presentation, preferences)
-                } else {
-                    currentQuote = null
-                    recentQuoteCandidates = emptyList()
-                    _uiState.update { QuoteUiState.Empty }
-                }
-            } catch (e: IOException) {
-                _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load random quote") }
-            } catch (e: android.database.SQLException) {
-                Log.e(TAG, "Cannot read quote", e)
-                _uiState.value = QuoteUiState.Error("Could not read the library")
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: IllegalStateException) {
-                _uiState.update { QuoteUiState.Error(e.message ?: "Invalid state") }
-            }
-        }
+        selection.value = Selection(QuoteSurfaceSource.RANDOM)
     }
 
     /** Refreshes once when the visible screen observes a new local calendar date. */
@@ -204,37 +179,31 @@ internal class QuoteViewModel @Inject constructor(
      * Refreshes the current quote (reloads quote of the day).
      */
     fun refreshQuote() {
-        viewModelScope.launch {
-            loadQuoteOfTheDay(showLoading = true)
-        }
+        selection.value = Selection(QuoteSurfaceSource.DAILY)
     }
 
     /**
      * Toggles the favorite status of the current quote.
      */
-    @Suppress("SwallowedException") // Intentionally silent fail for non-critical favorite toggle
     fun toggleFavorite() {
+        val visible = _uiState.value as? QuoteUiState.Success ?: return
+        val request = displayedSelection
         viewModelScope.launch {
-            val currentState = _uiState.value
-            if (currentState is QuoteUiState.Success) {
-                try {
-                    val nextFavoriteState = !currentState.quote.isFavorite
-                    quoteRepository.toggleFavorite(
-                        currentState.quote.id,
-                        nextFavoriteState
-                    )
-                    if (currentQuote?.id != currentState.quote.id) return@launch
-                    currentQuote = currentState.quote.copy(isFavorite = nextFavoriteState)
-                    applyPreferencesToCurrentQuote(userPreferencesManager.userPreferencesFlow.first())
-                } catch (e: android.database.SQLException) {
-                    Log.e(TAG, "Could not refresh favorite", e)
-                } catch (_: IOException) {
-                    // Error toggling favorite, silently fail - non-critical operation
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: IllegalStateException) {
-                    // Invalid state, silently fail - non-critical operation
-                }
+            try {
+                val favorite = !visible.quote.isFavorite
+                quoteRepository.toggleFavorite(visible.quote.id, favorite)
+                val latest = _uiState.value as? QuoteUiState.Success ?: return@launch
+                if (selection.value !== request || latest.quote.id != visible.quote.id) return@launch
+                // The glyphs do not depend on the favorite flag. Keep the latest rendered snapshot.
+                val updated = latest.quote.copy(isFavorite = favorite)
+                currentQuote = updated
+                _uiState.value = latest.copy(quote = updated)
+            } catch (e: IOException) {
+                Log.e(TAG, "Could not save favorite", e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: IllegalStateException) {
+                Log.e(TAG, "Invalid favorite state", e)
             }
         }
     }
@@ -247,9 +216,9 @@ internal class QuoteViewModel @Inject constructor(
             val currentState = _uiState.value
             if (currentState is QuoteUiState.Success) {
                 try {
+                    val request = displayedSelection
                     quoteRepository.deleteUserQuote(currentState.quote.id)
-                    currentQuote = null
-                    loadQuoteOfTheDay(showLoading = true)
+                    if (selection.value === request && currentQuote?.id == currentState.quote.id) refreshQuote()
                 } catch (e: IOException) {
                     Log.e(TAG, "IO error deleting quote", e)
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -266,13 +235,13 @@ internal class QuoteViewModel @Inject constructor(
      */
     fun updateSelectedScript(script: RunicScript) {
         val visible = _uiState.value as? QuoteUiState.Success ?: return
-        val selection = visible.quote.id to script
-        pendingScriptRead = selection.takeIf { visible.selectedScript != script }
+        val scriptRead = visible.quote.id to script
+        pendingScriptRead = scriptRead.takeIf { visible.selectedScript != script }
         viewModelScope.launch {
             try {
                 userPreferencesManager.updateSelectedScript(script)
             } catch (exception: IOException) {
-                if (pendingScriptRead === selection) pendingScriptRead = null
+                if (pendingScriptRead === scriptRead) pendingScriptRead = null
                 Log.e(TAG, "Failed to save the selected script", exception)
             }
         }
@@ -298,17 +267,17 @@ internal class QuoteViewModel @Inject constructor(
         }
     }
 
-    private suspend fun applyPreferencesToCurrentQuote(
-        preferences: UserPreferences,
-        wordByWordOverride: Boolean? = localWordByWordOverride.value
-    ) {
-        val quote = currentQuote ?: return
+    private suspend fun applyPreferencesToCurrentQuote(quote: Quote, refresh: Refresh) {
+        val preferences = refresh.preferences
         val presentation = buildQuotePresentationUseCase(
             quote = quote,
             selectedScript = preferences.selectedScript,
             recentQuoteCandidates = recentQuoteCandidates
         )
-        emitSuccessState(presentation, preferences, wordByWordOverride)
+        currentCoroutineContext().ensureActive()
+        if (refresh.selection !== selection.value) return
+        currentQuote = quote
+        emitSuccessState(presentation, preferences, refresh.wordByWord)
         // Only a user selection that reached the visible quote counts as a new reading.
         val pending = pendingScriptRead ?: return
         if (pending.first != quote.id) {
@@ -325,10 +294,10 @@ internal class QuoteViewModel @Inject constructor(
         }
     }
 
-    private suspend fun emitSuccessState(
+    private fun emitSuccessState(
         presentation: QuotePresentation,
         preferences: UserPreferences,
-        wordByWordOverride: Boolean? = localWordByWordOverride.value
+        wordByWordOverride: Boolean?
     ) {
         val wordByWordEnabled = wordByWordOverride ?: preferences.wordByWordTransliterationEnabled
         val updatedRecent = presentation.recentQuotes.map { item ->
