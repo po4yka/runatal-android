@@ -13,7 +13,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,13 +50,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
@@ -84,29 +93,23 @@ import androidx.navigationevent.NavigationEvent
 @Composable
 fun NavGraph(
     backStack: MutableList<NavKey>,
-    hasCompletedOnboarding: Boolean?,
+    hasCompletedOnboarding: Boolean,
     selectedScript: RunicScript,
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) {
-    // Keep the saved stack intact and defer navigation until the persisted startup decision is known.
-    if (hasCompletedOnboarding == null) return
-
-    val currentRoute = backStack.lastOrNull() ?: QuoteRoute
-    val showBottomBar = currentRoute is QuoteRoute || currentRoute is QuoteListRoute ||
-        currentRoute is CreateRoute || currentRoute is SettingsRoute
+    val currentRoute = backStack.lastOrNull()
+    val requiredRoot = startupRoot(currentRoute, hasCompletedOnboarding)
+    if (requiredRoot != null) {
+        // Do not compose Today (and record a read) before onboarding is complete.
+        LaunchedEffect(requiredRoot) { switchTopLevelRoute(backStack, requiredRoot) }
+        return
+    }
+    val route = requireNotNull(currentRoute)
+    val showNavigation = destinations.any { it.route == route }
+    val useRail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp }
     val reducedMotion = LocalReduceMotion.current
     val motion = RunicExpressiveTheme.motion
-
-    LaunchedEffect(hasCompletedOnboarding, currentRoute) {
-        if (hasCompletedOnboarding == false && currentRoute !is OnboardingRoute) {
-            backStack.clear()
-            backStack.add(OnboardingRoute)
-        } else if (hasCompletedOnboarding == true && currentRoute is OnboardingRoute) {
-            backStack.clear()
-            backStack.add(QuoteRoute)
-        }
-    }
 
     val bottomBarDuration = motion.duration(
         reducedMotion = reducedMotion,
@@ -116,56 +119,99 @@ fun NavGraph(
     Scaffold(
         bottomBar = {
             AnimatedVisibility(
-                visible = showBottomBar,
+                visible = showNavigation && !useRail,
                 enter = bottomBarEnterTransition(reducedMotion, bottomBarDuration),
                 exit = bottomBarExitTransition(reducedMotion, bottomBarDuration)
             ) {
-                TopLevelBottomBar(currentRoute = currentRoute, backStack = backStack)
+                TopLevelBottomBar(currentRoute = route, backStack = backStack)
             }
         }
     ) { paddingValues ->
-        NavDisplay(
-            backStack = backStack,
-            onBack = { backStack.removeLastOrNull() },
-            modifier = Modifier
-                .padding(paddingValues)
-                .consumeWindowInsets(paddingValues)
-                .testTag("nav_content"),
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator()
-            ),
-            transitionSpec = {
-                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = true)
-            },
-            popTransitionSpec = {
-                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = false)
-            },
-            predictivePopTransitionSpec = { swipeEdge ->
-                val duration = motion.duration(
-                    reducedMotion = reducedMotion,
-                    base = motion.shortDurationMillis
-                )
-                if (duration == 0) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    val fromRight = swipeEdge == NavigationEvent.EDGE_RIGHT
-                    val direction = if (fromRight) {
-                        slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Right)
-                    } else {
-                        slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Left)
-                    }
-                    direction.first(duration, motion.standardEasing) togetherWith
-                        direction.second(duration, motion.standardEasing)
-                }
-            },
-            entryProvider = navEntryProvider(
+        Row(Modifier.padding(paddingValues).consumeWindowInsets(paddingValues)) {
+            if (showNavigation && useRail) {
+                TopLevelRail(route, backStack)
+            }
+            NavDisplay(
                 backStack = backStack,
-                selectedScript = selectedScript,
-                onSelectOnboardingStyle = onSelectOnboardingStyle,
-                onCompleteOnboarding = onCompleteOnboarding
+                onBack = { backStack.popDetail(route) },
+                modifier = Modifier.weight(1f).testTag("nav_content"),
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator()
+                ),
+                transitionSpec = {
+                    sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = true)
+                },
+                popTransitionSpec = {
+                    sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = false)
+                },
+                predictivePopTransitionSpec = { swipeEdge ->
+                    val duration = motion.duration(
+                        reducedMotion = reducedMotion,
+                        base = motion.shortDurationMillis
+                    )
+                    if (duration == 0) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val fromRight = swipeEdge == NavigationEvent.EDGE_RIGHT
+                        val direction = if (fromRight) {
+                            slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Right)
+                        } else {
+                            slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Left)
+                        }
+                        direction.first(duration, motion.standardEasing) togetherWith
+                            direction.second(duration, motion.standardEasing)
+                    }
+                },
+                entryProvider = navEntryProvider(
+                    backStack = backStack,
+                    selectedScript = selectedScript,
+                    onSelectOnboardingStyle = onSelectOnboardingStyle,
+                    onCompleteOnboarding = onCompleteOnboarding
+                )
             )
-        )
+        }
+    }
+}
+
+internal fun startupRoot(current: NavKey?, completed: Boolean): NavKey? = when {
+    !completed && current != OnboardingRoute -> OnboardingRoute
+    completed && (current == null || current == OnboardingRoute) -> QuoteRoute
+    else -> null
+}
+
+internal fun MutableList<NavKey>.popDetail(expected: NavKey) {
+    if (size > 1 && last() == expected) removeAt(lastIndex)
+}
+
+internal fun MutableList<NavKey>.pushDetail(route: NavKey) {
+    if (lastOrNull() != route) add(route)
+}
+
+private val destinations = listOf(
+    TopLevelDestination("Today", Icons.Default.AutoAwesome, QuoteRoute, "tab_today"),
+    TopLevelDestination("Library", Icons.AutoMirrored.Filled.MenuBook, QuoteListRoute, "tab_library"),
+    TopLevelDestination("Create", Icons.Default.EditNote, CreateRoute, "tab_create"),
+    TopLevelDestination("Settings", Icons.Default.Settings, SettingsRoute, "tab_settings")
+)
+
+@Composable
+private fun TopLevelRail(currentRoute: NavKey, backStack: MutableList<NavKey>) {
+    NavigationRail(
+        modifier = Modifier.testTag("navigation_rail"),
+        windowInsets = WindowInsets(0, 0, 0, 0)
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+            destinations.forEach { destination ->
+                NavigationRailItem(
+                    modifier = Modifier.testTag(destination.testTag),
+                    selected = currentRoute == destination.route,
+                    onClick = { switchTopLevelRoute(backStack, destination.route) },
+                    icon = { Icon(destination.icon, contentDescription = null) },
+                    label = { Text(destination.label) }
+                )
+            }
+        }
     }
 }
 
@@ -174,17 +220,12 @@ private fun TopLevelBottomBar(
     currentRoute: NavKey,
     backStack: MutableList<NavKey>
 ) {
-    val destinations = listOf(
-        TopLevelDestination("Today", Icons.Default.AutoAwesome, QuoteRoute, "tab_today"),
-        TopLevelDestination("Library", Icons.AutoMirrored.Filled.MenuBook, QuoteListRoute, "tab_library"),
-        TopLevelDestination("Create", Icons.Default.EditNote, CreateRoute, "tab_create"),
-        TopLevelDestination("Settings", Icons.Default.Settings, SettingsRoute, "tab_settings")
-    )
     val navigationPadding = WindowInsets.navigationBars.asPaddingValues()
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(
                 start = 10.dp,
                 end = 10.dp,
@@ -194,7 +235,7 @@ private fun TopLevelBottomBar(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = RunicExpressiveTheme.shapes.panel,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 0.dp,
             shadowElevation = 2.dp
@@ -202,6 +243,7 @@ private fun TopLevelBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .selectableGroup()
                     .padding(horizontal = 10.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -210,7 +252,7 @@ private fun TopLevelBottomBar(
                     TopLevelBottomBarItem(
                         label = destination.label,
                         icon = destination.icon,
-                        selected = currentRoute::class == destination.route::class,
+                        selected = currentRoute == destination.route,
                         modifier = Modifier
                             .weight(1f)
                             .testTag(destination.testTag),
@@ -232,17 +274,16 @@ private fun TopLevelBottomBarItem(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp)
-            .semantics { contentDescription = label },
+            .clip(RunicExpressiveTheme.shapes.segment)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(width = 56.dp, height = 32.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RunicExpressiveTheme.shapes.pill)
                 .background(
                     if (selected) {
                         MaterialTheme.colorScheme.secondaryContainer
@@ -315,9 +356,9 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
 ) {
     entry<QuoteRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteScreen(
-            onNavigateToHistory = { backStack.add(ReadingHistoryRoute) },
+            onNavigateToHistory = { backStack.pushDetail(ReadingHistoryRoute) },
             onNavigateToShare = { quoteId ->
-                backStack.add(ShareRoute(quoteId = quoteId))
+                backStack.pushDetail(ShareRoute(quoteId = quoteId))
             },
             onBrowseLibrary = {
                 switchTopLevelRoute(backStack, QuoteListRoute)
@@ -327,46 +368,46 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
     entry<SettingsRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         SettingsScreen(
             onNavigateToNotifications = {
-                backStack.add(NotificationSettingsRoute)
+                backStack.pushDetail(NotificationSettingsRoute)
             },
-            onNavigateToAbout = { backStack.add(AboutRoute) },
-            onNavigateToProfile = { backStack.add(ProfileRoute) },
-            onNavigateToReferences = { backStack.add(ReferencesRoute) },
-            onNavigateToTranslation = { backStack.add(TranslationRoute) },
-            onNavigateToPacks = { backStack.add(PacksRoute) }
+            onNavigateToAbout = { backStack.pushDetail(AboutRoute) },
+            onNavigateToProfile = { backStack.pushDetail(ProfileRoute) },
+            onNavigateToReferences = { backStack.pushDetail(ReferencesRoute) },
+            onNavigateToTranslation = { backStack.pushDetail(TranslationRoute) },
+            onNavigateToPacks = { backStack.pushDetail(PacksRoute) }
         )
     }
     entry<QuoteListRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteListScreen(
             onNavigateToAddQuote = {
-                backStack.add(AddEditQuoteRoute())
+                backStack.pushDetail(AddEditQuoteRoute())
             },
             onNavigateToEditQuote = { quoteId ->
-                backStack.add(AddEditQuoteRoute(quoteId = quoteId))
+                backStack.pushDetail(AddEditQuoteRoute(quoteId = quoteId))
             },
             onNavigateToShare = { quoteId ->
-                backStack.add(ShareRoute(quoteId = quoteId))
+                backStack.pushDetail(ShareRoute(quoteId = quoteId))
             },
             onNavigateToArchive = {
-                backStack.add(ArchiveRoute)
+                backStack.pushDetail(ArchiveRoute)
             },
             onNavigateToPacks = {
-                backStack.add(PacksRoute)
+                backStack.pushDetail(PacksRoute)
             }
         )
     }
     entry<CreateRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         CreateScreen(
-            onCreateQuote = { backStack.add(AddEditQuoteRoute()) },
-            onBrowsePacks = { backStack.add(PacksRoute) },
-            onOpenTranslation = { backStack.add(TranslationRoute) }
+            onCreateQuote = { backStack.pushDetail(AddEditQuoteRoute()) },
+            onBrowsePacks = { backStack.pushDetail(PacksRoute) },
+            onOpenTranslation = { backStack.pushDetail(TranslationRoute) }
         )
     }
     entry<PacksRoute> {
         PacksScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
+            onNavigateBack = { backStack.popDetail(PacksRoute) },
             onNavigateToPackDetail = { packId ->
-                backStack.add(PackDetailRoute(packId))
+                backStack.pushDetail(PackDetailRoute(packId))
             }
         )
     }
@@ -379,87 +420,85 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
     entry<AddEditQuoteRoute> { route ->
         AddEditQuoteScreen(
             quoteId = route.quoteId,
-            onNavigateBack = { backStack.removeLastOrNull() },
+            onNavigateBack = { backStack.popDetail(route) },
             onViewLibrary = {
-                backStack.clear()
-                backStack.add(QuoteListRoute)
+                switchTopLevelRoute(backStack, QuoteListRoute)
             }
         )
     }
     entry<PackDetailRoute> { route ->
         PackDetailScreen(
             packId = route.packId,
-            onNavigateBack = { backStack.removeLastOrNull() },
+            onNavigateBack = { backStack.popDetail(route) },
             onViewLibrary = {
-                backStack.clear()
-                backStack.add(QuoteListRoute)
+                switchTopLevelRoute(backStack, QuoteListRoute)
             }
         )
     }
     entry<ArchiveRoute> {
         ArchiveScreen(
-            onNavigateBack = { backStack.removeLastOrNull() }
+            onNavigateBack = { backStack.popDetail(ArchiveRoute) }
         )
     }
     entry<ReferencesRoute> {
         ReferencesScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
+            onNavigateBack = { backStack.popDetail(ReferencesRoute) },
             onNavigateToRuneDetail = { runeId ->
-                backStack.add(RuneDetailRoute(runeId))
+                backStack.pushDetail(RuneDetailRoute(runeId))
             }
         )
     }
     entry<RuneDetailRoute> { route ->
         RuneDetailScreen(
             runeId = route.runeId,
-            onNavigateBack = { backStack.removeLastOrNull() }
+            onNavigateBack = { backStack.popDetail(route) }
         )
     }
     entry<ShareRoute> { route ->
         ShareScreen(
             quoteId = route.quoteId,
-            onNavigateBack = { backStack.removeLastOrNull() }
+            onNavigateBack = { backStack.popDetail(route) }
         )
     }
     entry<TranslationRoute> {
         TranslationScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
-            onNavigateToAccuracyContext = { backStack.add(TranslationAccuracyRoute) }
+            onNavigateBack = { backStack.popDetail(TranslationRoute) },
+            onNavigateToAccuracyContext = { backStack.pushDetail(TranslationAccuracyRoute) }
         )
     }
     entry<TranslationAccuracyRoute> {
         TranslationAccuracyScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
-            onNavigateToReferences = { backStack.add(ReferencesRoute) }
+            onNavigateBack = { backStack.popDetail(TranslationAccuracyRoute) },
+            onNavigateToReferences = { backStack.pushDetail(ReferencesRoute) }
         )
     }
     entry<ReadingHistoryRoute> {
         ReadingHistoryScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
-            onShareQuote = { backStack.add(ShareRoute(it)) }
+            onNavigateBack = { backStack.popDetail(ReadingHistoryRoute) },
+            onShareQuote = { backStack.pushDetail(ShareRoute(it)) }
         )
     }
     entry<SavedRunesRoute> {
         SavedRunesScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
-            onSelectRune = { backStack.add(RuneDetailRoute(it)) }
+            onNavigateBack = { backStack.popDetail(SavedRunesRoute) },
+            onSelectRune = { backStack.pushDetail(RuneDetailRoute(it)) }
         )
     }
     entry<ProfileRoute> {
         ProfileScreen(
-            onNavigateBack = { backStack.removeLastOrNull() },
-            onNavigateToHistory = { backStack.add(ReadingHistoryRoute) },
-            onNavigateToSavedRunes = { backStack.add(SavedRunesRoute) }
+            onNavigateBack = { backStack.popDetail(ProfileRoute) },
+            onNavigateToHistory = { backStack.pushDetail(ReadingHistoryRoute) },
+            onNavigateToSavedRunes = { backStack.pushDetail(SavedRunesRoute) }
         )
     }
     entry<NotificationSettingsRoute> {
         NotificationSettingsScreen(
-            onNavigateBack = { backStack.removeLastOrNull() }
+            onNavigateBack = { backStack.popDetail(NotificationSettingsRoute) }
         )
     }
     entry<AboutRoute> {
         AboutScreen(
-            onNavigateBack = { backStack.removeLastOrNull() }
+            onNavigateBack = { backStack.popDetail(AboutRoute) }
         )
     }
 }
