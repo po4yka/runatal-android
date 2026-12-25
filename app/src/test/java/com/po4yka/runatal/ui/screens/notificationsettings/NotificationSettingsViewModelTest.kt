@@ -135,4 +135,27 @@ class NotificationSettingsViewModelTest {
         }
     }
 
+
+    @Test
+    fun `screen recovers after the preferences store becomes readable`() = runTest {
+        var reads = 0
+        every { userPreferencesManager.notificationPreferencesFlow } returns kotlinx.coroutines.flow.flow {
+            if (++reads == 1) throw java.io.IOException("disk")
+            emit(preferencesFlow.value)
+        }
+        val publisher = mockk<NotificationPublisher>()
+        every { publisher.access } returns MutableStateFlow(
+            NotificationAccess(true, true, NotificationKind.entries.toSet())
+        )
+        val model = NotificationSettingsViewModel(userPreferencesManager, publisher)
+        model.uiState.test {
+            awaitItem()
+            assertThat(awaitItem().errorMessage).isEqualTo("Notification settings unavailable")
+            advanceUntilIdle()
+            val state = awaitItem()
+            assertThat(state.errorMessage).isNull()
+            assertThat(state.dailyQuote).isFalse()
+            assertThat(state.permissionGranted).isTrue()
+        }
+    }
 }

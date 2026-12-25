@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,11 +33,11 @@ internal class NotificationSettingsViewModel @Inject constructor(
             access.permissionGranted, access.appEnabled,
             access.allows(NotificationKind.DAILY), access.allows(NotificationKind.STREAK),
             access.allows(NotificationKind.PACKS), errorMessage = error)
-    }.catch { exception ->
-        if (exception is IOException) {
-            emit(NotificationSettingsUiState(errorMessage = "Notification settings unavailable"))
-        }
-        else throw exception
+    }.retryWhen { exception, _ ->
+        if (exception !is IOException) return@retryWhen false
+        emit(NotificationSettingsUiState(errorMessage = "Notification settings unavailable"))
+        delay(READ_RETRY_MS)
+        true
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), NotificationSettingsUiState())
 
     fun refreshSystemAccess() { publisher.refreshAccess() }
@@ -89,3 +90,5 @@ data class NotificationSettingsUiState(
         else -> "Requested · Allowed by Android"
     }
 }
+
+private const val READ_RETRY_MS = 2_000L
