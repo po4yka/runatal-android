@@ -18,7 +18,9 @@ import com.po4yka.runatal.domain.transliteration.TransliterationFactory
 import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -43,6 +45,32 @@ class ResolveQuoteRenderingUseCaseTest {
         }
         coVerify(exactly = 0) { repository.getCachedTranslation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { repository.translateAndCache(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `direct output only computes extra glyphs to distinguish a legacy Younger default`() = runTest {
+        val observed = mockk<TransliterationFactory>()
+        every { observed.transliterateWordByWord(any(), any(), any()) } answers {
+            factory.transliterateWordByWord(firstArg(), secondArg(), thirdArg())
+        }
+        val render = ResolveQuoteRenderingUseCase(observed, repository)
+        val younger = RunicScript.YOUNGER_FUTHARK
+        val short = source.copy(renderingYoungerVariant = YoungerFutharkVariant.SHORT_TWIG)
+        val matches = factory.transliterate(source.textLatin, younger, YoungerFutharkVariant.SHORT_TWIG)
+        val legacy = factory.transliterate(source.textLatin, younger)
+
+        assertThat(render(short.copy(runicElder = "custom"), RunicScript.ELDER_FUTHARK).glyphOutput)
+            .isEqualTo("custom")
+        assertThat(render(short.copy(runicCirth = "custom"), RunicScript.CIRTH).glyphOutput).isEqualTo("custom")
+        assertThat(render(source.copy(runicYounger = "custom"), younger).glyphOutput).isEqualTo("custom")
+        assertThat(render(short, younger).glyphOutput).isEqualTo(matches)
+        assertThat(render(short.copy(runicYounger = matches), younger).glyphOutput).isEqualTo(matches)
+        verify(exactly = 0) { observed.transliterate(any(), any(), any()) }
+
+        every { observed.transliterate(source.textLatin, younger) } returns legacy
+        assertThat(render(short.copy(runicYounger = legacy), younger).glyphOutput).isEqualTo(matches)
+        assertThat(render(short.copy(runicYounger = "custom"), younger).glyphOutput).isEqualTo("custom")
+        verify(exactly = 2) { observed.transliterate(source.textLatin, younger) }
     }
 
     @Test

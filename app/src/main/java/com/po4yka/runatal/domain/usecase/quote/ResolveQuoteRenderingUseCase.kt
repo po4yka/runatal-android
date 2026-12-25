@@ -9,6 +9,7 @@ import com.po4yka.runatal.domain.translation.HistoricalStage
 import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.translation.TranslationResolutionStatus
 import com.po4yka.runatal.domain.translation.TranslationResult
+import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
 import com.po4yka.runatal.domain.translation.label
 import com.po4yka.runatal.domain.translation.stitchTokens
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
@@ -35,8 +36,11 @@ internal class ResolveQuoteRenderingUseCase @Inject constructor(
             RunicScript.YOUNGER_FUTHARK -> quote.runicYounger
             RunicScript.CIRTH -> quote.runicCirth
         }
-        val defaultGlyphs = transliterationFactory.transliterate(quote.textLatin, script)
-        val custom = !stored.isNullOrBlank() && stored != generated.fullText && stored != defaultGlyphs
+        // Only a non-default Younger selection can have a different legacy default rendering.
+        val checkLegacyDefault = script == RunicScript.YOUNGER_FUTHARK &&
+            quote.renderingYoungerVariant != YoungerFutharkVariant.DEFAULT
+        val custom = !stored.isNullOrBlank() && stored != generated.fullText &&
+            (!checkLegacyDefault || stored != transliterationFactory.transliterate(quote.textLatin, script))
         return ResolvedQuoteRendering(
             glyphOutput = if (custom) stored.orEmpty() else generated.fullText,
             wordBreakdown = if (custom) emptyList() else generated.wordPairs,
