@@ -65,9 +65,9 @@ the Gradle distribution is pinned in [`gradle/wrapper/gradle-wrapper.properties`
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Android Studio with support for Android Gradle Plugin 9.4 and Android 17
+- Android Studio with support for Android Gradle Plugin 9.5 and Android 17
 - JDK 21 to run Gradle (Java/Kotlin bytecode targets Java 17)
-- Android SDK Platform 37 (Android 17) and build tools
+- Android SDK Platform 37.2 (Android 17) and build tools
 - Android 8.0 Oreo (API 26) or newer device/emulator to run the app
 - Git
 

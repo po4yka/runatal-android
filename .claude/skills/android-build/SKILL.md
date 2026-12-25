@@ -33,7 +33,7 @@ description: "Project-specific build, test, lint, and CI commands for the Runata
 ## Key Build Facts
 
 - **Single module**: `:app` only
-- **SDK**: minSdk 26, targetSdk 36, compileSdk 36
+- **SDK**: minSdk 26, targetSdk 37, compileSdk 37.2
 - **JDK**: 17 (set in `gradle-daemon-jvm.properties`)
 - **Gradle**: 9.3.1 with configuration cache enabled
 - **Kotlin**: 2.3.10, Compose BOM 2026.02.01
