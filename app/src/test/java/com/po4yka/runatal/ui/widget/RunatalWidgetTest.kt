@@ -28,6 +28,15 @@ import org.junit.Test
 class RunatalWidgetTest {
 
     @Test
+    fun `compact captions reserve the available width for the source before attribution`() {
+        val author = "A long attribution".repeat(6)
+        assertThat(WidgetCaption("Source", author).compactText()).isEqualTo("Source — $author")
+        assertThat(WidgetCaption("Source", "").compactText()).isEqualTo("Source")
+        assertThat(CompactWidgetMetrics.captionLines(56)).isEqualTo(1)
+        assertThat(CompactWidgetMetrics.captionLines(72)).isEqualTo(2)
+    }
+
+    @Test
     fun `resizing an open widget loads the new size before any preference refresh`() = runTest {
         val context = mockk<Context>()
         val id = mockk<GlanceId>()

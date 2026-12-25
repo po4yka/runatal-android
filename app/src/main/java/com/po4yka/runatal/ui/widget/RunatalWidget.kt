@@ -218,7 +218,12 @@ class RunatalWidget() : GlanceAppWidget() {
                         height = CompactWidgetMetrics.RUNES.dp
                     )
                     Spacer(modifier = GlanceModifier.height(CompactWidgetMetrics.LINE_GAP.dp))
-                    CaptionLine(state, caption)
+                    Text(
+                        text = caption.compactText(),
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        style = TextStyle(color = widgetColor(state.palette.onSurfaceVariant), fontSize = 12.sp),
+                        maxLines = CompactWidgetMetrics.captionLines(LocalSize.current.height.value.toInt())
+                    )
                 }
             }
         }
@@ -743,6 +748,10 @@ internal fun widgetQuoteContent(
 private const val CARD_BORDER = 1
 
 /** Share the available width between the compact layout and the bitmap renderer. */
+/** The author follows the source so that ellipsis always preserves the source first. */
+internal fun WidgetCaption.compactText(): String =
+    listOf(latinText, author).filter { it.isNotBlank() }.joinToString(" — ")
+
 internal object CompactWidgetMetrics {
     const val OUTER = 4
     const val HORIZONTAL = 8
@@ -752,6 +761,11 @@ internal object CompactWidgetMetrics {
     const val RUNES = 18
     const val LINE_GAP = 2
     const val SIDE_SPACE = 2 * (OUTER + CARD_BORDER + HORIZONTAL) + BADGE + GAP
+    private const val CAPTION_LINE_HEIGHT = 16
+
+    fun captionLines(height: Int): Int =
+        ((height - VERTICAL_SPACE - RUNES - LINE_GAP) / CAPTION_LINE_HEIGHT).coerceIn(1, 2)
+
     const val VERTICAL_SPACE = 2 * (OUTER + CARD_BORDER + VERTICAL)
 }
 
