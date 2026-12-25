@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -107,7 +106,7 @@ fun NavGraph(
     }
     val route = requireNotNull(currentRoute)
     val showNavigation = destinations.any { it.route == route }
-    val useRail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp }
+    val useRail = LocalWindowInfo.current.containerDpSize.width >= 600.dp
     val reducedMotion = LocalReduceMotion.current
     val motion = RunicExpressiveTheme.motion
 
