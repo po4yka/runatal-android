@@ -70,7 +70,7 @@ Two line-coverage gates run in `check` and in CI. Both count JVM unit tests only
 - `release-check` builds the APK and AAB, checks the versions and tests signing with a temporary key.
 - `test` runs the unit tests and both coverage gates.
 - `instrumented-test` runs on an emulator on Ubuntu for pull requests, `main` and manual runs. It fails if a test is skipped. It also uploads the merged coverage to Codecov.
-- The dependency review only informs. A finding does not fail the job.
+- Unresolved debug dependencies fail the job. Pull requests must also pass dependency review at high severity.
 
 ## Troubleshooting
 
