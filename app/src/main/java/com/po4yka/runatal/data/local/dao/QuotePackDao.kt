@@ -104,7 +104,7 @@ interface QuotePackDao : PackContentMutations {
 interface PackContentMutations {
     /** Reuses identical library content, including favorite, user and shared quotes. */
     @Query("SELECT * FROM quotes WHERE textLatin=:text AND author=:author " +
-        "ORDER BY CASE WHEN canonicalKey=:key THEN 0 ELSE 1 END, id LIMIT 1")
+        "ORDER BY CASE WHEN canonicalKey=:key THEN 0 WHEN lifecycleState='ACTIVE' THEN 1 ELSE 2 END, id LIMIT 1")
     suspend fun findContent(text: String, author: String, key: String): QuoteEntity?
 
     /** Inserts pack-owned canonical content without replacing any existing row. */

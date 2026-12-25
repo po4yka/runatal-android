@@ -136,6 +136,23 @@ class QuotePackContentDatabaseTest {
     }
 
     @Test
+    fun `installation prefers an active user copy over an older hidden copy`() = runTest {
+        val quotes = database.quoteDao()
+        val content = QuotePackSeedData.getPackQuotes(1L)
+        val user = content.first().copy(canonicalKey = null, isUserCreated = true)
+        val hidden = quotes.insert(user.copy(lifecycleState = "HIDDEN"))
+        val active = quotes.insert(user)
+        repository.seedIfNeeded()
+
+        val installed = repository.setLibraryMembership(1L, true)
+
+        assertThat(installed.quoteCount).isEqualTo(content.size)
+        assertThat(quotes.installedPackIds(active)).containsExactly(1L)
+        assertThat(quotes.installedPackIds(hidden)).isEmpty()
+        assertThat(database.archivedQuoteDao().getRetainedById(hidden)?.lifecycleState).isEqualTo("HIDDEN")
+    }
+
+    @Test
     fun `content collision rolls back earlier inserted quotes joins and membership flag`() = runTest {
         repository.seedIfNeeded()
         val collision = QuotePackSeedData.getPackQuotes(1L)[2].copy(textLatin = "Preserve changed content")
