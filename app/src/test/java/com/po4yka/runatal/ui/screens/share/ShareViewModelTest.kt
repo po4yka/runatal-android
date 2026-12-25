@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.share
 
+import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
@@ -68,15 +69,33 @@ class ShareViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val history = mockk<ReadingHistoryRepository>(relaxed = true)
+
+    @Test
+    fun `preview does not count as a reading and reader records actual script`() = runTest {
+        coEvery { quoteRepository.getQuoteById(7L) } returns testQuote
+        val reader = createViewModel(7L, routeScript = RunicScript.CIRTH, showOriginal = false)
+        advanceUntilIdle()
+        assertThat((reader.uiState.value as ShareUiState.Success).showOriginal).isFalse()
+        coVerify(exactly = 0) { history.recordRead(any(), any()) }
+        reader.recordReading()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { history.recordRead(7L, RunicScript.CIRTH) }
+    }
+
     private fun createViewModel(
         quoteId: Long = 0L,
         translationRepository: TranslationRepository = NoOpTranslationRepository,
         routeScript: RunicScript? = null,
-        script: RunicScript = RunicScript.DEFAULT
+        script: RunicScript = RunicScript.DEFAULT,
+        showOriginal: Boolean = true
     ): ShareViewModel {
         val preferences = mockk<UserPreferencesManager>()
-        every { preferences.userPreferencesFlow } returns flowOf(UserPreferences(selectedScript = script))
+        every { preferences.userPreferencesFlow } returns flowOf(
+            UserPreferences(selectedScript = script, showTransliteration = showOriginal)
+        )
         return ShareViewModel(
+            history = history,
             quoteRepository = quoteRepository,
             quoteId = quoteId,
             script = routeScript,

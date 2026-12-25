@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.screens.share
 
+import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
+import com.po4yka.runatal.domain.repository.tryRecordRead
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,6 +41,7 @@ internal class ShareViewModel @AssistedInject constructor(
     @Assisted private val quoteId: Long,
     private val buildQuotePresentationUseCase: BuildQuotePresentationUseCase,
     private val userPreferencesManager: UserPreferencesRepository,
+    private val history: ReadingHistoryRepository,
     @Assisted script: RunicScript? = null
 ) : ViewModel() {
 
@@ -81,6 +84,16 @@ internal class ShareViewModel @AssistedInject constructor(
         scriptChoice.value = script
     }
 
+    /** Only a visible reader counts. Share previews use the same rendering without this event. */
+    fun recordReading() {
+        val content = (_uiState.value as? ShareUiState.Success)?.content ?: return
+        viewModelScope.launch {
+            if (!history.tryRecordRead(content.quote.id, content.script)) {
+                messages.send("Could not save this reading.")
+            }
+        }
+    }
+
     /** Save the visible quote without changing the reading selection. */
     fun toggleSaved() {
         val quote = (_uiState.value as? ShareUiState.Success)?.content?.quote ?: return
@@ -116,7 +129,10 @@ internal class ShareViewModel @AssistedInject constructor(
                 try {
                     val quote = quoteRepository.getQuoteById(quoteId)
                     _uiState.value = if (quote == null) ShareUiState.Error("Quote not found")
-                        else ShareUiState.Success(resolveShareQuote(quote, preferences))
+                        else ShareUiState.Success(
+                            resolveShareQuote(quote, preferences), preferences.showTransliteration,
+                            preferences.wordByWordTransliterationEnabled
+                        )
                 } catch (e: android.database.SQLException) {
                     Log.e(TAG, "Cannot read shared quote", e)
                     _uiState.value = ShareUiState.Error("Could not read the library")
@@ -165,7 +181,11 @@ sealed interface ShareUiState {
     data object Loading : ShareUiState
 
     /** Quote loaded successfully. */
-    data class Success(val content: QuoteShareContent) : ShareUiState
+    data class Success(
+        val content: QuoteShareContent,
+        val showOriginal: Boolean,
+        val readByWord: Boolean
+    ) : ShareUiState
 
     /** An error occurred while loading the quote. */
     data class Error(val message: String) : ShareUiState

@@ -7,7 +7,7 @@
     <string name="settings_show_transliteration_title">Show original</string>
     <string name="settings_show_transliteration_subtitle">Show the original text below the runes</string>
     <string name="settings_word_by_word_transliteration_title">Read by word</string>
-    <string name="settings_word_by_word_transliteration_subtitle">Open the word list with the original text</string>
+    <string name="settings_word_by_word_transliteration_subtitle">Read aligned words when Show original is on.</string>
 
     <string name="settings_light">Light</string>
     <string name="settings_dark">Dark</string>

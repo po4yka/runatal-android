@@ -149,6 +149,12 @@ internal class QuoteViewModel @Inject constructor(
     private suspend fun refreshObservedQuote(refresh: Refresh) {
         val request = refresh.selection
         if (request !== selection.value) return
+        if (latestPreferences.wordByWordTransliterationEnabled !=
+            refresh.preferences.wordByWordTransliterationEnabled && refresh.wordByWord != null
+        ) {
+            localWordByWordOverride.value = null
+            return
+        }
         latestPreferences = refresh.preferences
         try {
             val selected = if (displayedSelection === request) {

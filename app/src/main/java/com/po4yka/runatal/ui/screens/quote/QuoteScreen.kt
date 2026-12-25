@@ -186,8 +186,15 @@ internal fun QuoteReader(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var words by rememberSaveable { mutableStateOf(false) }
-    val studying = words && (state as? ShareUiState.Success)?.content?.rendering?.wordBreakdown?.isNotEmpty() == true
+    val reading = state as? ShareUiState.Success
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, viewModel, reading?.content?.script) {
+        if (reading != null) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.recordReading()
+        }
+    }
+    var words by rememberSaveable(reading?.readByWord) { mutableStateOf(reading?.readByWord == true) }
+    val studying = words && reading?.showOriginal == true && reading.content.rendering.wordBreakdown.isNotEmpty()
     ReadingFrame(viewModel.bookmarkMessages) {
         RunicTopBar(navigationIcon = {
             IconButton(onClick = { if (studying) words = false else onBack() }) {
@@ -201,7 +208,7 @@ internal fun QuoteReader(
             )
             is ShareUiState.Success -> Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 ReadingPage(
-                    value.content, "Quote", true, words, { words = !words }, viewModel::selectScript,
+                    value.content, "Quote", value.showOriginal, words, { words = !words }, viewModel::selectScript,
                     viewModel::toggleSaved, { onShare(value.content.script) }, onOpenRune
                 )
             }
