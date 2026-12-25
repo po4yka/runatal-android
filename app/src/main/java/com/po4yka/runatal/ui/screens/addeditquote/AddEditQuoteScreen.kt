@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.translation.label
 import com.po4yka.runatal.ui.components.ConfirmationDialog
 import com.po4yka.runatal.ui.components.ErrorState
 import com.po4yka.runatal.ui.components.RunicActionButton
@@ -363,7 +364,7 @@ private fun EditorPreviewCard(
     onScriptSelected: (RunicScript) -> Unit,
     enabled: Boolean
 ) {
-    val previewText = previewTextFor(uiState)
+    val previewText = uiState.selectedPreview
     val hasText = uiState.textLatin.isNotBlank()
     val charsLabel = if (hasText) {
         val runeCount = previewText.count { !it.isWhitespace() }
@@ -398,21 +399,38 @@ private fun EditorPreviewCard(
                 )
             }
 
-            RunicText(
-                text = if (previewText.isNotBlank()) previewText else "\u16BA\u16C1\u16BC\u16C0",
-                script = uiState.selectedScript,
-                font = uiState.selectedFont,
-                role = RunicTextRole.EditorPreview,
-                accessibilityText = uiState.textLatin.trim().ifBlank { "Live runic preview" },
-                color = if (previewText.isNotBlank()) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+            val variant = if (uiState.selectedScript == RunicScript.YOUNGER_FUTHARK) {
+                " · ${uiState.youngerVariant.label}"
+            } else {
+                ""
+            }
+            val mode = uiState.historicalFidelity?.let { "Historical translation · ${it.label}" } ?: "Transliteration"
+            Text(
+                text = mode + variant,
+                style = RunicTypeRoles.supporting(SupportingTextRole.CompactMeta),
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
+            if (previewText.isNotBlank()) {
+                RunicText(
+                    text = previewText,
+                    script = uiState.selectedScript,
+                    font = uiState.selectedFont,
+                    role = RunicTextRole.EditorPreview,
+                    accessibilityText = uiState.textLatin.trim(),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                )
+            } else if (hasText && uiState.historicalFidelity != null) {
+                Text(
+                    text = if (uiState.isPreviewLoading) {
+                        "Preparing translation…"
+                    } else {
+                        "Translation unavailable. Try another script or change the text."
+                    },
+                    style = RunicTypeRoles.supporting(SupportingTextRole.HelperText),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
 
             HorizontalDivider(
                 modifier = Modifier.padding(top = 12.dp),
@@ -823,7 +841,7 @@ private fun ConfirmationContent(
     onViewInLibrary: () -> Unit,
     onCreateAnother: () -> Unit
 ) {
-    val previewText = previewTextFor(uiState)
+    val previewText = uiState.selectedPreview
 
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
         Box(
@@ -928,14 +946,6 @@ private fun ConfirmationContent(
                 shadowElevation = RunicExpressiveTheme.elevations.flat
             )
         }
-    }
-}
-
-private fun previewTextFor(uiState: AddEditQuoteUiState): String {
-    return when (uiState.selectedScript) {
-        RunicScript.ELDER_FUTHARK -> uiState.runicElderPreview
-        RunicScript.YOUNGER_FUTHARK -> uiState.runicYoungerPreview
-        RunicScript.CIRTH -> uiState.runicCirthPreview
     }
 }
 

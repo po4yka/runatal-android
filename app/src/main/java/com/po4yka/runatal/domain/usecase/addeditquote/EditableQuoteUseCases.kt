@@ -4,19 +4,18 @@ import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
 import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.domain.model.getRunicText
+import com.po4yka.runatal.domain.translation.TranslationFidelity
+import com.po4yka.runatal.domain.translation.TranslationMode
+import com.po4yka.runatal.domain.translation.TranslationResolutionStatus
+import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
+import com.po4yka.runatal.domain.usecase.translation.BuildHistoricalTranslationBundleUseCase
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
 import javax.inject.Inject
 
 internal data class QuotePreviewSet(
-    val elder: String,
-    val younger: String,
-    val cirth: String
-)
-
-internal data class LoadedEditableQuote(
-    val quote: Quote,
-    val previews: QuotePreviewSet
+    val elder: String = "",
+    val younger: String = "",
+    val cirth: String = ""
 )
 
 internal data class QuoteDraftEvaluation(
@@ -47,8 +46,28 @@ internal class AddEditQuoteEditorInteractors @Inject constructor(
     val loadEditableQuoteUseCase: LoadEditableQuoteUseCase,
     val buildQuotePreviewsUseCase: BuildQuotePreviewsUseCase,
     val evaluateQuoteDraftUseCase: EvaluateQuoteDraftUseCase,
-    val saveEditableQuoteUseCase: SaveEditableQuoteUseCase
-)
+    val saveEditableQuoteUseCase: SaveEditableQuoteUseCase,
+    private val buildHistoricalBundle: BuildHistoricalTranslationBundleUseCase
+) {
+    // Drafts must never write to the translation cache of the persisted quote.
+    suspend fun historicalPreviews(source: String, quote: Quote): QuotePreviewSet {
+        val variant = quote.renderingYoungerVariant
+        val bundle = buildHistoricalBundle(source, quote.renderingFidelity, variant)
+        fun availableOutput(script: RunicScript): String {
+            val requestedVariant = if (script == RunicScript.YOUNGER_FUTHARK) variant.name else null
+            return bundle.resultFor(script)?.takeIf {
+                val matches = it.sourceText == source && it.script == script &&
+                    it.fidelity == quote.renderingFidelity && it.requestedVariant == requestedVariant
+                matches && it.resolutionStatus != TranslationResolutionStatus.UNAVAILABLE
+            }?.glyphOutput.orEmpty()
+        }
+        return QuotePreviewSet(
+            availableOutput(RunicScript.ELDER_FUTHARK),
+            availableOutput(RunicScript.YOUNGER_FUTHARK),
+            availableOutput(RunicScript.CIRTH)
+        )
+    }
+}
 
 internal class BuildQuotePreviewsUseCase @Inject constructor(
     private val transliterationFactory: TransliterationFactory
@@ -60,29 +79,27 @@ internal class BuildQuotePreviewsUseCase @Inject constructor(
     ): QuotePreviewSet {
         val source = QuoteInputPolicy.prepareSourceText(text)
         val preserved = preservedQuote?.takeIf { it.textLatin == source }
+        val variant = preservedQuote?.renderingYoungerVariant ?: YoungerFutharkVariant.DEFAULT
+        val youngerScript = RunicScript.YOUNGER_FUTHARK
+        // A stored default rendering may predate variant-aware saving. Preserve only custom overrides.
+        val customYounger = preserved?.runicYounger?.takeIf {
+            it.isNotBlank() && it != transliterationFactory.transliterate(source, youngerScript)
+        }
         return QuotePreviewSet(
-            elder = preserved?.getRunicText(RunicScript.ELDER_FUTHARK, transliterationFactory)
+            elder = preserved?.runicElder?.takeIf { it.isNotBlank() }
                 ?: transliterationFactory.transliterate(source, RunicScript.ELDER_FUTHARK),
-            younger = preserved?.getRunicText(RunicScript.YOUNGER_FUTHARK, transliterationFactory)
-                ?: transliterationFactory.transliterate(source, RunicScript.YOUNGER_FUTHARK),
-            cirth = preserved?.getRunicText(RunicScript.CIRTH, transliterationFactory)
+            younger = customYounger ?: transliterationFactory.transliterate(source, youngerScript, variant),
+            cirth = preserved?.runicCirth?.takeIf { it.isNotBlank() }
                 ?: transliterationFactory.transliterate(source, RunicScript.CIRTH)
         )
     }
 }
 
 internal class LoadEditableQuoteUseCase @Inject constructor(
-    private val quoteRepository: QuoteRepository,
-    private val buildQuotePreviewsUseCase: BuildQuotePreviewsUseCase
+    private val quoteRepository: QuoteRepository
 ) {
-
-    suspend operator fun invoke(quoteId: Long): LoadedEditableQuote? {
-        val quote = quoteRepository.getQuoteById(quoteId)?.takeIf { it.isUserCreated } ?: return null
-        return LoadedEditableQuote(
-            quote = quote,
-            previews = buildQuotePreviewsUseCase(quote.textLatin, quote)
-        )
-    }
+    suspend operator fun invoke(quoteId: Long): Quote? =
+        quoteRepository.getQuoteById(quoteId)?.takeIf { it.isUserCreated }
 }
 
 internal class EvaluateQuoteDraftUseCase @Inject constructor() {
@@ -147,7 +164,10 @@ internal class SaveEditableQuoteUseCase @Inject constructor(
             runicCirth = previews.cirth,
             isUserCreated = true,
             isFavorite = request.existingQuote?.isFavorite ?: false,
-            createdAt = createdAt
+            createdAt = createdAt,
+            renderingMode = request.existingQuote?.renderingMode ?: TranslationMode.TRANSLITERATE,
+            renderingFidelity = request.existingQuote?.renderingFidelity ?: TranslationFidelity.DEFAULT,
+            renderingYoungerVariant = request.existingQuote?.renderingYoungerVariant ?: YoungerFutharkVariant.DEFAULT
         )
 
         val savedQuote = if (quote.id == 0L) {

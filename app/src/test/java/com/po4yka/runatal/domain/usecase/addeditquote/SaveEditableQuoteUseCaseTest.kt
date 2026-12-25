@@ -2,6 +2,7 @@ package com.po4yka.runatal.domain.usecase.addeditquote
 
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.domain.model.Quote
+import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.transliteration.CirthTransliterator
 import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
@@ -41,6 +42,21 @@ class SaveEditableQuoteUseCaseTest {
         assertThat(draft.captured.runicYounger).isEqualTo(preparedPreview.younger)
         assertThat(draft.captured.runicCirth).isEqualTo(preparedPreview.cirth)
         assertThat(result.savedQuote).isEqualTo(draft.captured.copy(id = 7L))
+    }
+
+    @Test
+    fun `short twig preview and save replace legacy defaults but preserve manual glyphs`() = runTest {
+        val loaded = Quote(
+            7L, "a", "User", null, "ᛅ", null, isUserCreated = true,
+            renderingYoungerVariant = YoungerFutharkVariant.SHORT_TWIG
+        )
+        assertThat(previews("a", loaded).younger).isEqualTo("ᛆ")
+        assertThat(previews("a", loaded.copy(runicYounger = "manual")).younger).isEqualTo("manual")
+        assertThat(previews("an", loaded).younger).isEqualTo("ᛆᚿ")
+        coEvery { quotes.updateUserQuoteContent(any(), "a", "User") } answers { firstArg() }
+        val result = useCase(SaveEditableQuoteRequest(7L, "an", "User", loaded, 42L, true, "a", "User"))
+        assertThat(result.savedQuote.runicYounger).isEqualTo("ᛆᚿ")
+        assertThat(result.savedQuote.renderingYoungerVariant).isEqualTo(YoungerFutharkVariant.SHORT_TWIG)
     }
 
     @Test

@@ -6,6 +6,21 @@ import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.data.translation.bundledTranslationTestData
+import com.po4yka.runatal.domain.translation.ElderFutharkTranslationEngine
+import com.po4yka.runatal.domain.translation.EreborCirthTranslationEngine
+import com.po4yka.runatal.domain.translation.HistoricalTranslationService
+import com.po4yka.runatal.domain.translation.TranslationEngineFactory
+import com.po4yka.runatal.domain.translation.TranslationFidelity
+import com.po4yka.runatal.domain.translation.TranslationMode
+import com.po4yka.runatal.domain.translation.YoungerFutharkTranslationEngine
+import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
+import com.po4yka.runatal.domain.usecase.addeditquote.AddEditQuoteEditorInteractors
+import com.po4yka.runatal.domain.usecase.addeditquote.BuildQuotePreviewsUseCase
+import com.po4yka.runatal.domain.usecase.addeditquote.EvaluateQuoteDraftUseCase
+import com.po4yka.runatal.domain.usecase.addeditquote.LoadEditableQuoteUseCase
+import com.po4yka.runatal.domain.usecase.addeditquote.SaveEditableQuoteUseCase
+import com.po4yka.runatal.domain.usecase.translation.BuildHistoricalTranslationBundleUseCase
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
@@ -70,6 +85,22 @@ class AddEditQuoteViewModelTest {
 
     private lateinit var preferencesFlow: MutableStateFlow<UserPreferences>
 
+    private fun createEditor(
+        id: Long,
+        handle: SavedStateHandle = SavedStateHandle(),
+        historical: BuildHistoricalTranslationBundleUseCase = mockk()
+    ): AddEditQuoteViewModel {
+        val direct = BuildQuotePreviewsUseCase(transliterationFactory)
+        return AddEditQuoteViewModel(
+            quoteRepository, userPreferencesManager, id,
+            AddEditQuoteEditorInteractors(
+                LoadEditableQuoteUseCase(quoteRepository), direct, EvaluateQuoteDraftUseCase(),
+                SaveEditableQuoteUseCase(quoteRepository, direct), historical
+            ),
+            testDispatcher, handle
+        )
+    }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -101,9 +132,7 @@ class AddEditQuoteViewModelTest {
     fun `editor stays read only while loading and reports a missing quote`() = runTest {
         val loading = CompletableDeferred<Quote?>()
         coEvery { quoteRepository.getQuoteById(1L) } coAnswers { loading.await() }
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L
-        )
+        viewModel = createEditor(1L)
 
         viewModel.updateTextLatin("Would be overwritten")
         viewModel.updateAuthor("Would be overwritten")
@@ -134,9 +163,7 @@ class AddEditQuoteViewModelTest {
     fun `restored draft keeps its original comparison source when database content changes`() = runTest {
         coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
         val handle = SavedStateHandle()
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L, savedStateHandle = handle
-        )
+        viewModel = createEditor(1L, handle)
         advanceUntilIdle()
         viewModel.updateTextLatin("Unsaved replacement")
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
@@ -145,9 +172,7 @@ class AddEditQuoteViewModelTest {
         )
         coEvery { quoteRepository.updateUserQuoteContent(any(), any(), any()) } throws
             IllegalStateException("Quote changed since editing began")
-        val recreated = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L, savedStateHandle = restored
-        )
+        val recreated = createEditor(1L, restored)
         advanceUntilIdle()
 
         recreated.events.test {
@@ -170,19 +195,13 @@ class AddEditQuoteViewModelTest {
     fun `restored editor draft survives loading the original quote`() = runTest {
         coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
         val handle = SavedStateHandle()
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L,
-            savedStateHandle = handle
-        )
+        viewModel = createEditor(1L, handle)
         advanceUntilIdle()
         viewModel.updateTextLatin("Unsaved replacement")
         viewModel.updateAuthor("Unsaved author")
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
 
-        val recreated = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L,
-            savedStateHandle = restored
-        )
+        val recreated = createEditor(1L, restored)
         advanceUntilIdle()
 
         assertThat(recreated.uiState.value.textLatin).isEqualTo("Unsaved replacement")
@@ -197,20 +216,14 @@ class AddEditQuoteViewModelTest {
         coEvery { quoteRepository.saveUserQuote(any()) } returns 1L
         coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
         val handle = SavedStateHandle()
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 0L,
-            savedStateHandle = handle
-        )
+        viewModel = createEditor(0L, handle)
         viewModel.updateTextLatin(testQuote.textLatin)
         viewModel.updateAuthor(testQuote.author)
         viewModel.saveQuote()
         advanceUntilIdle()
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
 
-        val recreated = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 0L,
-            savedStateHandle = restored
-        )
+        val recreated = createEditor(0L, restored)
         advanceUntilIdle()
         recreated.saveQuote()
         advanceUntilIdle()
@@ -228,9 +241,7 @@ class AddEditQuoteViewModelTest {
             complete.await()
             firstArg<Quote>()
         }
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L
-        )
+        viewModel = createEditor(1L)
         advanceUntilIdle()
         viewModel.updateTextLatin("Changed quote")
 
@@ -257,9 +268,7 @@ class AddEditQuoteViewModelTest {
             complete.await()
             QuoteLifecycleChange(1L, QuoteLifecycleState.ACTIVE, QuoteLifecycleState.TRASH, 0L, "delete")
         }
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 1L
-        )
+        viewModel = createEditor(1L)
         advanceUntilIdle()
         viewModel.updateAuthor("Changed Author")
 
@@ -282,12 +291,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 0L
 
         // When: ViewModel is created
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // Then: State is empty
@@ -312,12 +316,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 0L
 
         // When: ViewModel is created
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // Then: Preferences are loaded
@@ -337,12 +336,7 @@ class AddEditQuoteViewModelTest {
         coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
 
         // When: ViewModel is created
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // Then: Quote is loaded and previews generated
@@ -366,12 +360,7 @@ class AddEditQuoteViewModelTest {
         coEvery { quoteRepository.getQuoteById(1L) } returns systemQuote
 
         // When: ViewModel is created
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // Then: Quote is not loaded (system quotes can't be edited)
@@ -391,12 +380,7 @@ class AddEditQuoteViewModelTest {
         coEvery { quoteRepository.getQuoteById(999L) } returns null
 
         // When: ViewModel is created
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // Then: Empty state
@@ -415,12 +399,7 @@ class AddEditQuoteViewModelTest {
     fun `updateTextLatin updates text and generates previews`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Updating text
@@ -443,12 +422,7 @@ class AddEditQuoteViewModelTest {
     fun `updateTextLatin with empty string clears previews`() = runTest {
         // Given: ViewModel with text
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test")
@@ -473,12 +447,7 @@ class AddEditQuoteViewModelTest {
     fun `updateTextLatin handles special characters`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Updating with special characters
@@ -501,12 +470,7 @@ class AddEditQuoteViewModelTest {
     fun `updateAuthor updates author field`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Updating author
@@ -526,12 +490,7 @@ class AddEditQuoteViewModelTest {
     fun `updateAuthor does not affect runic previews`() = runTest {
         // Given: ViewModel with text
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test quote")
@@ -560,12 +519,7 @@ class AddEditQuoteViewModelTest {
     fun `updateSelectedScript changes selected script`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Updating script
@@ -584,12 +538,7 @@ class AddEditQuoteViewModelTest {
     fun `updateSelectedScript to all scripts works correctly`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -612,6 +561,64 @@ class AddEditQuoteViewModelTest {
     }
 
     @Test
+    fun `historical preview follows the saved selection and stores only direct fallback glyphs`() = runTest {
+        val dataset = bundledTranslationTestData()
+        val service = HistoricalTranslationService(
+            TranslationEngineFactory(
+                ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
+                YoungerFutharkTranslationEngine(dataset, dataset),
+                EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
+            )
+        )
+        val script = RunicScript.YOUNGER_FUTHARK
+        val variant = YoungerFutharkVariant.SHORT_TWIG
+        val loaded = testQuote.copy(
+            textLatin = "Hlewagastiz", renderingMode = TranslationMode.TRANSLATE,
+            renderingFidelity = TranslationFidelity.STRICT, renderingYoungerVariant = variant
+        )
+        coEvery { quoteRepository.getQuoteById(1L) } returns loaded
+        coEvery {
+            quoteRepository.updateUserQuoteContent(any(), loaded.textLatin, loaded.author)
+        } answers { firstArg<Quote>() }
+        viewModel = createEditor(1L, historical = BuildHistoricalTranslationBundleUseCase(service))
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.selectedPreview).isEqualTo(
+            service.translate(
+                loaded.textLatin, RunicScript.ELDER_FUTHARK, loaded.renderingFidelity, variant
+            ).glyphOutput
+        )
+        viewModel.updateSelectedScript(script)
+        viewModel.updateAuthor("New author")
+        assertThat(viewModel.uiState.value.canSave).isTrue()
+        viewModel.updateTextLatin("zzzzzunsupported")
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.selectedPreview).isEmpty()
+        assertThat(viewModel.uiState.value.canSave).isFalse()
+        viewModel.updateTextLatin("obsolete draft")
+        viewModel.updateTextLatin("  I hunt  ")
+        assertThat(viewModel.uiState.value.isPreviewLoading).isTrue()
+        assertThat(viewModel.uiState.value.canSave).isFalse()
+        advanceUntilIdle()
+
+        val expected = service.translate("I hunt", script, loaded.renderingFidelity, variant).glyphOutput
+        val direct = transliterationFactory.transliterate("I hunt", script, variant)
+        assertThat(expected).isNotEmpty()
+        assertThat(expected).isNotEqualTo(direct)
+        assertThat(viewModel.uiState.value.selectedPreview).isEqualTo(expected)
+        assertThat(viewModel.uiState.value.canSave).isTrue()
+        viewModel.saveQuote()
+        advanceUntilIdle()
+        coVerify(exactly = 1) {
+            quoteRepository.updateUserQuoteContent(
+                match {
+                    it.textLatin == "I hunt" && it.runicYounger == direct &&
+                        it.renderingMode == TranslationMode.TRANSLATE && it.renderingYoungerVariant == variant
+                }, loaded.textLatin, loaded.author
+            )
+        }
+    }
+
+    @Test
     fun `one and two character saved translations allow author only edits without changing source`() = runTest {
         listOf("I", "Go").forEach { source ->
             val loaded = testQuote.copy(
@@ -622,9 +629,7 @@ class AddEditQuoteViewModelTest {
             )
             coEvery { quoteRepository.getQuoteById(1L) } returns loaded
             coEvery { quoteRepository.updateUserQuoteContent(any(), source, loaded.author) } answers { firstArg<Quote>() }
-            viewModel = AddEditQuoteViewModel(
-                quoteRepository, userPreferencesManager, transliterationFactory, 1L
-            )
+            viewModel = createEditor(1L)
             advanceUntilIdle()
             viewModel.updateAuthor("Changed author")
             assertThat(viewModel.uiState.value.canSave).isTrue()
@@ -643,9 +648,7 @@ class AddEditQuoteViewModelTest {
 
     @Test
     fun `editor overbudget quote and author retain complete raw surrogate pairs for correction`() = runTest {
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 0L
-        )
+        viewModel = createEditor(0L)
         advanceUntilIdle()
         val source = "a".repeat(279) + "😀"
         val author = "a".repeat(59) + "😀"
@@ -668,9 +671,7 @@ class AddEditQuoteViewModelTest {
         val text = "a".repeat(281)
         val author = "b".repeat(61)
         val handle = SavedStateHandle(mapOf("editor.text" to text + suffix, "editor.author" to author + suffix))
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository, userPreferencesManager, transliterationFactory, 0L, handle
-        )
+        viewModel = createEditor(0L, handle)
         advanceUntilIdle()
         assertThat(viewModel.uiState.value.textLatin).isEqualTo(text)
         assertThat(viewModel.uiState.value.author).isEqualTo(author)
@@ -694,12 +695,7 @@ class AddEditQuoteViewModelTest {
     fun `saveQuote validates empty text`() = runTest {
         // Given: ViewModel with empty text
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateAuthor("Test Author")
@@ -721,12 +717,7 @@ class AddEditQuoteViewModelTest {
     fun `saveQuote validates empty author`() = runTest {
         // Given: ViewModel with empty author
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test quote")
@@ -748,12 +739,7 @@ class AddEditQuoteViewModelTest {
     fun `saveQuote validates blank text with spaces`() = runTest {
         // Given: ViewModel with blank text
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("   ")
@@ -778,12 +764,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 0L
         coEvery { quoteRepository.saveUserQuote(any()) } returns 1L
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test quote")
@@ -813,12 +794,7 @@ class AddEditQuoteViewModelTest {
             1L
         }
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Hello world")
@@ -846,12 +822,7 @@ class AddEditQuoteViewModelTest {
             1L
         }
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("  Test quote  ")
@@ -881,12 +852,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 0L
         coEvery { quoteRepository.saveUserQuote(any()) } returns 1L
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test quote!")
@@ -926,12 +892,7 @@ class AddEditQuoteViewModelTest {
             firstArg<Quote>()
         }
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Updated quote")
@@ -962,7 +923,7 @@ class AddEditQuoteViewModelTest {
     fun `editing submits original source and author to the atomic content command`() = runTest {
         coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
         coEvery { quoteRepository.updateUserQuoteContent(any(), any(), any()) } coAnswers { firstArg<Quote>() }
-        viewModel = AddEditQuoteViewModel(quoteRepository, userPreferencesManager, transliterationFactory, 1L)
+        viewModel = createEditor(1L)
         advanceUntilIdle()
         viewModel.updateTextLatin("Updated quote")
         viewModel.saveQuote()
@@ -983,12 +944,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 0L
         coEvery { quoteRepository.saveUserQuote(any()) } throws IOException("Database error")
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test quote!")
@@ -1019,12 +975,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 0L
         coEvery { quoteRepository.saveUserQuote(any()) } throws IllegalStateException("Invalid state")
 
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.updateTextLatin("Test quote!")
@@ -1053,12 +1004,7 @@ class AddEditQuoteViewModelTest {
         quoteId = 1L
         coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
         coEvery { quoteRepository.deleteUserQuote(1L) } throws IOException("Database error")
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -1080,12 +1026,7 @@ class AddEditQuoteViewModelTest {
     fun `preferences change updates selectedScript`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -1111,12 +1052,7 @@ class AddEditQuoteViewModelTest {
     fun `multiple rapid text updates generate correct previews`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Multiple rapid text updates
@@ -1139,12 +1075,7 @@ class AddEditQuoteViewModelTest {
     fun `long text generates preview correctly`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Setting long text
@@ -1167,12 +1098,7 @@ class AddEditQuoteViewModelTest {
     fun `quote with unicode characters is handled`() = runTest {
         // Given: ViewModel initialized
         quoteId = 0L
-        viewModel = AddEditQuoteViewModel(
-            quoteRepository,
-            userPreferencesManager,
-            transliterationFactory,
-            quoteId
-        )
+        viewModel = createEditor(quoteId)
         advanceUntilIdle()
 
         // When: Setting text with unicode

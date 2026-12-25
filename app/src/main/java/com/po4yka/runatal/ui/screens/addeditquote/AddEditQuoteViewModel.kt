@@ -9,19 +9,21 @@ import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
 import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.domain.transliteration.TransliterationFactory
+import com.po4yka.runatal.di.DefaultDispatcher
+import com.po4yka.runatal.domain.translation.TranslationFidelity
+import com.po4yka.runatal.domain.translation.TranslationMode
+import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
 import com.po4yka.runatal.domain.usecase.addeditquote.AddEditQuoteEditorInteractors
-import com.po4yka.runatal.domain.usecase.addeditquote.BuildQuotePreviewsUseCase
-import com.po4yka.runatal.domain.usecase.addeditquote.EvaluateQuoteDraftUseCase
-import com.po4yka.runatal.domain.usecase.addeditquote.LoadEditableQuoteUseCase
 import com.po4yka.runatal.domain.usecase.addeditquote.QuotePreviewSet
 import com.po4yka.runatal.domain.usecase.addeditquote.SaveEditableQuoteRequest
-import com.po4yka.runatal.domain.usecase.addeditquote.SaveEditableQuoteUseCase
 import com.po4yka.runatal.util.takeUtf16Budget
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,35 +44,11 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
     private val userPreferencesManager: UserPreferencesManager,
     @Assisted private var quoteId: Long,
     private val editorInteractors: AddEditQuoteEditorInteractors,
+    @param:DefaultDispatcher private val translationDispatcher: CoroutineDispatcher,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    @androidx.annotation.VisibleForTesting
-    internal constructor(
-        quoteRepository: QuoteRepository,
-        userPreferencesManager: UserPreferencesManager,
-        transliterationFactory: TransliterationFactory,
-        quoteId: Long,
-        savedStateHandle: SavedStateHandle = SavedStateHandle()
-    ) : this(
-        quoteRepository = quoteRepository,
-        userPreferencesManager = userPreferencesManager,
-        quoteId = quoteId,
-        editorInteractors = AddEditQuoteEditorInteractors(
-            loadEditableQuoteUseCase = LoadEditableQuoteUseCase(
-                quoteRepository = quoteRepository,
-                buildQuotePreviewsUseCase = BuildQuotePreviewsUseCase(transliterationFactory)
-            ),
-            buildQuotePreviewsUseCase = BuildQuotePreviewsUseCase(transliterationFactory),
-            evaluateQuoteDraftUseCase = EvaluateQuoteDraftUseCase(),
-            saveEditableQuoteUseCase = SaveEditableQuoteUseCase(
-                quoteRepository = quoteRepository,
-                buildQuotePreviewsUseCase = BuildQuotePreviewsUseCase(transliterationFactory)
-            )
-        ),
-        savedStateHandle = savedStateHandle
-    )
-
+    private var previewJob: Job? = null
     private var loadedQuoteId: Long? = null
     private var loadedQuote: Quote? = null
     private var initialTextLatin: String = ""
@@ -147,19 +125,20 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                     _uiState.update { it.copy(loadError = "Quote is missing or cannot be edited") }
                     return@launch
                 }
-                loadedQuote = loadedEditableQuote.quote
-                initialTextLatin = savedStateHandle[INITIAL_TEXT] ?: loadedEditableQuote.quote.textLatin
-                initialAuthor = savedStateHandle[INITIAL_AUTHOR] ?: loadedEditableQuote.quote.author
+                loadedQuote = loadedEditableQuote
+                initialTextLatin = savedStateHandle[INITIAL_TEXT] ?: loadedEditableQuote.textLatin
+                initialAuthor = savedStateHandle[INITIAL_AUTHOR] ?: loadedEditableQuote.author
                 savedStateHandle[INITIAL_TEXT] = initialTextLatin
                 savedStateHandle[INITIAL_AUTHOR] = initialAuthor
                 _uiState.update {
                     it.copy(
-                        textLatin = savedStateHandle[DRAFT_TEXT] ?: loadedEditableQuote.quote.textLatin,
-                        author = savedStateHandle[DRAFT_AUTHOR] ?: loadedEditableQuote.quote.author,
-                        runicElderPreview = loadedEditableQuote.previews.elder,
-                        runicYoungerPreview = loadedEditableQuote.previews.younger,
-                        runicCirthPreview = loadedEditableQuote.previews.cirth,
-                        createdAtMillis = loadedEditableQuote.quote.createdAt,
+                        textLatin = savedStateHandle[DRAFT_TEXT] ?: loadedEditableQuote.textLatin,
+                        author = savedStateHandle[DRAFT_AUTHOR] ?: loadedEditableQuote.author,
+                        historicalFidelity = loadedEditableQuote.renderingFidelity.takeIf {
+                            loadedEditableQuote.renderingMode == TranslationMode.TRANSLATE
+                        },
+                        youngerVariant = loadedEditableQuote.renderingYoungerVariant,
+                        createdAtMillis = loadedEditableQuote.createdAt,
                         isEditing = true
                     )
                 }
@@ -222,6 +201,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
      */
     fun updateSelectedScript(script: RunicScript) {
         _uiState.update { it.copy(selectedScript = script) }
+        recomputeDerivedState()
     }
 
     /**
@@ -321,6 +301,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
      * Resets the form for creating another quote after confirmation.
      */
     fun resetForNewQuote() {
+        previewJob?.cancel()
         savedStateHandle.remove<String>(INITIAL_TEXT)
         savedStateHandle.remove<String>(INITIAL_AUTHOR)
         savedStateHandle.remove<String>(DRAFT_TEXT)
@@ -341,19 +322,33 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * Regenerates runic previews for all scripts based on current text.
-     */
-    private fun updateRunicPreviews(text: String = _uiState.value.textLatin) {
-        val previews = editorInteractors.buildQuotePreviewsUseCase(
-            text = text,
-            preservedQuote = loadedQuote
-        )
+    private fun updateRunicPreviews(text: String) {
+        previewJob?.cancel()
+        val quote = loadedQuote
+        if (quote?.renderingMode != TranslationMode.TRANSLATE) {
+            applyPreviews(editorInteractors.buildQuotePreviewsUseCase(text, quote))
+            return
+        }
+
+        val source = QuoteInputPolicy.prepareSourceText(text)
+        applyPreviews(QuotePreviewSet(), pending = source.isNotBlank())
+        if (source.isBlank()) return
+        previewJob = viewModelScope.launch {
+            val previews = withContext(translationDispatcher) {
+                editorInteractors.historicalPreviews(source, quote)
+            }
+            applyPreviews(previews)
+            recomputeDerivedState()
+        }
+    }
+
+    private fun applyPreviews(previews: QuotePreviewSet, pending: Boolean = false) {
         _uiState.update {
             it.copy(
                 runicElderPreview = previews.elder,
                 runicYoungerPreview = previews.younger,
-                runicCirthPreview = previews.cirth
+                runicCirthPreview = previews.cirth,
+                isPreviewLoading = pending
             )
         }
     }
@@ -369,6 +364,9 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
             hasAttemptedSave = hasAttemptedSave
         )
 
+        val sourceUnchanged = QuoteInputPolicy.prepareSourceText(state.textLatin) == initialTextLatin
+        val previewAllowsSave = state.historicalFidelity == null || sourceUnchanged ||
+            (!state.isPreviewLoading && state.selectedPreview.isNotBlank())
         _uiState.update {
             it.copy(
                 quoteTextError = evaluation.quoteTextError,
@@ -376,7 +374,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                 quoteCharCount = evaluation.quoteCharCount,
                 authorCharCount = evaluation.authorCharCount,
                 hasUnsavedChanges = evaluation.hasUnsavedChanges,
-                canSave = evaluation.canSave && it.isEditable
+                canSave = evaluation.canSave && it.isEditable && previewAllowsSave
             )
         }
     }
@@ -392,6 +390,9 @@ data class AddEditQuoteUiState(
     val runicElderPreview: String = "",
     val runicYoungerPreview: String = "",
     val runicCirthPreview: String = "",
+    val historicalFidelity: TranslationFidelity? = null,
+    val youngerVariant: YoungerFutharkVariant = YoungerFutharkVariant.DEFAULT,
+    val isPreviewLoading: Boolean = false,
     val quoteTextError: String? = null,
     val authorError: String? = null,
     val quoteCharCount: Int = 0,
@@ -408,6 +409,14 @@ data class AddEditQuoteUiState(
     val isLoading: Boolean = false,
     val loadError: String? = null
 ) {
+    /** Output for the current script. An unavailable historical result has no direct fallback. */
+    val selectedPreview: String
+        get() = when (selectedScript) {
+            RunicScript.ELDER_FUTHARK -> runicElderPreview
+            RunicScript.YOUNGER_FUTHARK -> runicYoungerPreview
+            RunicScript.CIRTH -> runicCirthPreview
+        }
+
     /** Whether a mutually exclusive save or delete is in flight. */
     val isMutating: Boolean get() = isSaving || isDeleting
 
