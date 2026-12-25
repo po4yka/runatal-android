@@ -28,6 +28,7 @@ private val futharkFonts = mapOf(
 @Composable
 internal fun ReadingSettings(
     preferences: UserPreferences,
+    writeFailed: Boolean,
     onFontChange: (String) -> Unit,
     onSizeChange: (Float) -> Unit,
     onDisplayChange: (WidgetDisplayMode) -> Unit,
@@ -43,7 +44,8 @@ internal fun ReadingSettings(
     val scaleState = remember {
         SliderState(value = preferences.fontSize, steps = 6, trackRange = 0.8f..1.5f)
     }
-    LaunchedEffect(preferences.fontSize) { scaleState.value = preferences.fontSize }
+    // A rejected write leaves the stored size unchanged, so also restore it when the error appears.
+    LaunchedEffect(preferences.fontSize, writeFailed) { scaleState.value = preferences.fontSize }
     SettingSection(title = "Rune size", subtitle = "${(scaleState.value * 100).roundToInt()}% before Large Runes") {
         Slider(
             state = scaleState,

@@ -226,6 +226,7 @@ fun SettingsScreen(
 
             ReadingSettings(
                 preferences = preferences,
+                writeFailed = writeFailed,
                 onFontChange = viewModel::updateSelectedFont,
                 onSizeChange = viewModel::updateFontSize,
                 onDisplayChange = viewModel::updateWidgetDisplayMode,
