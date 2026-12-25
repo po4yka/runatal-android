@@ -399,15 +399,13 @@ private fun ToggleSettingItem(
         } else {
             null
         },
-        role = Role.Switch,
+        checked = checked,
         stateDescription = toggleStateDescription(checked),
         leadingIcon = { SettingsIconBadge(icon = icon, emphasized = checked) },
         trailing = {
             RunatalSwitch(
-                modifier = Modifier.semantics(mergeDescendants = true) {},
                 checked = checked,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange
+                enabled = enabled
             )
         }
     )
@@ -565,13 +563,12 @@ private fun SelectionIndicator(selected: Boolean) {
 private fun RunatalSwitch(
     modifier: Modifier = Modifier,
     checked: Boolean,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit
+    enabled: Boolean = true
 ) {
     val controls = RunicExpressiveTheme.controls
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = null,
         enabled = enabled,
         modifier = modifier,
         thumbContent = if (checked) {

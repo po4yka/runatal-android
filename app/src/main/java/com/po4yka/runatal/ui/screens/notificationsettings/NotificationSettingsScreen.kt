@@ -6,11 +6,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.DisposableEffect
+import android.content.ActivityNotFoundException
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,18 +49,11 @@ internal fun NotificationSettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
+    var settingsUnavailable by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.refreshSystemAccess()
     }
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSystemAccess()
-        }
-        owner.lifecycle.addObserver(observer)
-        viewModel.refreshSystemAccess()
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, onEvent = viewModel::refreshSystemAccess)
 
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { paddingValues ->
         Column(
@@ -90,10 +84,21 @@ internal fun NotificationSettingsScreen(
                 title = "Android notification settings",
                 subtitle = "Manage permission and individual notification channels",
                 onClick = {
-                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    settingsUnavailable = try {
+                        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                        false
+                    } catch (_: ActivityNotFoundException) {
+                        true
+                    } catch (_: SecurityException) {
+                        true
+                    }
                 }
             )
+
+            if (settingsUnavailable) {
+                Text("Open Settings, then Apps, Runatal, Notifications.")
+            }
 
             SettingSection(title = "Notification requests") {
                 NotificationToggleItem(
@@ -160,14 +165,13 @@ private fun NotificationToggleItem(
         title = title,
         subtitle = subtitle,
         onClick = { onCheckedChange(!checked) },
-        role = Role.Switch,
+        checked = checked,
         stateDescription = "${toggleStateDescription(checked)}. $subtitle",
         leadingIcon = icon,
         trailing = {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.semantics(mergeDescendants = true) {},
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.surface,
                     checkedTrackColor = MaterialTheme.colorScheme.secondary,

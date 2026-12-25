@@ -55,8 +55,13 @@ class AccessibilityUiTest {
         }
 
         composeRule.onNode(headingNamed("Settings")).assert(isHeading())
+        composeRule.onNodeWithTag("tab_settings")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        composeRule.onNodeWithTag("tab_today")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
         composeRule.onNodeWithText("Large Runes")
             .assert(hasRole(Role.Switch))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
             .assert(hasDefinedStateDescription())
 
         composeRule.onNodeWithText("Notification schedule").performScrollTo().performClick()
@@ -68,6 +73,7 @@ class AccessibilityUiTest {
         composeRule.onNodeWithText("Notification requests").assert(isHeading())
         composeRule.onNodeWithText("Daily Quote Alert")
             .assert(hasRole(Role.Switch))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
             .assert(hasDefinedStateDescription())
     }
 
