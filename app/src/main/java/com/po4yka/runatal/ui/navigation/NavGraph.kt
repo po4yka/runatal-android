@@ -136,10 +136,10 @@ fun NavGraph(
                 rememberViewModelStoreNavEntryDecorator()
             ),
             transitionSpec = {
-                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing)
+                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = true)
             },
             popTransitionSpec = {
-                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing)
+                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = false)
             },
             predictivePopTransitionSpec = { swipeEdge ->
                 val duration = motion.duration(
@@ -301,7 +301,7 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) {
-    entry<OnboardingRoute> {
+    entry<OnboardingRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.ONBOARDING)) {
         OnboardingScreen(
             selectedScript = selectedScript,
             onChooseStyle = onSelectOnboardingStyle,
@@ -317,7 +317,7 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
 private fun EntryProviderScope<NavKey>.TopLevelEntries(
     backStack: MutableList<NavKey>
 ) {
-    entry<QuoteRoute> {
+    entry<QuoteRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteScreen(
             onNavigateToHistory = { backStack.add(ReadingHistoryRoute) },
             onNavigateToShare = { quoteId ->
@@ -328,7 +328,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
             }
         )
     }
-    entry<SettingsRoute> {
+    entry<SettingsRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         SettingsScreen(
             onNavigateToNotifications = {
                 backStack.add(NotificationSettingsRoute)
@@ -340,7 +340,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
             onNavigateToPacks = { backStack.add(PacksRoute) }
         )
     }
-    entry<QuoteListRoute> {
+    entry<QuoteListRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteListScreen(
             onNavigateToAddQuote = {
                 backStack.add(AddEditQuoteRoute())
@@ -359,7 +359,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
             }
         )
     }
-    entry<CreateRoute> {
+    entry<CreateRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         CreateScreen(
             onCreateQuote = { backStack.add(AddEditQuoteRoute()) },
             onBrowsePacks = { backStack.add(PacksRoute) },
@@ -499,37 +499,12 @@ private fun switchTopLevelRoute(backStack: MutableList<NavKey>, route: NavKey) {
     backStack.add(route)
 }
 
-// Navigation 3 Scene keys contain the route class name.
-// String matching is the idiomatic approach since Scene<NavKey> doesn't expose
-// the original typed route object in transition specs.
-private val routeRankMap = mapOf(
-    "OnboardingRoute" to 0,
-    "QuoteRoute" to 1,
-    "QuoteListRoute" to 2,
-    "CreateRoute" to 3,
-    "SettingsRoute" to 4,
-    "PacksRoute" to 5,
-    "AddEditQuoteRoute" to 6,
-    "PackDetailRoute" to 7,
-    "ArchiveRoute" to 8,
-    "ReferencesRoute" to 9,
-    "RuneDetailRoute" to 10,
-    "ShareRoute" to 11,
-    "TranslationRoute" to 12,
-    "TranslationAccuracyRoute" to 13,
-    "ProfileRoute" to 14,
-    "NotificationSettingsRoute" to 15,
-    "AboutRoute" to 16
-)
-
-private fun routeRank(scene: Scene<NavKey>): Int {
-    val key = scene.key.toString()
-    return routeRankMap.entries.firstOrNull { key.contains(it.key) }?.value ?: 3
-}
+private const val ROUTE_KIND = "runatal.routeKind"
 
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.sceneTransitionOrNone(
     duration: Int,
-    easing: Easing
+    easing: Easing,
+    forward: Boolean
 ): ContentTransform = if (duration == 0) {
     EnterTransition.None togetherWith ExitTransition.None
 } else {
@@ -537,7 +512,8 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.sceneTransitionOrNone(
         initialState = initialState,
         targetState = targetState,
         duration = duration,
-        easing = easing
+        easing = easing,
+        forward = forward
     )
 }
 
@@ -545,7 +521,8 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveSceneTransition
     initialState: Scene<NavKey>,
     targetState: Scene<NavKey>,
     duration: Int,
-    easing: Easing
+    easing: Easing,
+    forward: Boolean
 ): ContentTransform {
     val initialKind = routeKind(initialState)
     val targetKind = routeKind(targetState)
@@ -559,7 +536,6 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveSceneTransition
             fadeOut(animationSpec = tween(durationMillis = duration, easing = easing))
     }
 
-    val forward = routeRank(targetState) >= routeRank(initialState)
     val direction = if (forward) {
         slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Left)
     } else {
@@ -574,15 +550,8 @@ private enum class RouteKind {
     DETAIL
 }
 
-private fun routeKind(scene: Scene<NavKey>): RouteKind {
-    val key = scene.key.toString()
-    return when {
-        key.contains("OnboardingRoute") -> RouteKind.ONBOARDING
-        key.contains("QuoteRoute") || key.contains("QuoteListRoute") ||
-            key.contains("CreateRoute") || key.contains("SettingsRoute") -> RouteKind.TOP_LEVEL
-        else -> RouteKind.DETAIL
-    }
-}
+private fun routeKind(scene: Scene<NavKey>): RouteKind =
+    scene.entries.lastOrNull()?.metadata?.get(ROUTE_KIND) as? RouteKind ?: RouteKind.DETAIL
 
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.slideTransitionPair(
     direction: AnimatedContentTransitionScope.SlideDirection

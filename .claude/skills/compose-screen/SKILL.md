@@ -11,7 +11,7 @@ For the UI code in the screen, use the `compose-ui` skill.
 
 1. Define the route in `ui/navigation/Routes.kt`.
 2. Create the package `ui/screens/<name>/` with the UI state, the ViewModel and the screen.
-3. Register the entry and the rank in `ui/navigation/NavGraph.kt`.
+3. Register the entry in `ui/navigation/NavGraph.kt`.
 4. Write the ViewModel test in `app/src/test/.../ui/screens/<name>/`.
 5. Run `detekt`, the new test, and the Konsist tests in `app/src/test/.../architecture/`.
 
@@ -157,9 +157,8 @@ entry<FeatureDetailRoute> { route ->
 }
 ```
 
-- Add the route name to `routeRankMap`.
-- `routeRank()` and `routeKind()` match by substring, and the first match in map order wins. Select a name that does not contain the name of another route. For example, `AddEditQuoteRoute` contains `QuoteRoute` and gets its rank.
-- For a top-level route, also update `showBottomBar`, the `destinations` list in `TopLevelBottomBar`, and `routeKind()`.
+- Detail entries need no metadata. Navigation 3 selects the push or pop transition.
+- For a top-level route, set `metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)` on the entry. Update `showBottomBar` and the `destinations` list in `TopLevelBottomBar`.
 
 ## 6. ViewModel test
 
