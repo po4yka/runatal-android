@@ -35,7 +35,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -176,6 +179,12 @@ private fun ShareTopBar(
     )
 }
 
+private sealed interface SharePreviewState {
+    data object Loading : SharePreviewState
+    data object Overflow : SharePreviewState
+    data class Ready(val bitmap: android.graphics.Bitmap) : SharePreviewState
+}
+
 @Composable
 private fun ShareContent(
     content: QuoteShareContent,
@@ -190,6 +199,14 @@ private fun ShareContent(
 ) {
     val palette = remember(selectedAppearance) { runicSharePalette(selectedAppearance) }
     val shareStyle = remember { runicShareStyleTokens() }
+    val manager = rememberQuoteShareManager()
+    var preview by remember(content, selectedTemplate, selectedAppearance) {
+        mutableStateOf<SharePreviewState>(SharePreviewState.Loading)
+    }
+    LaunchedEffect(content, selectedTemplate, selectedAppearance) {
+        val bitmap = manager.renderQuoteImage(content, selectedTemplate, selectedAppearance)
+        preview = if (bitmap == null) SharePreviewState.Overflow else SharePreviewState.Ready(bitmap)
+    }
 
     Column(
         modifier = modifier
@@ -207,7 +224,7 @@ private fun ShareContent(
         SharePreview(
             content = content,
             selectedTemplate = selectedTemplate,
-            selectedAppearance = selectedAppearance,
+            preview = preview,
             shareStyle = shareStyle
         )
 
@@ -229,6 +246,7 @@ private fun ShareContent(
         )
 
         ShareActions(
+            imageReady = preview is SharePreviewState.Ready,
             selectedTemplate = selectedTemplate,
             palette = palette,
             shareStyle = shareStyle,
@@ -294,32 +312,29 @@ private fun AppearanceToggle(
 private fun SharePreview(
     content: QuoteShareContent,
     selectedTemplate: ShareTemplate,
-    selectedAppearance: ShareAppearance,
+    preview: SharePreviewState,
     shareStyle: RunicShareStyleTokens
 ) {
-    val manager = rememberQuoteShareManager()
-    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
-        null, content, selectedTemplate, selectedAppearance
-    ) {
-        value = null
-        value = manager.renderQuoteImage(content, selectedTemplate, selectedAppearance)
-    }
     val aspectRatio = if (selectedTemplate == ShareTemplate.LANDSCAPE) 1600f / 900f else 1080f / 1920f
     Surface(
         modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
         shape = shareStyle.cardPreviewShape,
         shadowElevation = shareStyle.previewCardElevation
     ) {
-        val rendered = bitmap
-        if (rendered != null) {
-            androidx.compose.foundation.Image(
-                bitmap = rendered.asImageBitmap(),
+        when (preview) {
+            is SharePreviewState.Ready -> androidx.compose.foundation.Image(
+                bitmap = preview.bitmap.asImageBitmap(),
                 contentDescription = "${content.scriptLabel} share preview. ${content.textLatin}. By ${content.author}",
                 modifier = Modifier.fillMaxSize()
             )
-        } else {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.CircularProgressIndicator()
+            SharePreviewState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            SharePreviewState.Overflow -> Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "This quote does not fit the image. Share it as text or try another template.",
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -437,6 +452,7 @@ private fun MiniTemplatePreview(
 
 @Composable
 private fun ShareActions(
+    imageReady: Boolean,
     selectedTemplate: ShareTemplate,
     palette: RunicSharePalette,
     shareStyle: RunicShareStyleTokens,
@@ -476,6 +492,7 @@ private fun ShareActions(
                 )
             },
             onClick = onShareAsImage,
+            enabled = imageReady,
             modifier = Modifier.fillMaxWidth(),
             accessibilityLabel = "Export quote as image",
             shape = shareStyle.actionButtonShape,
@@ -497,6 +514,7 @@ private fun ShareActions(
                     )
                 },
                 onClick = onShareAsImage,
+                enabled = imageReady,
                 modifier = Modifier.weight(1f),
                 accessibilityLabel = selectedTemplate.primaryActionLabel,
                 shape = shareStyle.actionButtonShape,

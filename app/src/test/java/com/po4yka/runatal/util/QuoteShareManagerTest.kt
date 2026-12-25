@@ -38,6 +38,22 @@ class QuoteShareManagerTest {
     }
 
     @Test
+    fun `overflow produces no preview or export and writes no partial file`() = runTest {
+        val imageGenerator = mockk<QuoteImageGenerator>()
+        every { imageGenerator.generateQuoteImage(any(), any(), any()) } throws ShareImageOverflowException()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = mockk<com.po4yka.runatal.domain.repository.QuoteRepository>()
+        val quote = Quote(1L, "a" + "\n".repeat(278) + "z", "Writer", null, null, null)
+        coEvery { repository.getQuoteById(1L) } returns quote
+        val content = QuoteShareContent(quote, RunicScript.ELDER_FUTHARK, "noto", rendering("ᚠ"))
+        val manager = QuoteShareManager(context, imageGenerator, dispatcher, dispatcher, repository)
+
+        assertThat(manager.renderQuoteImage(content, ShareTemplate.CARD, ShareAppearance.DARK)).isNull()
+        assertThat(manager.shareQuoteAsImage(content)).isFalse()
+        assertThat(shareDir.listFiles().orEmpty()).isEmpty()
+    }
+
+    @Test
     fun `shareQuoteAsImage reuses cached file for identical content`() = runTest {
         val imageGenerator = mockk<QuoteImageGenerator>()
         every {

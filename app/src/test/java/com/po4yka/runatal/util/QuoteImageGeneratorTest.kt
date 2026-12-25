@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import java.io.File
 import org.robolectric.RuntimeEnvironment
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +27,18 @@ import org.robolectric.annotation.GraphicsMode
 class QuoteImageGeneratorTest {
 
     private val generator = QuoteImageGenerator(RuntimeEnvironment.getApplication())
+
+    @Test
+    fun `legal multiline source that cannot fit reports image overflow`() {
+        val text = "a" + "\n".repeat(278) + "z"
+        val content = QuoteShareContent(
+            Quote(1L, text, "Writer", null, null, null),
+            RunicScript.ELDER_FUTHARK, "noto", rendering(ElderFutharkTransliterator().transliterate(text))
+        )
+        assertThrows(ShareImageOverflowException::class.java) {
+            generator.generateQuoteImage(content, ShareTemplate.LANDSCAPE)
+        }
+    }
 
     @Test
     fun `every template preserves long words newlines runes and author inside the image`() {

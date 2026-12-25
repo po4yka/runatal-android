@@ -34,13 +34,17 @@ class QuoteShareManager @Inject constructor(
     @param:MainDispatcher private val mainDispatcher: CoroutineDispatcher,
     private val quoteRepository: com.po4yka.runatal.domain.repository.QuoteRepository
 ) {
-    /** Uses the same complete layout for the in-app preview and exported image. */
+    /** Returns null if the complete quote does not fit the selected template. */
     suspend fun renderQuoteImage(
         content: QuoteShareContent,
         template: ShareTemplate,
         appearance: ShareAppearance
-    ): Bitmap = withContext(ioDispatcher) {
-        imageGenerator.generateQuoteImage(content, template, appearance)
+    ): Bitmap? = withContext(ioDispatcher) {
+        try {
+            imageGenerator.generateQuoteImage(content, template, appearance)
+        } catch (_: ShareImageOverflowException) {
+            null
+        }
     }
 
     /** Sharing constants. */
@@ -78,11 +82,7 @@ class QuoteShareManager @Inject constructor(
             )
 
             if (!imageFile.exists() || imageFile.length() == 0L) {
-                val bitmap = imageGenerator.generateQuoteImage(
-                    content = content,
-                    template = template,
-                    appearance = appearance
-                )
+                val bitmap = renderQuoteImage(content, template, appearance) ?: return@withContext false
                 writeBitmap(bitmap = bitmap, imageFile = imageFile)
                 pruneShareDir(shareDir)
             }

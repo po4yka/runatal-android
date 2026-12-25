@@ -18,6 +18,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal class ShareImageOverflowException : IllegalStateException("Quote is too large for the share image")
+
 /** Renders complete quote content with one layout for previews and exported images. */
 @Singleton
 class QuoteImageGenerator @Inject constructor(
@@ -67,7 +69,7 @@ class QuoteImageGenerator @Inject constructor(
             }
         }
         val blocks = layoutBlocks(specs, textWidth, lower)
-        check(totalHeight(blocks, lower) <= availableHeight) { "Quote is too large for the share image" }
+        if (totalHeight(blocks, lower) > availableHeight) throw ShareImageOverflowException()
         var top = panel.top + (panel.height() - totalHeight(blocks, lower)) / 2
         val positioned = blocks.map { block ->
             ShareImageBlock(panel.left + CONTENT_PADDING, top, block).also {
