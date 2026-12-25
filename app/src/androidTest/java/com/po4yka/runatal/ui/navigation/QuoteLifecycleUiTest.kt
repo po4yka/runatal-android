@@ -113,6 +113,7 @@ class QuoteLifecycleUiTest {
         waitUntilAbsent(label)
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
         composeRule.onNodeWithText(text).assertIsDisplayed()
     }
 
