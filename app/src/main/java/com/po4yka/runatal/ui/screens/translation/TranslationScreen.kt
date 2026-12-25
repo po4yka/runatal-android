@@ -57,7 +57,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,7 +104,6 @@ import com.po4yka.runatal.ui.navigation.RuneExample
 import com.po4yka.runatal.ui.theme.RunicTextRole
 import com.po4yka.runatal.util.takeUtf16Budget
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun TranslationScreen(
@@ -125,7 +123,6 @@ internal fun TranslationScreen(
     val authorError = author.trim().takeIf { it.isNotEmpty() }?.let(QuoteInputPolicy::authorError)
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val showHistoricalBreakdown = uiState.wordByWordEnabled &&
@@ -206,12 +203,7 @@ internal fun TranslationScreen(
                     canStudy = uiState.wordBreakdown.isNotEmpty() || uiState.tokenBreakdown.isNotEmpty(),
                     wordByWordEnabled = uiState.wordByWordEnabled,
                     onToggleWordByWord = viewModel::toggleWordByWordMode,
-                    onCopy = {
-                        copyToClipboard(context, uiState.transliteratedText)
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Copied to clipboard")
-                        }
-                    }
+                    onCopy = { copyToClipboard(context, uiState.transliteratedText) }
                 )
             }
 
@@ -1014,4 +1006,8 @@ private fun AccuracyContextLink(onClick: () -> Unit) {
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("Runic transliteration", text))
+    // The system shows the clipboard preview on Android 13 and later.
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+        android.widget.Toast.makeText(context, R.string.ui_copied, android.widget.Toast.LENGTH_SHORT).show()
+    }
 }

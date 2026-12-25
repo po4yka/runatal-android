@@ -134,4 +134,5 @@
         <item quantity="one">%1$d matching pack</item>
         <item quantity="other">%1$d matching packs</item>
     </plurals>
+    <string name="ui_copied">Copied to clipboard</string>
 </resources>
