@@ -56,7 +56,6 @@ internal class QuoteListViewModel @Inject constructor(
     private val pendingSearchWrite = MutableStateFlow<SearchWrite?>(null)
     private var lastPersistedSearch: SearchWrite? = null
     private var filterWasChanged = false
-    private var loadFailureReported = false
     private val _events = PendingMessages<QuoteListEvent>()
     val events = _events.current
 
@@ -75,6 +74,15 @@ internal class QuoteListViewModel @Inject constructor(
     }
 
     private suspend fun observeQuotes() {
+        var loadFailureReported = false
+        fun reportLoadFailure(failure: Throwable) {
+            if (loadFailureReported) return
+            loadFailureReported = true
+            Log.e(TAG, "Cannot load quotes", failure)
+            _uiState.update { it.copy(isLoading = false) }
+            _events.add(QuoteListEvent.ShowMessage("Failed to load quotes"))
+        }
+
         fun <T> Flow<T>.recoverLibraryRead() = catch { failure ->
             if (failure is CancellationException || failure !is IllegalStateException) throw failure
             throw IOException("Library state unavailable", failure)
@@ -105,14 +113,6 @@ internal class QuoteListViewModel @Inject constructor(
                     _uiState.value = newState
                 }
             }
-    }
-
-    private fun reportLoadFailure(failure: Throwable) {
-        if (loadFailureReported) return
-        loadFailureReported = true
-        Log.e(TAG, "Cannot load quotes", failure)
-        _uiState.update { it.copy(isLoading = false) }
-        _events.add(QuoteListEvent.ShowMessage("Failed to load quotes"))
     }
 
     /** Acknowledge only after the snackbar returns a result. */
