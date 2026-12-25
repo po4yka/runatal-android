@@ -53,4 +53,13 @@ class LoadQuoteSurfaceUseCaseTest {
     private fun loader(translations: TranslationRepository) = LoadQuoteSurfaceUseCase(
         quotes, BuildQuotePresentationUseCase(ResolveQuoteRenderingUseCase(factory, translations)), history
     )
+
+    @Test
+    fun `failed history write leaves today readable`() = runTest {
+        coEvery { quotes.quoteOfTheDay() } returns quote
+        coEvery { history.recordRead(any(), any()) } throws IOException("full")
+        val surface = loader(NoOpTranslationRepository)(QuoteSurfaceSource.DAILY, RunicScript.ELDER_FUTHARK)
+        assertThat(surface?.recorded).isFalse()
+        assertThat(surface?.presentation?.quote).isEqualTo(quote)
+    }
 }

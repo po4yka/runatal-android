@@ -7,11 +7,9 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.local.entity.QuoteReadEntity
 import com.po4yka.runatal.data.local.entity.QuoteEntity
-import com.po4yka.runatal.data.repository.QuoteRepositoryImpl
 import com.po4yka.runatal.data.repository.ReadingHistoryRepositoryImpl
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.util.TimeProvider
-import io.mockk.mockk
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -46,7 +44,7 @@ class ReadingHistoryDatabaseTest {
         val quote = QuoteEntity(id = 1, textLatin = "Actual quote", author = "Reader", isUserCreated = true)
         initial.quoteDao().insert(quote)
         val repository = ReadingHistoryRepositoryImpl(
-            initial.readingHistoryDao(), QuoteRepositoryImpl(initial.quoteDao(), time, mockk(), initial.archivedQuoteDao()), time
+            initial.readingHistoryDao(), time
         )
         repository.recordRead(1, RunicScript.ELDER_FUTHARK)
         repository.recordRead(1, RunicScript.ELDER_FUTHARK)
@@ -78,7 +76,7 @@ class ReadingHistoryDatabaseTest {
             override fun getCurrentDayOfYear() = day.dayOfYear
         }
         val repository = ReadingHistoryRepositoryImpl(storage.readingHistoryDao(),
-            QuoteRepositoryImpl(storage.quoteDao(), time, mockk(), storage.archivedQuoteDao()), time)
+            time)
         storage.useWriterConnection { connection ->
             connection.usePrepared("CREATE TRIGGER fail_day BEFORE INSERT ON reading_days " +
                 "BEGIN SELECT RAISE(ABORT, 'activity write failed'); END") { it.step() }
@@ -113,6 +111,20 @@ class ReadingHistoryDatabaseTest {
         assertThat(history.readings().first().single().quoteId).isEqualTo(1L)
         storage.archivedQuoteDao().updateState(2L, "HIDDEN", "ACTIVE", "restore", 2L)
         assertThat(history.readings().first().map { it.readAt }).containsExactlyElementsIn(500L downTo 1L).inOrder()
+    }
+
+    @Test
+    fun `recent readings are bounded distinct and track the active library`() = runTest {
+        val storage = open()
+        val history = storage.readingHistoryDao()
+        for (id in 1L..6L) {
+            storage.quoteDao().insert(QuoteEntity(id, "Read $id", "Author"))
+            history.record(QuoteReadEntity(quoteId = id, epochDay = 1, script = "CIRTH", readAt = id))
+        }
+        history.record(QuoteReadEntity(quoteId = 5, epochDay = 2, script = "CIRTH", readAt = 7))
+        assertThat(history.recentQuotes().first().map { it.id }).containsExactly(5L, 6L, 4L, 3L).inOrder()
+        storage.archivedQuoteDao().updateState(5L, "ACTIVE", "HIDDEN", "hide", 1L)
+        assertThat(history.recentQuotes().first().map { it.id }).containsExactly(6L, 4L, 3L, 2L).inOrder()
     }
 
     private fun open(): RunatalDatabase = Room.databaseBuilder(context, RunatalDatabase::class.java, name)

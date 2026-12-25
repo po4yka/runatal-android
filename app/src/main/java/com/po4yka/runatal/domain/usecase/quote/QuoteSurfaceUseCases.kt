@@ -1,7 +1,7 @@
 package com.po4yka.runatal.domain.usecase.quote
 
 import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
-import kotlinx.coroutines.flow.first
+import com.po4yka.runatal.domain.repository.tryRecordRead
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
@@ -25,7 +25,7 @@ internal data class QuoteRecentPresentationItem(
 
 internal data class LoadedQuoteSurface(
     val quote: Quote,
-    val recentQuoteCandidates: List<Quote>,
+    val recorded: Boolean,
     val presentation: QuotePresentation
 )
 
@@ -38,6 +38,11 @@ internal class BuildQuotePresentationUseCase @Inject constructor(
     private val resolveQuoteRenderingUseCase: ResolveQuoteRenderingUseCase
 ) {
 
+    suspend fun renderRecent(quote: Quote, script: RunicScript): QuoteRecentPresentationItem {
+        val rendering = resolveQuoteRenderingUseCase(quote, script)
+        return QuoteRecentPresentationItem(quote, rendering.glyphOutput, rendering)
+    }
+
     suspend operator fun invoke(
         quote: Quote,
         selectedScript: RunicScript,
@@ -45,8 +50,7 @@ internal class BuildQuotePresentationUseCase @Inject constructor(
     ): QuotePresentation {
         val resolvedQuote = resolveQuoteRenderingUseCase(quote, selectedScript)
         val recentQuotes = recentQuoteCandidates.map { recentQuote ->
-            val rendering = resolveQuoteRenderingUseCase(recentQuote, selectedScript)
-            QuoteRecentPresentationItem(recentQuote, rendering.glyphOutput, rendering)
+            renderRecent(recentQuote, selectedScript)
         }
 
         return QuotePresentation(
@@ -75,16 +79,8 @@ internal class LoadQuoteSurfaceUseCase @Inject constructor(
             QuoteSurfaceSource.RANDOM -> quoteRepository.randomQuote()
         } ?: return null
 
-        val recentQuoteCandidates = readingHistoryRepository.readings().first()
-            .map { it.quote }.distinctBy { it.id }
-            .filter { it.id != quote.id }.take(RECENT_QUOTES_LIMIT)
-
-        val presentation = buildQuotePresentationUseCase(quote, selectedScript, recentQuoteCandidates)
-        readingHistoryRepository.recordRead(quote.id, selectedScript)
-        return LoadedQuoteSurface(quote, recentQuoteCandidates, presentation)
-    }
-
-    private companion object {
-        const val RECENT_QUOTES_LIMIT = 3
+        val presentation = buildQuotePresentationUseCase(quote, selectedScript, emptyList())
+        val recorded = readingHistoryRepository.tryRecordRead(quote.id, selectedScript)
+        return LoadedQuoteSurface(quote, recorded, presentation)
     }
 }

@@ -5,12 +5,11 @@ import com.po4yka.runatal.data.local.entity.QuoteReadEntity
 import com.po4yka.runatal.domain.model.QuoteReading
 import com.po4yka.runatal.domain.model.ReadingStats
 import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
 import com.po4yka.runatal.util.TimeProvider
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,7 +18,6 @@ import javax.inject.Singleton
 @Singleton
 internal class ReadingHistoryRepositoryImpl @Inject constructor(
     private val dao: ReadingHistoryDao,
-    private val quotes: QuoteRepository,
     private val time: TimeProvider
 ) : ReadingHistoryRepository {
     override suspend fun recordRead(quoteId: Long, script: RunicScript) {
@@ -29,13 +27,15 @@ internal class ReadingHistoryRepositoryImpl @Inject constructor(
         )) }
     }
 
-    override fun readings(): Flow<List<QuoteReading>> = combine(dao.readings(), quotes.getAllQuotesFlow()) {
-        reads, library ->
-        val byId = library.associateBy { it.id }
-        reads.mapNotNull { read ->
-            val script = RunicScript.fromKey(read.script) ?: return@mapNotNull null
-            byId[read.quoteId]?.let { QuoteReading(it, script, read.readAt) }
+    override fun readings(): Flow<List<QuoteReading>> = dao.readings().map { rows ->
+        rows.mapNotNull { row ->
+            val script = RunicScript.fromKey(row.script) ?: return@mapNotNull null
+            QuoteReading(row.quote.toDomain(), script, row.readAt)
         }
+    }
+
+    override fun recentQuotes(): Flow<List<Quote>> = dao.recentQuotes().map { quotes ->
+        quotes.map { it.toDomain() }
     }
 
     override fun stats(): Flow<ReadingStats> = dao.days().map { days ->

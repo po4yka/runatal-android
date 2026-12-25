@@ -135,27 +135,6 @@ internal class QuoteRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Maps a data layer entity to a domain model.
-     * This maintains clean architecture by keeping domain models
-     * independent from data layer implementation details.
-     */
-    private fun QuoteEntity.toDomain() = Quote(
-        id = id,
-        textLatin = textLatin,
-        author = author,
-        runicElder = runicElder,
-        runicYounger = runicYounger,
-        runicCirth = runicCirth,
-        isUserCreated = isUserCreated,
-        isFavorite = isFavorite,
-        createdAt = createdAt,
-        renderingMode = TranslationMode.valueOf(renderingMode),
-        renderingFidelity = TranslationFidelity.valueOf(renderingFidelity),
-        renderingYoungerVariant = YoungerFutharkVariant.valueOf(renderingYoungerVariant),
-        lifecycleState = QuoteLifecycleState.valueOf(lifecycleState)
-    )
-
-    /**
      * Maps a domain model to a data layer entity.
      */
     private fun Quote.toEntity() = QuoteEntity(
@@ -174,3 +153,24 @@ internal class QuoteRepositoryImpl @Inject constructor(
         lifecycleState = lifecycleState.name
     )
 }
+
+/**
+ * Maps a data layer entity to a domain model.
+ * This maintains clean architecture by keeping domain models
+ * independent from data layer implementation details.
+ */
+internal fun QuoteEntity.toDomain() = Quote(
+    id = id,
+    textLatin = textLatin,
+    author = author,
+    runicElder = runicElder,
+    runicYounger = runicYounger,
+    runicCirth = runicCirth,
+    isUserCreated = isUserCreated,
+    isFavorite = isFavorite,
+    createdAt = createdAt,
+    renderingMode = TranslationMode.valueOf(renderingMode),
+    renderingFidelity = TranslationFidelity.valueOf(renderingFidelity),
+    renderingYoungerVariant = YoungerFutharkVariant.valueOf(renderingYoungerVariant),
+    lifecycleState = QuoteLifecycleState.valueOf(lifecycleState)
+)

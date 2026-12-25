@@ -1,5 +1,9 @@
 package com.po4yka.runatal.ui.screens.quote
 
+import com.po4yka.runatal.domain.repository.tryRecordRead
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -90,10 +94,10 @@ internal class QuoteViewModel @Inject constructor(
     private var currentQuote: Quote? = null
     private var pendingScriptRead: Pair<Long, RunicScript>? = null
     private var displayedDay: java.time.LocalDate? = null
-    private var recentQuoteCandidates: List<Quote> = emptyList()
     private var latestPreferences: UserPreferences = UserPreferences()
 
     init {
+        observeRecentQuotes()
         // Observe preferences changes and keep quote rendering in sync.
         viewModelScope.launch {
             combine(
@@ -109,6 +113,36 @@ internal class QuoteViewModel @Inject constructor(
             }.collectLatest { refresh ->
                 refreshObservedQuote(refresh)
             }
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun observeRecentQuotes() {
+        viewModelScope.launch {
+            val visible = uiState.map { state ->
+                (state as? QuoteUiState.Success)?.let { it.quote.id to it.selectedScript }
+            }.distinctUntilChanged()
+            combine(visible, readingHistoryRepository.recentQuotes()) { key, quotes -> key to quotes }
+                .transformLatest { (key, quotes) ->
+                    if (key != null) {
+                        val items = quotes.filter { it.id != key.first }.take(3).map {
+                            val item = buildQuotePresentationUseCase.renderRecent(it, key.second)
+                            RecentQuoteItem(item.quote, item.runicText, item.rendering)
+                        }
+                        emit(key to items)
+                    }
+                }.retryStorageFailures {
+                    _uiState.update { state ->
+                        (state as? QuoteUiState.Success)?.copy(recentQuotes = emptyList()) ?: state
+                    }
+                    Log.w(TAG, "Recent readings unavailable", it)
+                }.collect { (key, items) ->
+                    _uiState.update { state ->
+                        if (state is QuoteUiState.Success && state.quote.id == key.first &&
+                            state.selectedScript == key.second
+                        ) state.copy(recentQuotes = items) else state
+                    }
+                }
         }
     }
 
@@ -163,11 +197,11 @@ internal class QuoteViewModel @Inject constructor(
         random = source == QuoteSurfaceSource.RANDOM
         displayedSelection = refresh.selection
         currentQuote = loaded?.quote
-        recentQuoteCandidates = loaded?.recentQuoteCandidates.orEmpty()
         if (loaded == null) {
             _uiState.value = QuoteUiState.Empty
         } else {
             emitSuccessState(loaded.presentation, refresh.preferences, refresh.wordByWord)
+            if (!loaded.recorded) messages.send("Could not save this reading.")
         }
     }
 
@@ -282,7 +316,7 @@ internal class QuoteViewModel @Inject constructor(
         val presentation = buildQuotePresentationUseCase(
             quote = quote,
             selectedScript = preferences.selectedScript,
-            recentQuoteCandidates = recentQuoteCandidates
+            recentQuoteCandidates = emptyList()
         )
         currentCoroutineContext().ensureActive()
         if (refresh.selection !== selection.value) return
@@ -295,10 +329,8 @@ internal class QuoteViewModel @Inject constructor(
         } else if (pending.second == preferences.selectedScript) {
             pendingScriptRead = null
             viewModelScope.launch {
-                try {
-                    readingHistoryRepository.recordRead(quote.id, preferences.selectedScript)
-                } catch (exception: IOException) {
-                    Log.e(TAG, "Failed to record the selected script", exception)
+                if (!readingHistoryRepository.tryRecordRead(quote.id, preferences.selectedScript)) {
+                    messages.send("Could not save this reading.")
                 }
             }
         }
@@ -310,14 +342,10 @@ internal class QuoteViewModel @Inject constructor(
         wordByWordOverride: Boolean?
     ) {
         val wordByWordEnabled = wordByWordOverride ?: preferences.wordByWordTransliterationEnabled
-        val updatedRecent = presentation.recentQuotes.map { item ->
-            RecentQuoteItem(
-                quote = item.quote,
-                runicText = item.runicText,
-                rendering = item.rendering
-            )
-        }
-        _uiState.update {
+        _uiState.update { previous ->
+            val updatedRecent = (previous as? QuoteUiState.Success)?.takeIf {
+                it.quote.id == presentation.quote.id && it.selectedScript == preferences.selectedScript
+            }?.recentQuotes.orEmpty()
             QuoteUiState.Success(
                 quote = presentation.quote,
                 runicText = presentation.runicText,

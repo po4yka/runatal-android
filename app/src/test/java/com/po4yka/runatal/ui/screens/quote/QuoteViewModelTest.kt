@@ -476,11 +476,31 @@ class QuoteViewModelTest {
         coVerify(exactly = 0) { history.recordRead(2L, any()) }
     }
 
+    private val recent = MutableStateFlow<List<Quote>>(emptyList())
+
+    @Test
+    fun `recent rows reflect edits and removal without selecting another quote`() = runTest {
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        val vm = createViewModel()
+        val other = testQuote.copy(id = 2L)
+        recent.value = listOf(testQuote, other)
+        advanceUntilIdle()
+        fun rows() = (vm.uiState.value as QuoteUiState.Success).recentQuotes
+        assertThat(rows().single().quote).isEqualTo(other)
+        recent.value = listOf(other.copy(author = "Changed"))
+        advanceUntilIdle()
+        assertThat(rows().single().quote.author).isEqualTo("Changed")
+        recent.value = emptyList()
+        advanceUntilIdle()
+        assertThat(rows()).isEmpty()
+        coVerify(exactly = 1) { history.recordRead(any(), any()) }
+    }
+
     private fun createViewModel(
         translationRepository: TranslationRepository = NoOpTranslationRepository
     ): QuoteViewModel {
         history = mockk(relaxed = true)
-        every { history.readings() } returns kotlinx.coroutines.flow.flowOf(emptyList())
+        every { history.recentQuotes() } returns recent
         return QuoteViewModel(
             quoteRepository = quoteRepository,
             userPreferencesManager = userPreferencesManager,
