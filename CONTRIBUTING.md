@@ -32,9 +32,9 @@ We pledge to make participation in our project a harassment-free experience for 
 ## Getting Started
 
 ### Prerequisites
-- Android Studio with support for Android Gradle Plugin 9.4 and Android 17
+- Android Studio with support for Android Gradle Plugin 9.5 and Android 17
 - JDK 21 to run Gradle (Java/Kotlin bytecode targets Java 17)
-- Android SDK Platform 37 (Android 17) and build tools
+- Android SDK Platform 37.2 (Android 17) and build tools
 - Git
 - Basic knowledge of Kotlin and Jetpack Compose
 
@@ -265,7 +265,7 @@ class QuoteViewModelTest {
 ./gradlew test
 
 # Specific test class
-./gradlew test --tests "ElderFutharkTransliteratorTest"
+./gradlew testDebugUnitTest --tests "*ElderFutharkTransliteratorTest"
 
 # With project coverage
 ./gradlew testDebugUnitTest jacocoProjectCoverageReport

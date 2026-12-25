@@ -135,8 +135,9 @@ The translation screen can display:
 - token breakdown
 - unavailable explanation
 
-Quote and share surfaces can prefer current-version cached structured translations when available and otherwise
-fall back to stored direct transliterations. Existing unverified stored strings are preserved by migration.
+Quote and share surfaces use the saved rendering mode. A historical selection requires a matching result for
+the source, script, fidelity, and Younger variant. A cache miss triggers translation. An unavailable result
+has no glyph output. Direct mode uses the stored glyphs and preserves custom strings.
 
 ## Accuracy policy
 

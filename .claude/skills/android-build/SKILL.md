@@ -15,7 +15,8 @@ description: "Build, test, lint, coverage and CI commands for the Runatal Androi
 
 # Test
 ./gradlew testDebugUnitTest --tests "*ClassName"   # One test class
-./gradlew testDebugUnitTest          # All JVM unit tests
+./gradlew testDebugUnitTest          # Debug JVM tests
+./gradlew testReleaseUnitTest        # Release JVM tests
 ./gradlew connectedDebugAndroidTest  # Instrumented tests (needs an emulator)
 
 # Coverage

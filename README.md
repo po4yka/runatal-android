@@ -1,6 +1,6 @@
 # Runatal
 
-[![Android CI](https://github.com/po4yka/runatal-android/workflows/Android%20CI/badge.svg)](https://github.com/po4yka/runatal-android/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-blue.svg)](https://kotlinlang.org) [![Compose](https://img.shields.io/badge/Compose%20BOM-2026.09.00-green.svg)](https://developer.android.com/jetpack/compose)
+[![Android CI](https://github.com/po4yka/runatal-android/workflows/Android%20CI/badge.svg)](https://github.com/po4yka/runatal-android/actions) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-blue.svg)](https://kotlinlang.org) [![Compose](https://img.shields.io/badge/Compose%20BOM-2026.12.00-green.svg)](https://developer.android.com/jetpack/compose)
 
 A beautiful Android app that displays inspiring quotes transliterated into ancient runic scripts. Built with Jetpack Compose and Material 3 Design, featuring Elder Futhark, Younger Futhark, and Tolkien's Cirth (Angerthas) scripts.
 
@@ -39,12 +39,12 @@ A beautiful Android app that displays inspiring quotes transliterated into ancie
 ## 🏗️ Tech Stack
 
 ### Core Technologies
-- **Language**: Kotlin 2.4.21
-- **UI Framework**: Jetpack Compose (BOM 2026.09.00)
+- **Language**: Kotlin 2.5.0
+- **UI Framework**: Jetpack Compose (BOM 2026.12.00)
 - **Design System**: Material 3 Expressive
 - **Architecture**: MVVM + Clean Architecture
 - **Dependency Injection**: Hilt
-- **Build System**: Gradle 9.8.2 + Android Gradle Plugin 9.4.1 with Kotlin DSL
+- **Build System**: Gradle 9.9.4 + Android Gradle Plugin 9.5.3 with Kotlin DSL
 
 ### Jetpack Components
 - **Room 3**: Local database with migrations
@@ -89,7 +89,7 @@ the Gradle distribution is pinned in [`gradle/wrapper/gradle-wrapper.properties`
 # Debug build
 ./gradlew assembleDebug
 
-# Release build (requires signing configuration)
+# Unsigned release build
 ./gradlew assembleRelease
 
 # Run unit tests
@@ -107,15 +107,20 @@ for example `build-gate -- ./gradlew check assembleDebug --max-workers=4`.
 
 The APK will be generated at:
 - Debug: `app/build/outputs/apk/debug/app-debug.apk`
-- Release: `app/build/outputs/apk/release/app-release.apk`
+- Release: `app/build/outputs/apk/release/app-release-unsigned.apk`
+
+The [release workflow](.github/workflows/release.yml) accepts a tag such as `v1.2.3` or a manual input such as `1.2.3`.
+The version code is `major × 1000000 + minor × 1000 + patch`. Use a higher version for each release.
+Minor and patch must each fit three digits. The code must be greater than 1 and below 2100000000.
+The workflow requires signing credentials and verifies both artifacts. Only a tag push creates a GitHub release.
 
 ## 🧪 Testing
 
 The project maintains high test coverage with comprehensive test suites:
 
 ```bash
-# Run all unit tests
-./gradlew test
+# Run JVM tests for both feature configurations
+./gradlew testDebugUnitTest testReleaseUnitTest
 
 # Run project coverage report
 ./gradlew testDebugUnitTest jacocoProjectCoverageReport
@@ -124,18 +129,15 @@ The project maintains high test coverage with comprehensive test suites:
 ./gradlew jacocoTransliterationCoverageVerification jacocoTranslationCoverageVerification
 
 # Run specific test class
-./gradlew test --tests "ElderFutharkTransliteratorTest"
+./gradlew testDebugUnitTest --tests "*ElderFutharkTransliteratorTest"
 
 # Run instrumented tests and merge their coverage (requires emulator/device)
 ./gradlew testDebugUnitTest connectedDebugAndroidTest jacocoProjectCoverageReport
 ```
 
 **Test Coverage:**
-- Transliterators: 260+ tests covering all three runic scripts
-- Repository Layer: 30+ tests with MockK
-- ViewModels: 65+ tests using Turbine for Flow testing
 - Transliteration domain: 90%+ line coverage enforced in CI
-- Translation engine: line coverage enforced by `jacocoTranslationCoverageVerification`
+- Translation engine: 85% line coverage enforced by `jacocoTranslationCoverageVerification`
 - Instrumented tests run on an Android 17 (API 37) emulator in CI for PRs, main pushes, and manual runs
 - Project-wide report: merges unit and Android test coverage when both exist
 
@@ -151,7 +153,7 @@ app/
 │   └── repository/    # Repository implementations
 ├── domain/            # Domain layer
 │   ├── model/         # Domain models (Quote, RunicScript)
-│   └── transliterator/# Business logic for rune conversion
+│   └── transliteration/ # Business logic for rune conversion
 ├── di/                # Dependency injection modules
 └── ui/                # Presentation layer
     ├── components/    # Reusable UI components
@@ -186,7 +188,7 @@ git clone https://github.com/YOUR_USERNAME/runatal-android.git
 git checkout -b feature/amazing-feature
 
 # Make your changes and commit
-git commit -m "Add amazing feature"
+git commit -m "feat(quotes): add a reading filter"
 
 # Push and create a PR
 git push origin feature/amazing-feature
@@ -218,16 +220,14 @@ git push origin feature/amazing-feature
 - [ ] Community quote sharing
 - [ ] Multi-language support
 
-See the full roadmap in [runic_quotes_android_readme.md](runic_quotes_android_readme.md).
+See the [original planning notes](runatal_android_readme.md) for historical context.
 
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ### Font Licenses
-- **Noto Sans**: Apache License 2.0
-- **BabelStone Runic Fonts**: Free for personal and commercial use
-- Cirth (Angerthas) fonts: See individual font licenses in `fonts_sources/`
+See [Fonts](docs/FONTS.md) for the bundled fonts, licenses, and Cirth encoding.
 
 ## 🙏 Acknowledgments
 
