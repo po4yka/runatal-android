@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.BuildConfig
+import com.po4yka.runatal.di.ExperimentalTranslate
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.TranslationRepository
@@ -61,7 +61,8 @@ internal class TranslationViewModel @Inject constructor(
     private val buildTranslationPresentationUseCase: BuildTranslationPresentationUseCase,
     private val saveTranslationToLibraryUseCase: SaveTranslationToLibraryUseCase,
     @param:DefaultDispatcher private val translationDispatcher: CoroutineDispatcher,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    @param:ExperimentalTranslate private val translateFeatureEnabled: Boolean
 ) : ViewModel() {
 
     @androidx.annotation.VisibleForTesting
@@ -72,7 +73,8 @@ internal class TranslationViewModel @Inject constructor(
         translationRepository: TranslationRepository,
         userPreferencesManager: UserPreferencesManager,
         translationDispatcher: CoroutineDispatcher = Dispatchers.Default,
-        savedStateHandle: SavedStateHandle = SavedStateHandle()
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        translateFeatureEnabled: Boolean = true
     ) : this(
         userPreferencesManager = userPreferencesManager,
         buildTranslationPresentationUseCase = BuildTranslationPresentationUseCase(
@@ -90,7 +92,8 @@ internal class TranslationViewModel @Inject constructor(
             )
         ),
         translationDispatcher = translationDispatcher,
-        savedStateHandle = savedStateHandle
+        savedStateHandle = savedStateHandle,
+        translateFeatureEnabled = translateFeatureEnabled
     )
 
     private val _inputText = savedStateHandle.getMutableStateFlow("translation.input", "")
@@ -101,7 +104,7 @@ internal class TranslationViewModel @Inject constructor(
     private val _selectedScript = MutableStateFlow(RunicScript.DEFAULT)
     private val _selectedFont = MutableStateFlow("noto")
     private val _translationMode = MutableStateFlow(
-        if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
+        if (translateFeatureEnabled) {
             savedStateHandle.get<String>("translation.mode")?.let(TranslationMode::valueOf) ?: TranslationMode.DEFAULT
         } else {
             TranslationMode.TRANSLITERATE
@@ -118,7 +121,6 @@ internal class TranslationViewModel @Inject constructor(
     private val _isSaving = MutableStateFlow(false)
     private val _persistedWordByWordEnabled = MutableStateFlow(false)
     private val _localWordByWordOverride = MutableStateFlow<Boolean?>(savedStateHandle["translation.wordByWord"])
-    private val translateFeatureEnabled = BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE
     private val _events = Channel<TranslationEvent>(Channel.BUFFERED)
 
     /** @suppress */

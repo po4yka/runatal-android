@@ -94,6 +94,33 @@ class TranslationViewModelTest {
         )
     }
 
+    @Test
+    fun `disabled translation ignores a restored mode and new requests`() = runTest {
+        val handle = SavedStateHandle(mapOf("translation.mode" to TranslationMode.TRANSLATE.name))
+        val disabled = TranslationViewModel(
+            transliterationFactory, historicalTranslationService, quoteRepository,
+            translationRepository, userPreferencesManager, testDispatcher, handle,
+            translateFeatureEnabled = false
+        )
+        disabled.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            assertThat(disabled.uiState.value.translationMode).isEqualTo(TranslationMode.TRANSLITERATE)
+            disabled.selectMode(TranslationMode.TRANSLATE)
+            disabled.updateInputText("wolf")
+            advanceUntilIdle()
+            val state = disabled.uiState.value
+            assertThat(state.translateFeatureEnabled).isFalse()
+            assertThat(state.translationMode).isEqualTo(TranslationMode.TRANSLITERATE)
+            assertThat(state.transliteratedText).isEqualTo(
+                transliterationFactory.transliterate("wolf", RunicScript.ELDER_FUTHARK)
+            )
+            assertThat(handle.get<String>("translation.mode")).isEqualTo(TranslationMode.TRANSLITERATE.name)
+            verify(exactly = 0) { historicalTranslationService.translate(any(), any(), any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()

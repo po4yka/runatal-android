@@ -46,16 +46,16 @@ jobs:
 
       - name: Display dependency tree summary
         run: |
-          echo "### Dependency Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Dependency Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
           if [ -f "gradle/libs.versions.toml" ]; then
-            echo "📦 **Dependencies managed via version catalog:**" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            cat gradle/libs.versions.toml | grep -A 100 "\[versions\]" | grep "=" | head -20 >> $GITHUB_STEP_SUMMARY || true
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "📦 **Dependencies managed via version catalog:**" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
+            cat gradle/libs.versions.toml | grep -A 100 "\[versions\]" | grep "=" | head -20 >> "$GITHUB_STEP_SUMMARY" || true
+            echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Dependency check completed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "✅ Dependency check completed" >> "$GITHUB_STEP_SUMMARY"
         continue-on-error: true
 
       - name: Upload dependency report
@@ -120,6 +120,9 @@ jobs:
 
       - name: Run unit tests and generate coverage
         run: ./gradlew testDebugUnitTest jacocoProjectCoverageReport jacocoTransliterationCoverageVerification jacocoTranslationCoverageVerification
+
+      - name: Run release unit tests
+        run: ./gradlew testReleaseUnitTest
 
       - name: Upload test reports
         if: always()
