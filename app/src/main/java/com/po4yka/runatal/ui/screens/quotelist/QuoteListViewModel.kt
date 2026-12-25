@@ -286,13 +286,10 @@ sealed interface QuoteListEvent {
 }
 
 /** Library tabs keep stable keys for saved filter preferences. */
-enum class QuoteFilter(
-    val displayName: String,
-    val persistedValue: String
-) {
-    ALL("All", "all"),
-    FAVORITES("Saved", "favorites"),
-    USER_CREATED("Mine", "user_created");
+enum class QuoteFilter(val persistedValue: String) {
+    ALL("all"),
+    FAVORITES("favorites"),
+    USER_CREATED("user_created");
 
     /** @suppress */
     companion object {

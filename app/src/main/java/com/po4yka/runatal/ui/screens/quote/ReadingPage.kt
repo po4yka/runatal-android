@@ -101,7 +101,7 @@ internal fun ReadingPage(
         if (!study && showOriginal && rendering.wordBreakdown.isNotEmpty()) WordToggle(false, onWords)
         HorizontalDivider()
         ReadingActions(content.quote.isFavorite, onSave, onShare, onAnother)
-        if (onReturnToday != null) TextButton(onClick = onReturnToday) { Text("Return to today") }
+        if (onReturnToday != null) TextButton(onClick = onReturnToday) { Text(stringResource(R.string.ui_return_today)) }
     }
 }
 
@@ -177,16 +177,22 @@ private fun ReadingActions(saved: Boolean, onSave: () -> Unit, onShare: () -> Un
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         ReadingAction(
             if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-            if (saved) "Saved" else "Save",
+            stringResource(if (saved) R.string.ui_saved else R.string.ui_save),
             stringResource(if (saved) R.string.remove_saved_quote else R.string.save_quote),
             Modifier.semantics { stateDescription = toggleStateDescription(saved) }
         ) {
             haptic.lightToggle()
             onSave()
         }
-        ReadingAction(Icons.Default.Share, "Share", stringResource(R.string.share_quote), onClick = onShare)
+        ReadingAction(
+            Icons.Default.Share, stringResource(R.string.ui_share), stringResource(R.string.share_quote),
+            onClick = onShare
+        )
         if (onAnother != null) {
-            ReadingAction(Icons.Default.Shuffle, "Another", "New random quote", onClick = onAnother)
+            ReadingAction(
+                Icons.Default.Shuffle, stringResource(R.string.ui_another), stringResource(R.string.ui_random),
+                onClick = onAnother
+            )
         }
     }
 }

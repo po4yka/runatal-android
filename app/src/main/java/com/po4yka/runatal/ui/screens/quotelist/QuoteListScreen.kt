@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.quotelist
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -66,7 +67,6 @@ import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
 import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
 import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.domain.model.displayName
 import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.ui.components.BottomSheetAction
 import com.po4yka.runatal.ui.components.BottomSheetQuotePreview
@@ -149,6 +149,7 @@ internal fun QuoteListScreen(
             }
 
             LibrarySearch(packs, uiState.searchQuery, viewModel::updateSearchQuery)
+            val context = LocalContext.current
             if (!compactSearch) ReadingTabs(
                 items = QuoteFilter.entries + listOf(null),
                 current = uiState.currentFilter.takeUnless { showingPacks },
@@ -157,7 +158,7 @@ internal fun QuoteListScreen(
                     onShowPacks(filter == null)
                     if (filter != null) viewModel.setFilter(filter)
                 },
-                label = { it?.displayName ?: "Packs" }
+                label = { context.getString(it.filterLabel()) }
             )
 
             Box(
@@ -256,6 +257,7 @@ internal fun QuoteListScreen(
 @Composable
 private fun LibraryMessages(viewModel: QuoteListViewModel, snackbarHostState: SnackbarHostState) {
     val haptics = rememberHapticFeedback()
+    val context = LocalContext.current
     CollectWhileResumed(viewModel.events) { event ->
         when (event) {
             is QuoteListEvent.ShowMessage -> {
@@ -268,8 +270,8 @@ private fun LibraryMessages(viewModel: QuoteListViewModel, snackbarHostState: Sn
                     return@CollectWhileResumed
                 }
                 val result = snackbarHostState.showSnackbar(
-                    message = event.change.state.moveMessage(),
-                    actionLabel = "Undo",
+                    message = context.getString(event.change.state.moveMessage()),
+                    actionLabel = context.getString(R.string.ui_undo),
                     duration = SnackbarDuration.Short
                 )
                 if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {
@@ -370,7 +372,7 @@ private fun QuoteListItem(
             if (quote.isFavorite) Icon(Icons.Default.Bookmark, stringResource(R.string.remove_saved_quote))
             else Icon(Icons.Default.BookmarkBorder, stringResource(R.string.save_quote))
         }
-        IconButton(onClick = onShowActions) { Icon(Icons.Default.MoreVert, "More actions") }
+        IconButton(onClick = onShowActions) { Icon(Icons.Default.MoreVert, stringResource(R.string.ui_more)) }
     }
     HorizontalDivider()
 }
@@ -393,21 +395,23 @@ private fun LibraryActionsBottomSheet(
         add(
             BottomSheetAction(
                 icon = if (quote.isFavorite) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                title = if (quote.isFavorite) "Remove bookmark" else "Save quote",
+                title = stringResource(
+                    if (quote.isFavorite) R.string.ui_remove_mark else R.string.save_quote
+                ),
                 onClick = onToggleFavorite
             )
         )
         add(
             BottomSheetAction(
                 icon = Icons.Default.Share,
-                title = "Share",
+                title = stringResource(R.string.ui_share),
                 onClick = onShare
             )
         )
         add(
             BottomSheetAction(
                 icon = Icons.Outlined.ContentCopy,
-                title = "Copy text",
+                title = stringResource(R.string.ui_copy_text),
                 onClick = onCopyText
             )
         )
@@ -415,7 +419,7 @@ private fun LibraryActionsBottomSheet(
             add(
                 BottomSheetAction(
                     icon = Icons.Default.TextFields,
-                    title = "Copy runes",
+                    title = stringResource(R.string.ui_copy_runes),
                     subtitle = rendering.label,
                     onClick = onCopyRunes
                 )
@@ -424,29 +428,29 @@ private fun LibraryActionsBottomSheet(
 
         add(
             BottomSheetAction(
-                icon = Icons.Default.Archive, title = "Archive quote",
-                subtitle = "Keep in Archive, outside the daily rotation", onClick = onArchive
+                icon = Icons.Default.Archive, title = stringResource(R.string.ui_archive),
+                subtitle = stringResource(R.string.ui_archive_hint), onClick = onArchive
             )
         )
         add(
             BottomSheetAction(
-                icon = Icons.Default.VisibilityOff, title = "Hide quote",
-                subtitle = "Find it again under Archive → Hidden", onClick = onHide
+                icon = Icons.Default.VisibilityOff, title = stringResource(R.string.ui_hide),
+                subtitle = stringResource(R.string.ui_hide_hint), onClick = onHide
             )
         )
         if (quote.isUserCreated) {
             add(
                 BottomSheetAction(
                     icon = Icons.Default.Edit,
-                    title = "Edit quote",
+                    title = stringResource(R.string.ui_edit),
                     onClick = onEdit
                 )
             )
             add(
                 BottomSheetAction(
                     icon = Icons.Default.Delete,
-                    title = "Delete quote",
-                    subtitle = "Move to trash. You can restore it later.",
+                    title = stringResource(R.string.ui_delete),
+                    subtitle = stringResource(R.string.ui_trash_hint),
                     isDestructive = true,
                     onClick = onDelete
                 )
@@ -484,7 +488,7 @@ private fun LibraryResults(
             )
             uiState.quoteItems.isEmpty() && uiState.searchQuery.isNotBlank() -> EmptyState(
                 icon = Icons.Default.Search,
-                title = stringResource(R.string.no_matches, uiState.currentFilter.displayName),
+                title = stringResource(R.string.no_matches, stringResource(uiState.currentFilter.filterLabel())),
                 description = stringResource(R.string.no_results_help),
                 primaryActionLabel = "Clear search",
                 onPrimaryAction = { viewModel.updateSearchQuery("") },
@@ -535,9 +539,16 @@ private fun LibraryResults(
     }
 }
 
-private fun QuoteLifecycleState.moveMessage(): String = when (this) {
-    QuoteLifecycleState.TRASH -> "Quote moved to trash"
-    QuoteLifecycleState.ARCHIVED -> "Quote archived"
-    QuoteLifecycleState.HIDDEN -> "Quote hidden"
-    QuoteLifecycleState.ACTIVE -> "Quote restored"
+private fun QuoteFilter?.filterLabel(): Int = when (this) {
+    QuoteFilter.ALL -> R.string.ui_all
+    QuoteFilter.FAVORITES -> R.string.ui_saved
+    QuoteFilter.USER_CREATED -> R.string.ui_mine
+    null -> R.string.ui_packs
+}
+
+private fun QuoteLifecycleState.moveMessage(): Int = when (this) {
+    QuoteLifecycleState.TRASH -> R.string.ui_moved
+    QuoteLifecycleState.ARCHIVED -> R.string.ui_archived
+    QuoteLifecycleState.HIDDEN -> R.string.ui_hidden
+    QuoteLifecycleState.ACTIVE -> R.string.ui_restored
 }

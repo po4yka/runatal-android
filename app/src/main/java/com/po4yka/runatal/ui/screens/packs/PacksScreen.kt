@@ -1,5 +1,8 @@
 package com.po4yka.runatal.ui.screens.packs
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.po4yka.runatal.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -180,10 +183,10 @@ private fun PacksSearchBar(query: String, onQueryChange: (String) -> Unit) {
 @Composable
 private fun PacksStats(state: PacksUiState) {
     val count = state.packs.size
-    val summary = when {
-        state.searchQuery.isBlank() -> "${state.totalCount} packs available · ${state.libraryCount} in library"
-        count == 1 -> "1 matching pack"
-        else -> "$count matching packs"
+    val summary = if (state.searchQuery.isBlank()) {
+        pluralStringResource(R.plurals.packs_available, state.totalCount, state.totalCount, state.libraryCount)
+    } else {
+        pluralStringResource(R.plurals.packs_matching, count, count)
     }
     Text(
         text = summary,
@@ -224,7 +227,9 @@ private fun PackListCard(
             Text(packCountLabel(pack), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onToggleLibrary) {
-                Text(if (pack.isInLibrary) "Remove from library" else "Add to library")
+                Text(stringResource(
+                    if (pack.isInLibrary) R.string.ui_remove_from_library else R.string.ui_add_to_library
+                ))
             }
         }
         HorizontalDivider()
