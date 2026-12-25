@@ -2,11 +2,9 @@ package com.po4yka.runatal.ui.screens.settings
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,14 +38,14 @@ internal fun ReadingSettings(
         }
     }
 
-    var scale by remember(preferences.fontSize) { mutableFloatStateOf(preferences.fontSize) }
-    SettingSection(title = "Rune size", subtitle = "${(scale * 100).roundToInt()}% before Large Runes") {
+    val scaleState = remember(preferences.fontSize) {
+        SliderState(value = preferences.fontSize, steps = 6, trackRange = 0.8f..1.5f)
+    }
+    SettingSection(title = "Rune size", subtitle = "${(scaleState.value * 100).roundToInt()}% before Large Runes") {
         Slider(
-            value = scale,
-            onValueChange = { scale = it },
-            onValueChangeFinished = { onSizeChange(scale) },
-            valueRange = 0.8f..1.5f,
-            steps = 6,
+            state = scaleState,
+            onValueChange = { scaleState.value = it },
+            onValueChangeFinished = { onSizeChange(scaleState.value) },
             modifier = Modifier
                 .padding(horizontal = RunicExpressiveTheme.spacing.comfortable)
                 .semantics { contentDescription = "Rune size" }

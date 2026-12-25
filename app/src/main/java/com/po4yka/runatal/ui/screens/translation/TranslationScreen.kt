@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.po4yka.runatal.domain.model.QuoteInputPolicy
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.segmentLabel
 import com.po4yka.runatal.domain.transliteration.WordTransliterationPair
@@ -97,6 +104,7 @@ import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
 import com.po4yka.runatal.ui.theme.RunicTextRole
 import com.po4yka.runatal.ui.theme.RunicTypeRoles
 import com.po4yka.runatal.ui.theme.SupportingTextRole
+import com.po4yka.runatal.util.takeUtf16Budget
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -109,6 +117,8 @@ internal fun TranslationScreen(
     val renderedState by viewModel.uiState.collectAsStateWithLifecycle()
     val inputText by viewModel.inputText.collectAsStateWithLifecycle()
     val uiState = renderedState.forInput(inputText)
+    // The ViewModel restores the text. After that, edits start only here, so that a late update cannot undo typing.
+    val inputState = remember(viewModel) { TextFieldState(inputText) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -118,6 +128,10 @@ internal fun TranslationScreen(
         uiState.translationMode == TranslationMode.TRANSLATE &&
         uiState.tokenBreakdown.isNotEmpty()
     val showTransliterationBreakdown = uiState.wordByWordEnabled && uiState.wordBreakdown.isNotEmpty()
+
+    LaunchedEffect(viewModel, inputState) {
+        snapshotFlow { inputState.text.toString() }.collect(viewModel::updateInputText)
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -172,10 +186,8 @@ internal fun TranslationScreen(
             TranslationSectionLabel("English text")
 
             TranslationInputCard(
-                text = inputText,
-                characterCount = inputText.length,
-                focusRequester = focusRequester,
-                onTextChange = viewModel::updateInputText
+                state = inputState,
+                focusRequester = focusRequester
             )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
@@ -250,6 +262,7 @@ internal fun TranslationScreen(
                 },
                 onClear = {
                     focusManager.clearFocus(force = true)
+                    inputState.clearText()
                     viewModel.clearInput()
                 },
                 onSave = {
@@ -499,13 +512,19 @@ private fun TranslationSectionLabel(text: String) {
     )
 }
 
+/** Drops the text after the length limit and keeps surrogate pairs whole. */
+private val quoteLengthLimit = InputTransformation {
+    val limited = asCharSequence().toString().takeUtf16Budget(QuoteInputPolicy.MAX_QUOTE_LENGTH)
+    if (limited.length < length) delete(limited.length, length)
+}
+
 @Composable
 private fun TranslationInputCard(
-    text: String,
-    characterCount: Int,
-    focusRequester: FocusRequester,
-    onTextChange: (String) -> Unit
+    state: TextFieldState,
+    focusRequester: FocusRequester
 ) {
+    val text = state.text
+    val characterCount = text.length
     RunicInputCard(
         borderWidth = 1.5.dp,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
@@ -517,8 +536,8 @@ private fun TranslationInputCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BasicTextField(
-                value = text,
-                onValueChange = onTextChange,
+                state = state,
+                inputTransformation = quoteLengthLimit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
@@ -531,9 +550,8 @@ private fun TranslationInputCard(
                     SupportingTextRole.FormPlaceholderEmphasis
                 ).copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
-                minLines = 2,
-                maxLines = 4,
-                decorationBox = { innerTextField ->
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 4),
+                decorator = { innerTextField ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
