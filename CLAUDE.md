@@ -7,7 +7,7 @@ Android app displaying inspirational quotes transliterated into ancient runic sc
 ## Tech Stack
 
 - **Kotlin + Compose**: Jetpack Compose with Material 3 Expressive; built-in Kotlin support in AGP
-- **SDK**: minSdk 26, targetSdk/compileSdk 37; **Gradle runtime**: JDK 21; **bytecode target**: Java 17
+- **SDK**: minSdk 26, targetSdk 37, compileSdk 37.2; **Gradle runtime**: JDK 21; **bytecode target**: Java 17
 - **DI**: Hilt with `androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel`
 - **DB / preferences / background**: Room 3, DataStore, WorkManager
 - **Nav / widget**: Navigation 3 type-safe routes, Glance
