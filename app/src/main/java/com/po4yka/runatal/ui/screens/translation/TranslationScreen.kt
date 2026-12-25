@@ -85,6 +85,7 @@ import com.po4yka.runatal.ui.components.RunicChoiceGroup
 import com.po4yka.runatal.ui.components.RunicInfoCard
 import com.po4yka.runatal.ui.components.RunicInputCard
 import com.po4yka.runatal.ui.components.RunicText
+import com.po4yka.runatal.ui.components.glyphCountLabel
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.RunicTopBarActionStyle
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
@@ -729,7 +730,7 @@ private fun TranslationOutputCard(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = "$glyphCount glyphs",
+                        text = glyphCountLabel(glyphCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp)

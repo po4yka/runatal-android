@@ -2,6 +2,7 @@ package com.po4yka.runatal.domain.usecase.translation
 
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.glyphCount
 import com.po4yka.runatal.domain.model.displayName
 import com.po4yka.runatal.domain.translation.TranslationDerivationKind
 import com.po4yka.runatal.domain.translation.TranslationFidelity

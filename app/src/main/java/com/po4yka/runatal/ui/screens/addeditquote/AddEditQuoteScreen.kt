@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.glyphCount
 import com.po4yka.runatal.domain.translation.label
 import com.po4yka.runatal.ui.components.ConfirmationDialog
 import com.po4yka.runatal.ui.components.ErrorState
@@ -79,6 +80,7 @@ import com.po4yka.runatal.ui.components.RunicInlineBanner
 import com.po4yka.runatal.ui.components.RunicInlineBannerStyle
 import com.po4yka.runatal.ui.components.RunicInputCard
 import com.po4yka.runatal.ui.components.RunicText
+import com.po4yka.runatal.ui.components.glyphCountLabel
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.RunicTopBarActionStyle
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
@@ -367,8 +369,8 @@ private fun EditorPreviewCard(
     val previewText = uiState.selectedPreview
     val hasText = uiState.textLatin.isNotBlank()
     val charsLabel = if (hasText) {
-        val runeCount = previewText.count { !it.isWhitespace() }
-        "${uiState.textLatin.trim().length} chars · $runeCount runes"
+        val glyphs = remember(previewText) { previewText.glyphCount() }
+        "${uiState.textLatin.trim().length} chars · ${glyphCountLabel(glyphs)}"
     } else {
         null
     }

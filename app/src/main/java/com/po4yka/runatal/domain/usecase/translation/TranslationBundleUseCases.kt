@@ -133,8 +133,6 @@ internal class BuildHistoricalTranslationBundleUseCase @Inject constructor(
     }
 }
 
-internal fun String.glyphCount(): Int = count { character -> !character.isWhitespace() }
-
 internal fun List<WordTransliterationPair>.toTranslationBreakdown(): List<TranslationTokenBreakdown> {
     return map { pair ->
         TranslationTokenBreakdown(

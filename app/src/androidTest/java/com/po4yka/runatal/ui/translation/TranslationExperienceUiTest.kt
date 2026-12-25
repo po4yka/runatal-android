@@ -36,19 +36,20 @@ class TranslationExperienceUiTest {
     @Test
     fun translationScreen_directYoungerVariantChangesCopiedGlyphs() {
         openTranslationScreen()
-        composeRule.onNodeWithTag("translation_script_younger_futhark").performClick()
+        composeRule.onNodeWithTag("translation_script_younger_futhark").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("translation_variant_short_twig").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("translation_variant_short_twig").performScrollTo().performClick()
-        composeRule.onNodeWithTag("translation_input_text").performTextInput("a")
+        composeRule.onNodeWithTag("translation_input_text").performScrollTo().performTextInput("a!")
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("1 glyph").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Copy").performScrollTo().performClick()
         composeRule.runOnIdle {
             val clipboard = composeRule.activity.getSystemService(ClipboardManager::class.java)
-            assertEquals("ᛆ", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            assertEquals("ᛆ!", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
         }
     }
 

@@ -92,3 +92,6 @@ fun RunicText(
         style = tunedStyle
     )
 }
+
+/** Label the same glyph count in editor and translation previews. */
+internal fun glyphCountLabel(count: Int): String = if (count == 1) "1 glyph" else "$count glyphs"
