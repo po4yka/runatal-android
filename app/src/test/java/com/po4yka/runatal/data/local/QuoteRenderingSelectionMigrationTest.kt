@@ -9,11 +9,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import android.app.Application
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class QuoteRenderingSelectionMigrationTest {
     @Test
     fun `only unambiguous manual exact source records infer historical intent and manual Younger variant`() {

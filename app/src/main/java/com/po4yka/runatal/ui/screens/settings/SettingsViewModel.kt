@@ -2,15 +2,17 @@ package com.po4yka.runatal.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.RunicScript
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.IOException
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -22,7 +24,7 @@ import javax.inject.Inject
 @HiltViewModel
 @Suppress("TooManyFunctions")
 class SettingsViewModel @Inject constructor(
-    private val userPreferencesManager: UserPreferencesManager
+    private val userPreferencesManager: UserPreferencesRepository
 ) : ViewModel() {
 
     /**
@@ -35,21 +37,20 @@ class SettingsViewModel @Inject constructor(
             initialValue = UserPreferences()
         )
 
-    /** Persisted onboarding decision, or null while preferences are still loading. */
-    val onboardingCompleted: StateFlow<Boolean?> =
-        userPreferencesManager.userPreferencesFlow
-            .map { it.hasCompletedOnboarding }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = null
-            )
+    private val saveError = MutableStateFlow(false)
+    /** Whether the last attempted change failed to reach DataStore. */
+    val writeFailed: StateFlow<Boolean> = saveError.asStateFlow()
+
+    /** Dismisses the storage error after the user reads it. */
+    fun dismissWriteError() {
+        saveError.value = false
+    }
 
     /**
      * Updates the selected runic script.
      */
     fun updateSelectedScript(script: RunicScript) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateSelectedScript(script)
         }
     }
@@ -58,7 +59,7 @@ class SettingsViewModel @Inject constructor(
      * Updates the selected font.
      */
     fun updateSelectedFont(font: String) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateSelectedFont(font)
         }
     }
@@ -67,7 +68,7 @@ class SettingsViewModel @Inject constructor(
      * Updates the theme mode.
      */
     fun updateThemeMode(mode: String) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateThemeMode(mode)
         }
     }
@@ -76,7 +77,7 @@ class SettingsViewModel @Inject constructor(
      * Updates whether dynamic color is enabled.
      */
     fun updateDynamicColorEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateDynamicColorEnabled(enabled)
         }
     }
@@ -85,7 +86,7 @@ class SettingsViewModel @Inject constructor(
      * Updates the visual theme pack.
      */
     fun updateThemePack(themePack: String) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateThemePack(themePack)
         }
     }
@@ -94,7 +95,7 @@ class SettingsViewModel @Inject constructor(
      * Updates the launcher icon variant.
      */
     fun updateAppIconVariant(variant: String) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateAppIconVariant(variant)
         }
     }
@@ -103,7 +104,7 @@ class SettingsViewModel @Inject constructor(
      * Updates whether to show transliteration.
      */
     fun updateShowTransliteration(show: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateShowTransliteration(show)
         }
     }
@@ -112,7 +113,7 @@ class SettingsViewModel @Inject constructor(
      * Updates the default transliteration presentation mode.
      */
     fun updateWordByWordTransliterationEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateWordByWordTransliterationEnabled(enabled)
         }
     }
@@ -121,7 +122,7 @@ class SettingsViewModel @Inject constructor(
      * Updates the font size multiplier.
      */
     fun updateFontSize(size: Float) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateFontSize(size)
         }
     }
@@ -130,7 +131,7 @@ class SettingsViewModel @Inject constructor(
      * Updates widget content mode.
      */
     fun updateWidgetDisplayMode(mode: WidgetDisplayMode) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateWidgetDisplayMode(mode.persistedValue)
         }
     }
@@ -139,7 +140,7 @@ class SettingsViewModel @Inject constructor(
      * Updates widget refresh mode.
      */
     fun updateWidgetUpdateMode(mode: WidgetUpdateMode) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateWidgetUpdateMode(mode.persistedValue)
         }
     }
@@ -148,7 +149,7 @@ class SettingsViewModel @Inject constructor(
      * Toggles large runes accessibility preset.
      */
     fun updateLargeRunesEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateLargeRunesEnabled(enabled)
         }
     }
@@ -157,7 +158,7 @@ class SettingsViewModel @Inject constructor(
      * Toggles high contrast accessibility preset.
      */
     fun updateHighContrastEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateHighContrastEnabled(enabled)
         }
     }
@@ -166,38 +167,39 @@ class SettingsViewModel @Inject constructor(
      * Toggles reduced motion accessibility preset.
      */
     fun updateReducedMotionEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateReducedMotionEnabled(enabled)
         }
     }
 
     /** Toggles daily quote notifications. */
     fun updateDailyQuoteNotifications(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateDailyQuoteNotifications(enabled)
         }
     }
 
     /** Toggles streak reminder notifications. */
     fun updateStreakNotifications(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updateStreakNotifications(enabled)
         }
     }
 
     /** Toggles pack update notifications. */
     fun updatePackUpdateNotifications(enabled: Boolean) {
-        viewModelScope.launch {
+        save {
             userPreferencesManager.updatePackUpdateNotifications(enabled)
         }
     }
 
-    /**
-     * Marks onboarding as completed.
-     */
-    fun completeOnboarding() {
+    private fun save(action: suspend () -> Unit) {
         viewModelScope.launch {
-            userPreferencesManager.updateHasCompletedOnboarding(true)
+            try {
+                action()
+            } catch (_: IOException) {
+                saveError.value = true
+            }
         }
     }
 }

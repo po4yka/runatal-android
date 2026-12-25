@@ -230,7 +230,7 @@ private fun RuneCell(rune: RuneReference, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         RunicText(
-            text = rune.character, script = RunicScript.valueOf(rune.script.uppercase()),
+            text = rune.character, script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT,
             modifier = Modifier.clearAndSetSemantics { },
             fontSize = 34.sp, overrideLineHeight = 54.sp
         )

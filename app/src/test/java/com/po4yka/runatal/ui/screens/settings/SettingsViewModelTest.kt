@@ -2,10 +2,10 @@ package com.po4yka.runatal.ui.screens.settings
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.RunicScript
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -647,23 +647,32 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `notification toggles and onboarding completion update preferences`() = runTest {
+    fun `notification toggles update preferences`() = runTest {
         viewModel.userPreferences.test {
             awaitItem()
 
             viewModel.updateDailyQuoteNotifications(false)
             viewModel.updateStreakNotifications(false)
             viewModel.updatePackUpdateNotifications(false)
-            viewModel.completeOnboarding()
             advanceUntilIdle()
 
             val preferences = viewModel.userPreferences.value
             assertThat(preferences.dailyQuoteNotifications).isFalse()
             assertThat(preferences.streakNotifications).isFalse()
             assertThat(preferences.packUpdateNotifications).isFalse()
-            assertThat(preferences.hasCompletedOnboarding).isTrue()
 
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `failed icon write reports an error and retains the committed variant`() = runTest {
+        coEvery { userPreferencesManager.updateAppIconVariant(any()) } throws java.io.IOException("disk")
+        viewModel.updateAppIconVariant("dark")
+        advanceUntilIdle()
+        assertThat(viewModel.writeFailed.value).isTrue()
+        assertThat(viewModel.userPreferences.value.appIconVariant).isEqualTo("storm_slate")
+        viewModel.dismissWriteError()
+        assertThat(viewModel.writeFailed.value).isFalse()
     }
 }

@@ -1,6 +1,7 @@
 # Runatal: agent guide
 
-Runatal is a single-module Android app (`:app`, Kotlin, Jetpack Compose, namespace `com.po4yka.runatal`).
+Runatal has one application module (`:app`, Kotlin, Jetpack Compose, namespace `com.po4yka.runatal`).
+The `:macrobenchmark` test module measures cold starts on a physical device.
 It shows quotes in three runic scripts: Elder Futhark, Younger Futhark and Cirth.
 
 This file is the source of truth for all coding agents. `CLAUDE.md` imports it.
@@ -43,8 +44,8 @@ Paths are relative to `app/src/main/java/com/po4yka/runatal/`.
 | `domain/transliteration/` | Letter-to-rune mapping. `TransliterationFactory` selects the script |
 | `domain/translation/` | Historical translation engines. They are a different feature, but they render through the same rune tables |
 | `domain/usecase/` | Use cases for screens, the widget and quote editing |
-| `domain/repository/` | Interfaces for quotes, reading history and translation |
-| `data/repository/` | All implementations, and the interfaces for archive, quote packs and rune references |
+| `domain/repository/` | Contracts for content, reading history, translation and preferences |
+| `data/repository/` | Room repository implementations. The DataStore implementation is in `data/preferences/` |
 | `data/seed/` | Kotlin seed objects for quotes, packs and rune references |
 | `data/local/migration/` | Migrations that change data |
 | `notification/`, `worker/` | Notifications, and periodic and one-time WorkManager jobs |
@@ -95,7 +96,7 @@ Before you change translation code or data, read `docs/translation/IMPLEMENTED_A
 - Names use backticks: `` `transliterate f to FEHU`() ``. Assertions use Truth, mocks use MockK and Flow tests use Turbine.
 - Put a test in the same package as its class.
 - ViewModel tests use `Dispatchers.setMain(StandardTestDispatcher())` in `@Before` and `Dispatchers.resetMain()` in `@After`. Advance the scheduler explicitly.
-- Robolectric tests use `@Config(application = Application::class)`. If they start `RunatalApplication`, it seeds data and schedules work. Database tests also use `sdk = [34]` and `@SQLiteMode(SQLiteMode.Mode.NATIVE)`.
+- Robolectric tests use `@Config(application = Application::class)`. If they start `RunatalApplication`, it seeds data and schedules work. Database tests use `sdk = [34]` and the default native SQLite engine in Robolectric 4.18. Do not add the deprecated `@SQLiteMode` annotation.
 - The two coverage gates count JVM tests only. Their thresholds are in `app/build.gradle.kts`. All other coverage is reported and does not block CI.
 
 ## Git

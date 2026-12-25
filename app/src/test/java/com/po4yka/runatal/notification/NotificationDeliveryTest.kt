@@ -15,7 +15,6 @@ import kotlinx.coroutines.CompletableDeferred
 import com.po4yka.runatal.data.local.RunatalDatabase
 import com.po4yka.runatal.data.local.entity.QuoteEntity
 import com.po4yka.runatal.data.repository.QuoteRepositoryImpl
-import org.robolectric.annotation.SQLiteMode
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.model.Quote
@@ -46,7 +45,6 @@ import org.robolectric.annotation.Config
 /** Android notification APIs and an isolated real DataStore; JVM evidence does not establish device receipt. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class NotificationDeliveryTest {
     private val today = LocalDate.of(2026, 10, 9)
     private lateinit var scope: CoroutineScope

@@ -29,12 +29,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Exercises one persisted daily identity with production repository, native Room and real file-backed DataStore. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class DailyQuoteIdentityDatabaseTest {
     private val context = RuntimeEnvironment.getApplication()
     private val databaseName = "daily-quote-identity.db"

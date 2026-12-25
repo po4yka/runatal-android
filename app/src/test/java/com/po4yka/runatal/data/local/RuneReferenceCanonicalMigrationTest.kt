@@ -21,12 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Full schema18 migration checks canonical proof, retained identities and bookmark transfer before FK deletion. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class RuneReferenceCanonicalMigrationTest {
     private val context = RuntimeEnvironment.getApplication()
     private val name = "rune-reference-canonical-migration.db"

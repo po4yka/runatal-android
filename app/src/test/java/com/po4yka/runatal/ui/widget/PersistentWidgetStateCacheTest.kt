@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.widget
 
 import android.graphics.Bitmap
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.util.BitmapCache
 import java.time.LocalDate
@@ -29,6 +29,21 @@ class PersistentWidgetStateCacheTest {
         highContrastEnabled = true,
         dynamicColorEnabled = false
     )
+
+    @Test
+    fun `unknown display mode in a previous cache is a miss`() {
+        val date = LocalDate.of(2026, 3, 11)
+        val state = WidgetState(quoteId = 7L, latinText = "Old selection")
+        PersistentWidgetStateCache.put(context, "old", date, preferences, 300, 151, "test", state, null)
+        val file = context.cacheDir.resolve("widget_state").listFiles()!!.single { it.extension == "json" }
+        file.writeText(file.readText().replace(state.displayMode.name, "RETIRED_MODE"))
+        assertThat(file.readText()).contains("RETIRED_MODE")
+        val restored = PersistentWidgetStateCache.get(
+            context, "old", date, preferences, 300, 151, "test",
+            WidgetQuoteContent(7L, state.latinText, "", "", ""), state.palette, state.sizeClass
+        )
+        assertThat(restored).isNull()
+    }
 
     @After
     fun tearDown() {

@@ -1,13 +1,13 @@
 package com.po4yka.runatal.di
 
 import com.po4yka.runatal.data.translation.AssetTranslationDatasetProvider
-import com.po4yka.runatal.data.repository.ArchiveRepository
+import com.po4yka.runatal.domain.repository.ArchiveRepository
 import com.po4yka.runatal.data.repository.ArchiveRepositoryImpl
-import com.po4yka.runatal.data.repository.QuotePackRepository
+import com.po4yka.runatal.domain.repository.QuotePackRepository
 import com.po4yka.runatal.data.repository.QuotePackRepositoryImpl
 import com.po4yka.runatal.data.repository.QuoteRepositoryImpl
 import com.po4yka.runatal.domain.repository.QuoteRepository
-import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.data.repository.RuneReferenceRepositoryImpl
 import com.po4yka.runatal.data.repository.TranslationRepositoryImpl
 import com.po4yka.runatal.domain.repository.TranslationRepository
@@ -16,6 +16,8 @@ import com.po4yka.runatal.domain.translation.HistoricalLexiconStore
 import com.po4yka.runatal.domain.translation.RunicCorpusStore
 import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
 import com.po4yka.runatal.data.repository.ReadingHistoryRepositoryImpl
+import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -28,6 +30,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class RepositoryModule {
+
+    /** Exposes the same singleton preferences store to each consumer. */
+    @Binds
+    abstract fun bindUserPreferences(impl: UserPreferencesManager): UserPreferencesRepository
 
     /** Binds [QuoteRepositoryImpl] as the [QuoteRepository] implementation. */
     @Binds

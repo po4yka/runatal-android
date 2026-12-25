@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
@@ -41,7 +41,7 @@ import java.io.IOException
 @HiltViewModel(assistedFactory = AddEditQuoteViewModel.Factory::class)
 internal class AddEditQuoteViewModel @AssistedInject constructor(
     private val quoteRepository: QuoteRepository,
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     @Assisted private var quoteId: Long,
     private val editorInteractors: AddEditQuoteEditorInteractors,
     @param:DefaultDispatcher private val translationDispatcher: CoroutineDispatcher,
@@ -63,6 +63,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
             selectedScript = draftScript ?: RunicScript.DEFAULT,
             textLatin = restoreDraft(DRAFT_TEXT, QuoteInputPolicy.MAX_QUOTE_LENGTH),
             author = restoreDraft(DRAFT_AUTHOR, QuoteInputPolicy.MAX_AUTHOR_LENGTH),
+            finished = savedStateHandle[FINISHED] ?: false,
             showConfirmation = savedStateHandle[SAVED_CONFIRMATION] ?: false
         )
     )
@@ -81,6 +82,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
     companion object {
         private const val TAG = "AddEditQuoteViewModel"
         private const val OVERFLOW_UNITS = 2
+        private const val FINISHED = "editor.finished"
         private const val DRAFT_SCRIPT = "editor.script"
         private const val DRAFT_TEXT = "editor.text"
         private const val DRAFT_AUTHOR = "editor.author"
@@ -107,7 +109,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
         this.quoteId = savedStateHandle[SAVED_QUOTE_ID] ?: quoteId
         updateRunicPreviews(_uiState.value.textLatin)
         recomputeDerivedState()
-        initializeQuoteIfNeeded(this.quoteId)
+        if (!_uiState.value.finished) initializeQuoteIfNeeded(this.quoteId)
     }
 
     /**
@@ -153,6 +155,8 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
             } catch (exception: IOException) {
                 Log.e(TAG, "Failed to load editable quote", exception)
                 _uiState.update { it.copy(loadError = "Failed to load quote") }
+            } catch (exception: kotlinx.coroutines.CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 Log.e(TAG, "Invalid editable quote state", exception)
                 _uiState.update { it.copy(loadError = "Failed to load quote") }
@@ -255,7 +259,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                             createdAtMillis = result.savedQuote.createdAt
                         )
                     }
-                    _events.send(AddEditQuoteEvent.NavigateBackAfterEdit)
+                    finishEditing()
                 } else {
                     _uiState.update {
                         it.copy(
@@ -271,6 +275,8 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                 _uiState.update { it.copy(isSaving = false) }
                 recomputeDerivedState()
                 _events.send(AddEditQuoteEvent.ShowMessage("Could not save. Your draft is still here."))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state saving quote", e)
                 _uiState.update { it.copy(isSaving = false) }
@@ -289,18 +295,27 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 quoteRepository.deleteUserQuote(quoteId)
-                _events.send(AddEditQuoteEvent.NavigateBackAfterDelete)
+                finishEditing()
             } catch (e: IOException) {
                 Log.e(TAG, "IO error deleting quote", e)
                 _uiState.update { it.copy(isDeleting = false) }
                 recomputeDerivedState()
                 _events.send(AddEditQuoteEvent.ShowMessage("Could not move this quote to trash."))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state deleting quote", e)
                 _uiState.update { it.copy(isDeleting = false) }
                 recomputeDerivedState()
                 _events.send(AddEditQuoteEvent.ShowMessage("Could not move this quote to trash."))
             }
+        }
+    }
+
+    private fun finishEditing() {
+        savedStateHandle[FINISHED] = true
+        _uiState.update {
+            it.copy(finished = true, isDeleting = false, hasUnsavedChanges = false, canSave = false)
         }
     }
 
@@ -315,6 +330,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
         savedStateHandle.remove<String>(DRAFT_AUTHOR)
         savedStateHandle.remove<Long>(SAVED_QUOTE_ID)
         savedStateHandle.remove<Boolean>(SAVED_CONFIRMATION)
+        savedStateHandle.remove<Boolean>(FINISHED)
         quoteId = 0L
         loadedQuoteId = null
         loadedQuote = null
@@ -380,7 +396,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                 authorError = evaluation.authorError,
                 quoteCharCount = evaluation.quoteCharCount,
                 authorCharCount = evaluation.authorCharCount,
-                hasUnsavedChanges = evaluation.hasUnsavedChanges,
+                hasUnsavedChanges = !it.finished && evaluation.hasUnsavedChanges,
                 canSave = evaluation.canSave && it.isEditable && previewAllowsSave
             )
         }
@@ -412,6 +428,7 @@ data class AddEditQuoteUiState(
     val isDeleting: Boolean = false,
     val hasUnsavedChanges: Boolean = false,
     val canSave: Boolean = false,
+    val finished: Boolean = false,
     val showConfirmation: Boolean = false,
     val isLoading: Boolean = false,
     val loadError: String? = null
@@ -428,17 +445,11 @@ data class AddEditQuoteUiState(
     val isMutating: Boolean get() = isSaving || isDeleting
 
     /** Editing requires a successfully loaded quote and no pending mutation. */
-    val isEditable: Boolean get() = !isMutating && !isLoading && loadError == null
+    val isEditable: Boolean get() = !finished && !isMutating && !isLoading && loadError == null
 }
 
-/** One-off navigation events emitted by the add/edit quote screen. */
+/** Transient messages emitted by the add/edit quote screen. */
 sealed interface AddEditQuoteEvent {
     /** Shows transient feedback to the user. */
     data class ShowMessage(val message: String) : AddEditQuoteEvent
-
-    /** Navigates back after an existing quote has been saved. */
-    data object NavigateBackAfterEdit : AddEditQuoteEvent
-
-    /** Navigates back after the current quote has been deleted. */
-    data object NavigateBackAfterDelete : AddEditQuoteEvent
 }

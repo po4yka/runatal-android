@@ -9,23 +9,22 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
@@ -116,7 +115,9 @@ class CoreFlowsUiTest {
             composeRule.onAllNodesWithText("120%").fetchSemanticsNodes().isNotEmpty()
         }
         choices.forEach { composeRule.onNodeWithText(it).assertIsSelected() }
-        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(1f)) }
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
+            assertTrue("Rune size change to 1f was rejected", setProgress(1f))
+        }
         listOf("Noto Sans Runic", "Rune + Latin", "Daily").forEach {
             composeRule.onNodeWithText(it).performScrollTo().performClick()
         }
@@ -159,14 +160,7 @@ class CoreFlowsUiTest {
             composeRule.onAllNodesWithTag("add_edit_quote_text").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(quoteText)
-        composeRule.onNodeWithTag("add_edit_author_text").performScrollTo().performTextInput(quoteAuthor)
-        composeRule.onNodeWithTag("add_edit_save_button").performClick()
-
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("View in Library").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("View in Library").performClick()
+        composeRule.saveNewQuoteAndOpenLibrary(quoteText, quoteAuthor)
 
         composeRule.waitForIdle()
         if (composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isEmpty() &&

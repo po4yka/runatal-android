@@ -1,4 +1,4 @@
-package com.po4yka.runatal.data.repository
+package com.po4yka.runatal.domain.repository
 
 import com.po4yka.runatal.domain.model.RuneReference
 import kotlinx.coroutines.flow.Flow

@@ -2,6 +2,7 @@
 
 package com.po4yka.runatal.ui.screens.translation
 
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -124,11 +125,9 @@ internal fun TranslationScreen(
         snapshotFlow { inputState.text.toString() }.collect(viewModel::updateInputText)
     }
 
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is TranslationEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
-            }
+    CollectWhileResumed(viewModel.events) { event ->
+        when (event) {
+            is TranslationEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
         }
     }
 

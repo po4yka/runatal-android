@@ -3,7 +3,7 @@ package com.po4yka.runatal.ui.screens.references
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.domain.model.RuneReference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException

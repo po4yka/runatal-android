@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.references
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.domain.model.RuneReference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject

@@ -54,6 +54,15 @@ class TranslationBackfillWorkerTest {
         assertThat(worker.doWork()).isEqualTo(Result.failure())
     }
 
+    @Test
+    fun `work cancellation is not reported as a failed translation`() = runTest {
+        val runner = mockk<TranslationBackfillRunner>()
+        val cancelled = kotlinx.coroutines.CancellationException("stopped")
+        coEvery { runner.backfillAllQuotes() } throws cancelled
+        val result = runCatching { worker(0, runner).doWork() }
+        assertThat(result.exceptionOrNull()).isSameInstanceAs(cancelled)
+    }
+
     private fun worker(
         runAttemptCount: Int,
         backfillRunner: TranslationBackfillRunner

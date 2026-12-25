@@ -67,7 +67,7 @@ internal fun SavedRunesScreen(
                         "Open a rune and tap the bookmark to keep it here.")
                 }
                 items(current.runes, key = { it.id }) { rune ->
-                    val script = RunicScript.valueOf(rune.script.uppercase())
+                    val script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT
                     Row(
                         Modifier.fillMaxWidth().clickable { onSelectRune(rune.id) }.padding(vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,

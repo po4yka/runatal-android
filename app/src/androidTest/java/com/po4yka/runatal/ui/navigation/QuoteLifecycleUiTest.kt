@@ -1,6 +1,5 @@
 package com.po4yka.runatal.ui.navigation
 
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,7 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
@@ -33,6 +32,24 @@ import org.junit.runner.RunWith
 class QuoteLifecycleUiTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun library_undoRemainsAvailableAfterPauseAndResume() {
+        val text = "Paused undo ${System.nanoTime()}"
+        createQuote(text)
+        openActions(text)
+        composeRule.onNodeWithText("Archive quote").performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
+        }
+        val scenario = composeRule.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.STARTED)
+        composeRule.waitForIdle()
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
+        composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
 
     @Test
     fun library_hideQuoteAppearsInHiddenAndRestoresToLibrary() {
@@ -68,16 +85,7 @@ class QuoteLifecycleUiTest {
     private fun createQuote(text: String) {
         dismissOnboardingIfNeeded(composeRule)
         composeRule.onNodeWithTag("tab_create").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("add_edit_quote_text").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(text)
-        composeRule.onNodeWithTag("add_edit_author_text").performScrollTo().performTextInput("Lifecycle UI")
-        composeRule.onNodeWithTag("add_edit_save_button").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("View in Library").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("View in Library").performClick()
+        composeRule.saveNewQuoteAndOpenLibrary(text, "Lifecycle UI")
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty()
         }

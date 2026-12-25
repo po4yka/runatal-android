@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.archive
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.repository.ArchiveRepository
+import com.po4yka.runatal.domain.repository.ArchiveRepository
 import com.po4yka.runatal.domain.model.ArchivedQuote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
@@ -79,6 +79,27 @@ class ArchiveViewModelTest {
             assertThat(awaitItem()).isEqualTo(ArchiveSnackbarEvent.RestoredBatch(archived.map { receipt(it) }))
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `batch undo survives collector cancellation until the next host acknowledges it once`() = runTest {
+        viewModel.restoreAllArchivedQuotes()
+        advanceUntilIdle()
+        val expected = ArchiveSnackbarEvent.RestoredBatch(archived.map { receipt(it) })
+        viewModel.snackbarEvent.test {
+            assertThat(awaitItem()).isEqualTo(expected)
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.snackbarEvent.test {
+            val resumed = awaitItem() as ArchiveSnackbarEvent.RestoredBatch
+            assertThat(resumed).isEqualTo(expected)
+            assertThat(viewModel.snackbarHandled(resumed)).isTrue()
+            viewModel.undoRestore(resumed.changes)
+            assertThat(viewModel.snackbarHandled(resumed)).isFalse()
+        }
+        advanceUntilIdle()
+        coVerify(exactly = 1) { repository.undoChanges(expected.changes) }
+        viewModel.snackbarEvent.test { expectNoEvents() }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.po4yka.runatal.data.repository
 
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.data.local.dao.RuneReferenceDao
 import com.po4yka.runatal.data.local.entity.RuneReferenceEntity
 import com.po4yka.runatal.data.seed.RuneReferenceCanonicalIdentity

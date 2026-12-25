@@ -37,11 +37,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +55,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.R
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
@@ -81,6 +81,7 @@ import com.po4yka.runatal.ui.screens.references.WordStudyViewModel
 import com.po4yka.runatal.ui.screens.settings.SettingsViewModel
 import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
 import com.po4yka.runatal.ui.theme.RunicTextRole
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import com.po4yka.runatal.ui.util.rememberQuoteShareManager
 import com.po4yka.runatal.util.rememberHapticFeedback
 
@@ -99,15 +100,14 @@ internal fun AddEditQuoteScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    val currentNavigateBack by rememberUpdatedState(onNavigateBack)
+    if (uiState.finished) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME, onEvent = onNavigateBack)
+        return
+    }
 
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is AddEditQuoteEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
-                AddEditQuoteEvent.NavigateBackAfterDelete,
-                AddEditQuoteEvent.NavigateBackAfterEdit -> currentNavigateBack()
-            }
+    CollectWhileResumed(viewModel.events) { event ->
+        when (event) {
+            is AddEditQuoteEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
         }
     }
 

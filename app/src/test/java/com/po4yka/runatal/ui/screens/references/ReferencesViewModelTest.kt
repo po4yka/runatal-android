@@ -3,7 +3,7 @@ package com.po4yka.runatal.ui.screens.references
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.local.dao.RuneReferenceDao
-import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.data.repository.RuneReferenceRepositoryImpl
 import com.po4yka.runatal.data.seed.RuneReferenceSeedData
 import com.po4yka.runatal.domain.model.RuneReference

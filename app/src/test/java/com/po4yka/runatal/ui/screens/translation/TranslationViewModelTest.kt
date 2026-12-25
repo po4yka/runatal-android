@@ -3,7 +3,7 @@ package com.po4yka.runatal.ui.screens.translation
 import app.cash.turbine.test
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.TranslationRepository
@@ -822,4 +822,37 @@ class TranslationViewModelTest {
         engineVersion = "engine",
         datasetVersion = "dataset"
     )
+
+    @Test
+    fun `unknown saved enum names keep the draft and use supported defaults`() = runTest {
+        val handle = SavedStateHandle(mapOf(
+            "translation.input" to "night",
+            "translation.script" to "removed",
+            "translation.mode" to "removed",
+            "translation.fidelity" to "removed",
+            "translation.variant" to "removed"
+        ))
+        val restored = TranslationViewModel(
+            transliterationFactory, historicalTranslationService, quoteRepository,
+            translationRepository, userPreferencesManager, testDispatcher, handle
+        )
+        val collector = launch { restored.uiState.collect { } }
+        advanceUntilIdle()
+        val state = restored.uiState.value
+        assertThat(state.inputText).isEqualTo("night")
+        assertThat(state.translationMode).isEqualTo(TranslationMode.DEFAULT)
+        assertThat(state.selectedFidelity).isEqualTo(TranslationFidelity.DEFAULT)
+        assertThat(state.selectedYoungerVariant).isEqualTo(YoungerFutharkVariant.DEFAULT)
+        collector.cancel()
+    }
+
+    @Test
+    fun `local script selection preserves the draft without writing the global preference`() = runTest {
+        coEvery { userPreferencesManager.updateSelectedScript(any()) } throws java.io.IOException("disk")
+        viewModel.updateInputText("night")
+        viewModel.selectScript(RunicScript.CIRTH)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { userPreferencesManager.updateSelectedScript(any()) }
+        assertThat(viewModel.inputText.value).isEqualTo("night")
+    }
 }

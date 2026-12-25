@@ -45,9 +45,9 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.po4yka.runatal.MainActivity
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.displayName
 import com.po4yka.runatal.ui.components.buildRunicAccessibilityText
@@ -59,7 +59,6 @@ import dagger.hilt.android.EntryPointAccessors
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -531,7 +530,7 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
             WidgetContentLock.mutex.withLock {
                 try {
                     val today = LocalDate.now()
-                    val preferences = preferencesManager.userPreferencesFlow.first()
+                    val preferences = preferencesManager.readWidgetPreferences()
                     val displayMode = WidgetDisplayMode.fromPersistedValue(preferences.widgetDisplayMode)
                     val updateMode = WidgetUpdateMode.fromPersistedValue(preferences.widgetUpdateMode)
                     val randomRequested = WidgetInteractionState.consumeRandomQuoteRequest(widgetKey)

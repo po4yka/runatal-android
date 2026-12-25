@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.quotelist
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
@@ -137,7 +137,7 @@ class QuoteListViewModelTest {
             throw java.io.IOException("Read failed")
         }
         viewModel = createViewModel()
-        advanceUntilIdle()
+        runCurrent()
         assertThat(viewModel.uiState.value.loadError).isTrue()
         assertThat(viewModel.uiState.value.isLoading).isFalse()
         every { quoteRepository.getAllQuotesFlow() } returns allQuotesFlow
@@ -262,14 +262,76 @@ class QuoteListViewModelTest {
         viewModel.events.test {
             viewModel.archiveQuote(testQuotes.first())
             advanceUntilIdle()
-            assertThat((awaitItem() as QuoteListEvent.QuoteMoved).change.state).isEqualTo(QuoteLifecycleState.ARCHIVED)
+            val first = awaitItem() as QuoteListEvent.QuoteMoved
+            assertThat(first.change.state).isEqualTo(QuoteLifecycleState.ARCHIVED)
             viewModel.hideQuote(testQuotes[1])
             advanceUntilIdle()
-            assertThat((awaitItem() as QuoteListEvent.QuoteMoved).change.state).isEqualTo(QuoteLifecycleState.HIDDEN)
+            expectNoEvents()
+            assertThat(viewModel.snackbarHandled(first)).isTrue()
+            val second = awaitItem() as QuoteListEvent.QuoteMoved
+            assertThat(second.change.state).isEqualTo(QuoteLifecycleState.HIDDEN)
+            assertThat(viewModel.snackbarHandled(first)).isFalse()
+            assertThat(viewModel.snackbarHandled(second)).isTrue()
             coVerify { quoteRepository.archiveQuote(1L) }
             coVerify { quoteRepository.hideQuote(2L) }
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `failed rendering keeps search and library edits live before the retry delay`() = runTest {
+        val resolver = mockk<ResolveQuoteRenderingUseCase>()
+        val rendered = com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
+            "ᚠ", emptyList(), com.po4yka.runatal.domain.translation.TranslationMode.TRANSLITERATE, "Resolved"
+        )
+        coEvery { resolver(any(), any()) } throws IOException("Cache write failed") andThen rendered
+        viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
+        runCurrent()
+        assertThat(viewModel.uiState.value.isLoading).isFalse()
+        viewModel.updateSearchQuery("wander")
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).containsExactly(testQuotes[1])
+        viewModel.setFilter(QuoteFilter.USER_CREATED)
+        runCurrent()
+        allQuotesFlow.value = testQuotes.dropLast(2)
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).isEmpty()
+        allQuotesFlow.value = testQuotes
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).containsExactly(testQuotes[1])
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+    }
+
+    @Test
+    fun `a failed preparation recovers without another user action`() = runTest {
+        val resolver = mockk<ResolveQuoteRenderingUseCase>()
+        val rendered = com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
+            "ᚠ", emptyList(), com.po4yka.runatal.domain.translation.TranslationMode.TRANSLITERATE, "Resolved"
+        )
+        coEvery { resolver(any(), any()) } throws IOException("Cache write failed") andThen rendered
+        viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).isEmpty()
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).containsExactlyElementsIn(testQuotes).inOrder()
+    }
+
+    @Test
+    fun `upstream read recovery applies filters selected during the failure`() = runTest {
+        var subscriptions = 0
+        every { quoteRepository.getAllQuotesFlow() } returns kotlinx.coroutines.flow.flow {
+            if (++subscriptions == 1) throw IOException("Read failed")
+            emit(testQuotes)
+        }
+        viewModel = createViewModel()
+        runCurrent()
+        viewModel.setFilter(QuoteFilter.FAVORITES)
+        viewModel.updateSearchQuery("Tolkien")
+        advanceUntilIdle()
+        assertThat(subscriptions).isEqualTo(2)
+        assertThat(viewModel.uiState.value.quotes).containsExactly(testQuotes[1])
+        assertThat(viewModel.uiState.value.currentFilter).isEqualTo(QuoteFilter.FAVORITES)
     }
 
     @Test
@@ -432,6 +494,18 @@ class QuoteListViewModelTest {
         viewModel.viewModelScope.cancel()
         runCurrent()
         coVerify(exactly = 1) { userPreferencesManager.updateQuoteSearchQuery("last search", any()) }
+    }
+
+    @Test
+    fun `failed preference write keeps the local filter and reports the failure`() = runTest {
+        coEvery { userPreferencesManager.updateQuoteListFilter(any()) } throws java.io.IOException("disk")
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.events.test {
+            viewModel.setFilter(QuoteFilter.USER_CREATED)
+            assertThat(awaitItem()).isEqualTo(QuoteListEvent.ShowMessage("Could not save the library filter"))
+        }
+        assertThat(viewModel.uiState.value.currentFilter).isEqualTo(QuoteFilter.USER_CREATED)
     }
 
     private fun createViewModel(): QuoteListViewModel {

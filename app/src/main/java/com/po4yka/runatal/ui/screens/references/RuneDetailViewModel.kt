@@ -3,7 +3,7 @@ package com.po4yka.runatal.ui.screens.references
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.domain.model.RuneReference
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -70,6 +70,8 @@ class RuneDetailViewModel @AssistedInject constructor(
             } catch (e: IOException) {
                 Log.e(TAG, "IO error loading rune", e)
                 _uiState.value = RuneDetailUiState.Error("Go back to Runes and open this entry again.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state loading rune", e)
                 _uiState.value = RuneDetailUiState.Error("Go back to Runes and open this entry again.")
@@ -86,6 +88,8 @@ class RuneDetailViewModel @AssistedInject constructor(
             } catch (exception: IOException) {
                 Log.e(TAG, "Could not update rune bookmark", exception)
                 messages.send("Could not update saved rune")
+            } catch (exception: kotlinx.coroutines.CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 Log.e(TAG, "Rune bookmark state is invalid", exception)
                 messages.send("Rune is no longer available")

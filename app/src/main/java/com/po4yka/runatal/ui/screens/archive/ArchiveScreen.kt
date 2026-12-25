@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.archive
 
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,29 +81,28 @@ fun ArchiveScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.snackbarEvent.collect { event ->
-            val (message, undoPayload) = when (event) {
-                is ArchiveSnackbarEvent.RestoredQuote -> {
-                    "Quote restored to library" to event.changes
-                }
+    CollectWhileResumed(viewModel.snackbarEvent) { event ->
+        val (message, undoPayload) = when (event) {
+            is ArchiveSnackbarEvent.RestoredQuote -> {
+                "Quote restored to library" to event.changes
+            }
 
-                is ArchiveSnackbarEvent.RestoredBatch -> {
-                    "${event.changes.size} quotes restored to library" to event.changes
-                }
-                is ArchiveSnackbarEvent.ShowMessage -> {
-                    snackbarHostState.showSnackbar(event.message)
-                    return@collect
-                }
+            is ArchiveSnackbarEvent.RestoredBatch -> {
+                "${event.changes.size} quotes restored to library" to event.changes
             }
-            val result = snackbarHostState.showSnackbar(
-                message = message,
-                actionLabel = "Undo",
-                duration = SnackbarDuration.Short
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                viewModel.undoRestore(undoPayload)
+            is ArchiveSnackbarEvent.ShowMessage -> {
+                snackbarHostState.showSnackbar(event.message)
+                viewModel.snackbarHandled(event)
+                return@CollectWhileResumed
             }
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Short
+        )
+        if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {
+            viewModel.undoRestore(undoPayload)
         }
     }
 

@@ -15,10 +15,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.ui.components.RunicText
 import com.po4yka.runatal.ui.components.SettingItem
 import com.po4yka.runatal.ui.components.SettingSection
@@ -36,12 +36,13 @@ private val futharkFonts = mapOf(
 @Composable
 internal fun ReadingSettings(
     preferences: UserPreferences,
+    writeFailed: Boolean,
     onFontChange: (String) -> Unit,
     onSizeChange: (Float) -> Unit,
     onDisplayChange: (WidgetDisplayMode) -> Unit,
     onUpdateChange: (WidgetUpdateMode) -> Unit
 ) {
-    ReadingControls(preferences, onFontChange, onSizeChange)
+    ReadingControls(preferences, writeFailed, onFontChange, onSizeChange)
 
     val display = WidgetDisplayMode.fromPersistedValue(preferences.widgetDisplayMode)
     SettingSection(title = "Widget content") {
@@ -60,6 +61,7 @@ internal fun ReadingSettings(
 @Composable
 internal fun ReadingControls(
     preferences: UserPreferences,
+    writeFailed: Boolean,
     onFontChange: (String) -> Unit,
     onSizeChange: (Float) -> Unit,
     sample: String? = null
@@ -69,7 +71,7 @@ internal fun ReadingControls(
     val scaleState = remember {
         SliderState(value = preferences.fontSize, steps = 6, trackRange = 0.8f..1.5f)
     }
-    LaunchedEffect(preferences.fontSize) { scaleState.value = preferences.fontSize }
+    LaunchedEffect(preferences.fontSize, writeFailed) { scaleState.value = preferences.fontSize }
     val scale = preferences.copy(fontSize = scaleState.value).runicFontScale
     val percent = "${(scaleState.value * 100).roundToInt()}%"
     val size = if (preferences.largeRunesEnabled) {

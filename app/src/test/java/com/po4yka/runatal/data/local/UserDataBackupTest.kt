@@ -23,7 +23,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 import org.robolectric.util.ReflectionHelpers
 import org.w3c.dom.Element
 
@@ -35,7 +34,6 @@ import org.w3c.dom.Element
     sdk = [30, 34],
     instrumentedPackages = ["com.po4yka.runatal.di", "com.po4yka.runatal.data.preferences"]
 )
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class UserDataBackupTest {
 
     @Before

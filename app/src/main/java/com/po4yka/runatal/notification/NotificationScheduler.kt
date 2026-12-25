@@ -8,7 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.await
 import androidx.work.WorkManager
-import com.po4yka.runatal.data.preferences.NotificationPreferencesSnapshot
+import com.po4yka.runatal.domain.model.NotificationPreferencesSnapshot
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.worker.DailyQuoteNotificationWorker
 import com.po4yka.runatal.worker.PackUpdateNotificationWorker

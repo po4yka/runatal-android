@@ -3,15 +3,16 @@ package com.po4yka.runatal.ui.screens.share
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteShareContent
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.usecase.quote.BuildQuotePresentationUseCase
 import com.po4yka.runatal.util.ShareAppearance
 import com.po4yka.runatal.util.ShareTemplate
+import com.po4yka.runatal.util.retryStorageFailures
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -37,7 +38,7 @@ internal class ShareViewModel @AssistedInject constructor(
     private val quoteRepository: QuoteRepository,
     @Assisted private val quoteId: Long,
     private val buildQuotePresentationUseCase: BuildQuotePresentationUseCase,
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     @Assisted script: RunicScript? = null
 ) : ViewModel() {
 
@@ -108,11 +109,17 @@ internal class ShareViewModel @AssistedInject constructor(
                 scriptChoice
             ) { preferences, _, choice ->
                 preferences.copy(selectedScript = choice ?: preferences.selectedScript)
+            }.retryStorageFailures {
+                Log.w(TAG, "Share observation interrupted. Retrying.", it)
+                _uiState.value = ShareUiState.Error("Could not read the library. Retrying…")
             }.collectLatest { preferences ->
                 try {
                     val quote = quoteRepository.getQuoteById(quoteId)
                     _uiState.value = if (quote == null) ShareUiState.Error("Quote not found")
                         else ShareUiState.Success(resolveShareQuote(quote, preferences))
+                } catch (e: android.database.SQLException) {
+                    Log.e(TAG, "Cannot read shared quote", e)
+                    _uiState.value = ShareUiState.Error("Could not read the library")
                 } catch (e: IOException) {
                     Log.e(TAG, "IO error loading quote", e)
                     _uiState.value = ShareUiState.Error("Cannot read this quote right now. Try opening it again.")

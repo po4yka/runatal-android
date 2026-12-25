@@ -21,9 +21,12 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collect
+import com.po4yka.runatal.util.retryStorageFailures
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.launch
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 /**
@@ -67,24 +70,28 @@ class RunatalApplication : Application(), Configuration.Provider {
         super.onCreate()
         applicationScope = CoroutineScope(SupervisorJob() + defaultDispatcher)
         widgetSyncManager = WidgetSyncManager(applicationScope)
-        widgetSyncManager.observePreferences(applicationContext, userPreferencesManager.userPreferencesFlow)
+        widgetSyncManager.observePreferences(applicationContext, userPreferencesManager)
         widgetSyncManager.observeLibrary(applicationContext, quoteRepository.getAllQuotesFlow())
         notificationScheduler.start(applicationScope)
 
         // Seed database on app startup (infrastructure concern, not ViewModel concern)
         applicationScope.launch {
-            quoteRepository.seedIfNeeded()
+            quoteRepository.seedAtStartup()
             if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
-                quoteRepository.observeQuoteChanges().collect {
-                    scheduleHistoricalTranslationBackfill()
-                }
+                quoteRepository.observeQuoteChanges()
+                    .retryStorageFailures { Log.w(TAG, "Cannot observe quotes for backfill. Retrying.", it) }
+                    .collect { scheduleHistoricalTranslationBackfill() }
             }
         }
-        applicationScope.launch {
-            runCatching {
-                translationDatasetProvider.warmUp()
-            }.onFailure { exception ->
-                Log.w(TAG, "Translation dataset prewarm failed", exception)
+        if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
+            applicationScope.launch {
+                try {
+                    translationDatasetProvider.warmUp()
+                } catch (exception: IOException) {
+                    Log.w(TAG, "Translation dataset prewarm failed", exception)
+                } catch (exception: IllegalArgumentException) {
+                    Log.w(TAG, "Invalid translation dataset", exception)
+                }
             }
         }
     }
@@ -112,6 +119,8 @@ class RunatalApplication : Application(), Configuration.Provider {
     internal fun rescheduleNotifications() = applicationScope.launch {
         try {
             notificationScheduler.rescheduleReminders()
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: IOException) {
             Log.e(TAG, "Cannot read notification settings after clock change", exception)
         } catch (exception: IllegalStateException) {
@@ -131,4 +140,11 @@ class RunatalApplication : Application(), Configuration.Provider {
             return (context.applicationContext as RunatalApplication).widgetSyncManager
         }
     }
+}
+
+/** Wait for the canonical transaction to commit before observing quotes for backfill. */
+internal suspend fun QuoteRepository.seedAtStartup() {
+    flow { emit(seedIfNeeded()) }
+        .retryStorageFailures { Log.w("RunatalApp", "Cannot seed the library. Retrying.", it) }
+        .single()
 }

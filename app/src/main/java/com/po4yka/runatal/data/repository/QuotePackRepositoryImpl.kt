@@ -1,5 +1,6 @@
 package com.po4yka.runatal.data.repository
 
+import com.po4yka.runatal.domain.repository.QuotePackRepository
 import com.po4yka.runatal.data.local.dao.QuotePackDao
 import com.po4yka.runatal.data.local.entity.QuotePackEntity
 import com.po4yka.runatal.data.seed.QuotePackSeedData

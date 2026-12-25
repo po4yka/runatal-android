@@ -5,7 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.po4yka.runatal.di.ExperimentalTranslate
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.di.DefaultDispatcher
@@ -30,7 +30,6 @@ import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
 import com.po4yka.runatal.domain.transliteration.WordTransliterationPair
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -57,7 +56,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 internal class TranslationViewModel @Inject constructor(
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     private val buildTranslationPresentationUseCase: BuildTranslationPresentationUseCase,
     private val saveTranslationToLibraryUseCase: SaveTranslationToLibraryUseCase,
     @param:DefaultDispatcher private val translationDispatcher: CoroutineDispatcher,
@@ -71,8 +70,8 @@ internal class TranslationViewModel @Inject constructor(
         historicalTranslationService: com.po4yka.runatal.domain.translation.HistoricalTranslationService,
         quoteRepository: QuoteRepository,
         translationRepository: TranslationRepository,
-        userPreferencesManager: UserPreferencesManager,
-        translationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        userPreferencesManager: UserPreferencesRepository,
+        translationDispatcher: CoroutineDispatcher,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         translateFeatureEnabled: Boolean = true
     ) : this(
@@ -105,17 +104,18 @@ internal class TranslationViewModel @Inject constructor(
     private val _selectedFont = MutableStateFlow("noto")
     private val _translationMode = MutableStateFlow(
         if (translateFeatureEnabled) {
-            savedStateHandle.get<String>("translation.mode")?.let(TranslationMode::valueOf) ?: TranslationMode.DEFAULT
+            TranslationMode.entries.firstOrNull { it.name == savedStateHandle.get<String>("translation.mode") }
+                ?: TranslationMode.DEFAULT
         } else {
             TranslationMode.TRANSLITERATE
         }
     )
     private val _selectedFidelity = MutableStateFlow(
-        savedStateHandle.get<String>("translation.fidelity")?.let(TranslationFidelity::valueOf)
+        TranslationFidelity.entries.firstOrNull { it.name == savedStateHandle.get<String>("translation.fidelity") }
             ?: TranslationFidelity.DEFAULT
     )
     private val _selectedYoungerVariant = MutableStateFlow(
-        savedStateHandle.get<String>("translation.variant")?.let(YoungerFutharkVariant::valueOf)
+        YoungerFutharkVariant.entries.firstOrNull { it.name == savedStateHandle.get<String>("translation.variant") }
             ?: YoungerFutharkVariant.DEFAULT
     )
     private val _isSaving = MutableStateFlow(false)
@@ -132,8 +132,9 @@ internal class TranslationViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             userPreferencesManager.userPreferencesFlow.collectLatest { preferences ->
-                _selectedScript.value = savedStateHandle.get<String>("translation.script")
-                    ?.let(RunicScript::valueOf) ?: preferences.selectedScript
+                _selectedScript.value = RunicScript.entries.firstOrNull {
+                    it.name == savedStateHandle.get<String>("translation.script")
+                } ?: preferences.selectedScript
                 _selectedFont.value = preferences.selectedFont
                 _persistedWordByWordEnabled.value = preferences.wordByWordTransliterationEnabled
             }
@@ -323,6 +324,8 @@ internal class TranslationViewModel @Inject constructor(
             } catch (exception: IOException) {
                 Log.e(TAG, "IO error saving translation", exception)
                 _events.send(TranslationEvent.ShowMessage("Failed to save translation"))
+            } catch (exception: kotlinx.coroutines.CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 Log.e(TAG, "Invalid state saving translation", exception)
                 _events.send(TranslationEvent.ShowMessage("Invalid translation state"))

@@ -29,7 +29,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,6 +50,7 @@ import com.po4yka.runatal.ui.components.RunicTopBarIconAction
 import com.po4yka.runatal.ui.components.SkeletonCard
 import com.po4yka.runatal.ui.components.SkeletonCircle
 import com.po4yka.runatal.ui.components.rememberShimmerBrush
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 
 @Composable
 fun PackDetailScreen(
@@ -64,19 +64,17 @@ fun PackDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is PackDetailEvent.ShowMessage -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = event.message,
-                        actionLabel = event.actionLabel
-                    )
-                    if (result == SnackbarResult.ActionPerformed &&
-                        event.action == PackDetailEventAction.VIEW_LIBRARY
-                    ) {
-                        onViewLibrary()
-                    }
+    CollectWhileResumed(viewModel.events) { event ->
+        when (event) {
+            is PackDetailEvent.ShowMessage -> {
+                val result = snackbarHostState.showSnackbar(
+                    message = event.message,
+                    actionLabel = event.actionLabel
+                )
+                if (result == SnackbarResult.ActionPerformed &&
+                    event.action == PackDetailEventAction.VIEW_LIBRARY
+                ) {
+                    onViewLibrary()
                 }
             }
         }

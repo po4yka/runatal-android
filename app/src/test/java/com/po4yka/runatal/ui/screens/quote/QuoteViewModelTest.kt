@@ -2,12 +2,12 @@ package com.po4yka.runatal.ui.screens.quote
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
@@ -90,7 +90,7 @@ class QuoteViewModelTest {
         coEvery { userPreferencesManager.updateSelectedScript(any()) } coAnswers {
             preferencesFlow.value = preferencesFlow.value.copy(selectedScript = firstArg())
         }
-        coEvery { userPreferencesManager.updateShowTransliteration(any()) } returns Unit
+        coEvery { userPreferencesManager.toggleShowTransliteration() } returns Unit
         coEvery { quoteRepository.getQuoteById(any()) } returns testQuote
         coEvery { quoteRepository.getAllQuotes() } returns listOf(testQuote)
     }
@@ -114,6 +114,30 @@ class QuoteViewModelTest {
             assertThat(viewModel.uiState.value).isEqualTo(original)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `upstream library failure surfaces an error and restores the observation`() = runTest {
+        val fail = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var subscriptions = 0
+        every { quoteRepository.observeQuoteChanges() } returns kotlinx.coroutines.flow.flow {
+            if (++subscriptions == 1) {
+                fail.await()
+                throw IOException("Cannot read quotes")
+            }
+            emit(Unit)
+        }
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        viewModel = createViewModel()
+        runCurrent()
+        val edited = testQuote.copy(textLatin = "New text")
+        coEvery { quoteRepository.getQuoteById(1L) } returns edited
+        fail.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value).isInstanceOf(QuoteUiState.Error::class.java)
+        advanceUntilIdle()
+        assertThat(subscriptions).isEqualTo(2)
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote).isEqualTo(edited)
     }
 
     @Test
@@ -212,7 +236,7 @@ class QuoteViewModelTest {
         viewModel.toggleTransliterationVisibility()
         advanceUntilIdle()
 
-        coVerify { userPreferencesManager.updateShowTransliteration(false) }
+        coVerify { userPreferencesManager.toggleShowTransliteration() }
     }
 
     @Test
@@ -352,6 +376,104 @@ class QuoteViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.uiState.value).isInstanceOf(QuoteUiState.Success::class.java)
         assertThat(states.filterIsInstance<QuoteUiState.Error>()).isEmpty()
+    }
+
+    @Test
+    fun `late favorite result cannot replace the new random quote`() = runTest {
+        val saved = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        coEvery { quoteRepository.toggleFavorite(1L, true) } coAnswers { saved.await() }
+        coEvery { quoteRepository.randomQuote() } returns testQuote.copy(id = 2L)
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.toggleFavorite()
+        runCurrent()
+        viewModel.getRandomQuote()
+        advanceUntilIdle()
+        saved.complete(Unit)
+        advanceUntilIdle()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `a delayed source lookup cannot replace a newer random selection`() = runTest {
+        val changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        val lookup = kotlinx.coroutines.CompletableDeferred<Quote>()
+        every { quoteRepository.observeQuoteChanges() } returns changes
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        coEvery { quoteRepository.getQuoteById(1L) } coAnswers { lookup.await() }
+        val next = testQuote.copy(id = 2L)
+        coEvery { quoteRepository.randomQuote() } returns next
+        viewModel = createViewModel()
+        runCurrent()
+
+        changes.emit(Unit)
+        runCurrent()
+        coVerify(exactly = 1) { quoteRepository.getQuoteById(1L) }
+        viewModel.getRandomQuote()
+        runCurrent()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote).isEqualTo(next)
+        lookup.complete(testQuote)
+        advanceUntilIdle()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote).isEqualTo(next)
+    }
+
+    @Test
+    fun `favorite does not rerender and pending historical rendering cannot replace a random quote`() = runTest {
+        val changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        every { quoteRepository.observeQuoteChanges() } returns changes
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        coEvery { quoteRepository.toggleFavorite(1L, true) } returns Unit
+        coEvery { quoteRepository.getQuoteById(1L) } returns testQuote.copy(
+            isFavorite = true, renderingMode = TranslationMode.TRANSLATE
+        )
+        val next = testQuote.copy(id = 2L)
+        coEvery { quoteRepository.randomQuote() } returns next
+        val translations = mockk<TranslationRepository>()
+        val rendering = kotlinx.coroutines.CompletableDeferred<TranslationResult?>()
+        var interrupted = false
+        coEvery { translations.getCachedTranslation(any(), any(), any(), any(), any()) } coAnswers {
+            try {
+                rendering.await()
+            } finally {
+                interrupted = !rendering.isCompleted
+            }
+        }
+        viewModel = createViewModel(translations)
+        runCurrent()
+        viewModel.toggleFavorite()
+        runCurrent()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote.isFavorite).isTrue()
+        changes.emit(Unit)
+        runCurrent()
+        coVerify(exactly = 1) { translations.getCachedTranslation(any(), any(), any(), any(), any()) }
+        viewModel.getRandomQuote()
+        runCurrent()
+        assertThat(interrupted).isTrue()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote).isEqualTo(next)
+        rendering.complete(null)
+        advanceUntilIdle()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote).isEqualTo(next)
+    }
+
+    @Test
+    fun `consecutive random requests cancel the earlier draw before recording it`() = runTest {
+        val pending = kotlinx.coroutines.CompletableDeferred<Quote>()
+        var draws = 0
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        coEvery { quoteRepository.randomQuote() } coAnswers {
+            if (++draws == 1) pending.await() else testQuote.copy(id = 3L)
+        }
+        viewModel = createViewModel()
+        runCurrent()
+        viewModel.getRandomQuote()
+        runCurrent()
+        viewModel.getRandomQuote()
+        runCurrent()
+        pending.complete(testQuote.copy(id = 2L))
+        advanceUntilIdle()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote.id).isEqualTo(3L)
+        coVerify(exactly = 0) { history.recordRead(2L, any()) }
     }
 
     private fun createViewModel(

@@ -1,6 +1,5 @@
 package com.po4yka.runatal.ui.navigation
 
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -8,19 +7,18 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
@@ -52,14 +50,7 @@ class NavigationFlowTest {
             composeRule.onAllNodesWithTag("add_edit_quote_text").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(quoteText)
-        composeRule.onNodeWithTag("add_edit_author_text").performScrollTo().performTextInput(quoteAuthor)
-        composeRule.onNodeWithTag("add_edit_save_button").performClick()
-
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("View in Library").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("View in Library").performClick()
+        composeRule.saveNewQuoteAndOpenLibrary(quoteText, quoteAuthor)
         composeRule.onNodeWithTag("tab_library").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty()

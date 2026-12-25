@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.R
+import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.displayName
 import com.po4yka.runatal.domain.transliteration.CirthTransliterator
@@ -57,6 +58,16 @@ internal fun OnboardingScreen(
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val daily by viewModel.uiState.collectAsStateWithLifecycle()
+    OnboardingContent(selectedScript, onChooseStyle, onComplete, daily)
+}
+
+@Composable
+internal fun OnboardingContent(
+    selectedScript: RunicScript,
+    onChooseStyle: (RunicScript, String) -> Unit,
+    onComplete: () -> Unit,
+    daily: Quote?
+) {
     val example = remember(daily) {
         Regex("\\b[A-Za-z]{3,9}\\b").findAll(daily?.textLatin.orEmpty()).map { it.value }
             .maxByOrNull { it.length } ?: "wander"
@@ -87,7 +98,8 @@ internal fun OnboardingScreen(
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                     Row(
-                        Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) {
+                        Modifier.fillMaxWidth().testTag("onboarding_${script.name.lowercase()}_card")
+                            .selectable(active, role = Role.RadioButton) {
                             onChooseStyle(script, script.themePack())
                         }.padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically

@@ -26,12 +26,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Real Room reconciliation tests include partial data, duplicate bookmark ownership and competing writers. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class RuneReferenceSeedingDatabaseTest {
     private val context = RuntimeEnvironment.getApplication()
     private val name = "canonical-rune-seeding.db"

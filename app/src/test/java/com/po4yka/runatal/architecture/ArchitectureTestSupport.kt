@@ -6,8 +6,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.exists
 
-internal const val UI_SCREENS_PACKAGE = "com.po4yka.runatal.ui.screens.."
-
 internal val appProductionScope = Konsist.scopeFromProject(
     moduleName = "app",
     sourceSetName = "main"
@@ -49,7 +47,7 @@ internal fun screenSourceFiles(): List<Path> {
     return paths
 }
 
-private fun resolveProductionSourcesRoot(): Path {
+internal fun resolveProductionSourcesRoot(): Path {
     val candidates = listOf(
         Paths.get("app", "src", "main", "java"),
         Paths.get("src", "main", "java")

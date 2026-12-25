@@ -11,6 +11,9 @@ import io.mockk.mockk
 import java.util.UUID
 import java.io.IOException
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -250,5 +253,38 @@ class UserPreferencesManagerJvmTest {
         assertThat(preferences.selectedScript).isEqualTo(RunicScript.DEFAULT)
         assertThat(preferences.themeMode).isEqualTo("system")
         assertThat(preferences.widgetUpdateMode).isEqualTo("daily")
+    }
+
+    @Test
+    fun `onboarding commits the script and theme in one emission`() = testScope.runTest {
+        val initial = CompletableDeferred<Unit>()
+        val snapshots = async {
+            preferencesManager.persistedPreferences.onEach { initial.complete(Unit) }.take(2).toList()
+        }
+        initial.await()
+        preferencesManager.updateOnboardingStyle(RunicScript.CIRTH, "night_ink")
+        val result = snapshots.await().last()
+        assertThat(result.selectedScript).isEqualTo(RunicScript.CIRTH)
+        assertThat(result.themePack).isEqualTo("night_ink")
+    }
+
+    @Test
+    fun `concurrent visibility toggles use the latest stored value`() = testScope.runTest {
+        val original = preferencesManager.persistedPreferences.first().showTransliteration
+        List(10) { async { preferencesManager.toggleShowTransliteration() } }.awaitAll()
+        assertThat(preferencesManager.persistedPreferences.first().showTransliteration).isEqualTo(original)
+    }
+
+    @Test
+    fun `display observer resubscribes after a transient read failure`() = testScope.runTest {
+        var reads = 0
+        val store = mockk<DataStore<Preferences>>()
+        every { store.data } returns flow {
+            if (++reads == 1) throw IOException("unavailable")
+            emit(dataStore.data.first())
+        }
+        preferencesManager.updateSelectedScript(RunicScript.CIRTH)
+        val values = UserPreferencesManager(store).userPreferencesFlow.take(2).toList()
+        assertThat(values.map { it.selectedScript }).containsExactly(RunicScript.DEFAULT, RunicScript.CIRTH).inOrder()
     }
 }

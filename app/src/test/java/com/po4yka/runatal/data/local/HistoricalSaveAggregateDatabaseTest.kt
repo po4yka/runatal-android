@@ -39,12 +39,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Exercises complete library saves with actual bundled engines and native Room transactions. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class HistoricalSaveAggregateDatabaseTest {
 
     private val context = RuntimeEnvironment.getApplication()
@@ -68,14 +66,14 @@ class HistoricalSaveAggregateDatabaseTest {
             .setDriver(AndroidSQLiteDriver()).build()
         val dataset = bundledTranslationTestData()
         val engines = TranslationEngineFactory(
-            ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
-            YoungerFutharkTranslationEngine(dataset, dataset),
-            EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
+            { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+            { YoungerFutharkTranslationEngine(dataset, dataset) },
+            { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
         )
         service = HistoricalTranslationService(engines)
         translations = TranslationRepositoryImpl(
             database.quoteDao(), database.translationRecordDao(), database.translationBackfillCompletionDao(),
-            service, engines
+            service, engines, kotlinx.coroutines.Dispatchers.Default
         )
         save = SaveTranslationToLibraryUseCase(
             QuoteRepositoryImpl(database.quoteDao(), clock, mockk(), database.archivedQuoteDao()), translations,

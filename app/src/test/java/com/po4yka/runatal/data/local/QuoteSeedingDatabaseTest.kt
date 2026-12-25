@@ -1,6 +1,9 @@
 package com.po4yka.runatal.data.local
 
 import android.app.Application
+import android.database.sqlite.SQLiteFullException
+import com.po4yka.runatal.data.local.dao.QuoteDao
+import com.po4yka.runatal.seedAtStartup
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
@@ -12,6 +15,7 @@ import com.po4yka.runatal.util.TimeProvider
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -23,12 +27,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Exercises canonical seeding against Room and native SQLite, including competing writers. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class QuoteSeedingDatabaseTest {
 
     private lateinit var database: RunatalDatabase
@@ -57,6 +59,28 @@ class QuoteSeedingDatabaseTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `startup retries a full disk without replacing existing quotes`() = runTest {
+        val dao = database.quoteDao()
+        dao.insert(userQuote)
+        var attempts = 0
+        val intermittent = object : QuoteDao by dao {
+            override suspend fun seedCanonicalQuotes(quotes: List<QuoteEntity>) {
+                if (++attempts == 1) throw SQLiteFullException("Database full")
+                dao.seedCanonicalQuotes(quotes)
+            }
+        }
+        val repository = QuoteRepositoryImpl(intermittent, timeProvider, mockk(), database.archivedQuoteDao())
+
+        repository.seedAtStartup()
+
+        assertThat(attempts).isEqualTo(2)
+        assertThat(testScheduler.currentTime).isAtLeast(5_000L)
+        assertThat(dao.getById(userQuote.id)).isEqualTo(userQuote)
+        assertCanonicalIdentities()
     }
 
     @Test

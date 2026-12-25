@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.notificationsettings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.notification.NotificationKind
 import com.po4yka.runatal.notification.NotificationPublisher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -20,7 +21,7 @@ import kotlinx.coroutines.launch
 /** Requested switches remain distinct from whether Android currently allows delivery. */
 @HiltViewModel
 internal class NotificationSettingsViewModel @Inject constructor(
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     private val publisher: NotificationPublisher
 ) : ViewModel() {
     private val writeError = MutableStateFlow<String?>(null)
@@ -32,11 +33,11 @@ internal class NotificationSettingsViewModel @Inject constructor(
             access.permissionGranted, access.appEnabled,
             access.allows(NotificationKind.DAILY), access.allows(NotificationKind.STREAK),
             access.allows(NotificationKind.PACKS), errorMessage = error)
-    }.catch { exception ->
-        if (exception is IOException) {
-            emit(NotificationSettingsUiState(errorMessage = "Notification settings unavailable"))
-        }
-        else throw exception
+    }.retryWhen { exception, _ ->
+        if (exception !is IOException) return@retryWhen false
+        emit(NotificationSettingsUiState(errorMessage = "Notification settings unavailable"))
+        delay(READ_RETRY_MS)
+        true
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), NotificationSettingsUiState())
 
     fun refreshSystemAccess() { publisher.refreshAccess() }
@@ -96,3 +97,5 @@ data class NotificationSettingsUiState(
             description
         }
 }
+
+private const val READ_RETRY_MS = 2_000L

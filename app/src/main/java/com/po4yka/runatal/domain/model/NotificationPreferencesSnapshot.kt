@@ -1,9 +1,7 @@
-package com.po4yka.runatal.data.preferences
-
-import com.po4yka.runatal.domain.model.RunicScript
+package com.po4yka.runatal.domain.model
 
 /** Requested settings read without substituting defaults for a storage failure. */
-internal data class NotificationPreferencesSnapshot(
+data class NotificationPreferencesSnapshot(
     val dailyQuote: Boolean,
     val streak: Boolean,
     val packUpdates: Boolean,

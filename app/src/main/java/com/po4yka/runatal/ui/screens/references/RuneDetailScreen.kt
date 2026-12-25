@@ -30,7 +30,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -60,6 +59,7 @@ import com.po4yka.runatal.ui.components.ReadingLabel
 import com.po4yka.runatal.ui.components.RunicText
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.navigation.RuneExample
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import com.po4yka.runatal.util.RunicTextRenderer
 
 @Composable
@@ -74,9 +74,7 @@ fun RuneDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(viewModel) {
-        viewModel.bookmarkMessages.collect { snackbar.showSnackbar(it) }
-    }
+    CollectWhileResumed(viewModel.bookmarkMessages) { snackbar.showSnackbar(it) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -136,7 +134,7 @@ private fun RuneDetailContent(
     val ordered = buildRuneSections(tab, references.references.filter { it.script == rune.script })
         .flatMap { it.runes }
     val position = ordered.indexOfFirst { it.id == rune.id }
-    val script = RunicScript.valueOf(rune.script.uppercase())
+    val script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT
     val rule = MaterialTheme.colorScheme.outlineVariant
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(

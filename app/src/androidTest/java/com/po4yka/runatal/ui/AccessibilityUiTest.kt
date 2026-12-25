@@ -56,8 +56,11 @@ class AccessibilityUiTest {
         }
 
         composeRule.onNode(headingNamed("Settings")).assert(isHeading())
+        composeRule.onNodeWithTag("tab_today").assertDoesNotExist()
+        composeRule.onNodeWithTag("tab_settings").assertDoesNotExist()
         composeRule.onNodeWithText("Large Runes")
             .assert(hasRole(Role.Switch))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
             .assert(hasDefinedStateDescription())
 
         composeRule.onNodeWithText("Notification schedule").performScrollTo().performClick()
@@ -69,6 +72,7 @@ class AccessibilityUiTest {
         composeRule.onNodeWithText("Reminders").assert(isHeading())
         composeRule.onNodeWithText("Daily Quote Alert")
             .assert(hasRole(Role.Switch))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
             .assert(hasDefinedStateDescription())
     }
 

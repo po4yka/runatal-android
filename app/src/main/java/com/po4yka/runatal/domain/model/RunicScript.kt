@@ -25,6 +25,9 @@ enum class RunicScript {
          * Default script to use when none is specified.
          */
         val DEFAULT = ELDER_FUTHARK
+
+        /** Resolves stored script keys without rejecting custom references from older versions. */
+        fun fromKey(key: String): RunicScript? = entries.firstOrNull { it.name.equals(key, ignoreCase = true) }
     }
 }
 

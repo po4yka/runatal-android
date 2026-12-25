@@ -3,43 +3,47 @@ package com.po4yka.runatal.ui.screens.quotelist
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.di.DefaultDispatcher
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
-import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
-import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
+import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
+import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
+import com.po4yka.runatal.util.PendingMessages
+import com.po4yka.runatal.util.retryStorageFailures
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
-import com.po4yka.runatal.di.DefaultDispatcher
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 /** ViewModel for the Library screen with tab filtering. */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 internal class QuoteListViewModel @Inject constructor(
     private val quoteRepository: QuoteRepository,
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     resolveQuoteRenderingUseCase: ResolveQuoteRenderingUseCase,
     @param:DefaultDispatcher private val preparationDispatcher: CoroutineDispatcher
 ) : ViewModel() {
@@ -53,8 +57,9 @@ internal class QuoteListViewModel @Inject constructor(
     private val pendingSearchWrite = MutableStateFlow<SearchWrite?>(null)
     private var lastPersistedSearch: SearchWrite? = null
     private var filterWasChanged = false
-    private val _events = Channel<QuoteListEvent>(Channel.BUFFERED)
-    val events = _events.receiveAsFlow()
+    private var observer: Job? = null
+    private val _events = PendingMessages<QuoteListEvent>()
+    val events = _events.current
 
     /** @suppress */
     companion object {
@@ -64,61 +69,64 @@ internal class QuoteListViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { persistSearchUpdates() }
-        viewModelScope.launch {
+        observer = viewModelScope.launch {
             restorePersistedFilters()
             observeQuotes()
         }
     }
 
-    /** Restarts the failed collection once and keeps the current search. */
+    /** Restart the same observation immediately instead of waiting for its automatic retry. */
     fun retry() {
         if (!_uiState.value.loadError) return
+        observer?.cancel()
         _uiState.update { it.copy(isLoading = true, loadError = false) }
-        observeQuotes()
+        observer = viewModelScope.launch { observeQuotes() }
     }
 
-    private fun observeQuotes() {
-        viewModelScope.launch {
-            try {
-                combine(
-                    combine(
-                        quoteRepository.getAllQuotesFlow(),
-                        userPreferencesManager.userPreferencesFlow
-                    ) { allQuotes, prefs ->
-                        QuoteListSourceState(
-                            allQuotes = allQuotes,
-                            preferences = prefs
-                        )
-                    },
-                    combine(currentFilter, searchQuery) { selectedFilter, query ->
-                        QuoteListFilterState(
-                            currentFilter = selectedFilter,
-                            searchQuery = query
-                        )
-                    }
-                ) { sourceState, filterState ->
-                    sourceState to filterState
-                }.mapLatest { (source, filter) ->
-                    withContext(preparationDispatcher) {
-                        preparation.prepare(source.allQuotes, source.preferences.selectedScript,
-                            source.preferences.selectedFont, filter.currentFilter, filter.searchQuery)
-                    }
-                }.collect { newState ->
-                    if (newState.currentFilter == currentFilter.value && newState.searchQuery == searchQuery.value) {
-                        _uiState.value = newState
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                Log.e(TAG, "IO error loading quotes", e)
-                _uiState.update { it.copy(isLoading = false, loadError = true) }
-            } catch (e: IllegalStateException) {
-                Log.e(TAG, "Invalid state loading quotes", e)
-                _uiState.update { it.copy(isLoading = false, loadError = true) }
-            }
+    private suspend fun observeQuotes() {
+        var loadFailureReported = false
+        fun reportLoadFailure(failure: Throwable) {
+            if (loadFailureReported) return
+            loadFailureReported = true
+            Log.e(TAG, "Cannot load quotes", failure)
+            _uiState.update { it.copy(isLoading = false, loadError = true) }
+            _events.add(QuoteListEvent.ShowMessage("Failed to load quotes"))
         }
+
+        fun <T> Flow<T>.recoverLibraryRead() = catch { failure ->
+            if (failure is CancellationException || failure !is IllegalStateException) throw failure
+            throw IOException("Library state unavailable", failure)
+        }.retryStorageFailures(::reportLoadFailure)
+
+        val sources = combine(
+            quoteRepository.getAllQuotesFlow(),
+            userPreferencesManager.userPreferencesFlow
+        ) { quotes, preferences -> QuoteListSourceState(quotes, preferences) }
+        val filters = combine(currentFilter, searchQuery) { filter, query -> QuoteListFilterState(filter, query) }
+
+        combine(sources, filters) { source, filter -> source to filter }
+            .recoverLibraryRead()
+            .flatMapLatest { (source, filter) ->
+                // A different filter, query, or library snapshot cancels an obsolete retry immediately.
+                flow {
+                    val result = withContext(preparationDispatcher) {
+                        preparation.prepare(
+                            source.allQuotes, source.preferences.selectedScript,
+                            source.preferences.selectedFont, filter.currentFilter, filter.searchQuery
+                        )
+                    }
+                    emit(result)
+                }.recoverLibraryRead()
+            }.collect { newState ->
+                if (newState.currentFilter == currentFilter.value && newState.searchQuery == searchQuery.value) {
+                    loadFailureReported = false
+                    _uiState.value = newState
+                }
+            }
     }
+
+    /** Acknowledge only after the snackbar returns a result. */
+    fun snackbarHandled(event: QuoteListEvent): Boolean = _events.acknowledge(event)
 
     /** Changes the active tab filter and persists it. */
     fun setFilter(filter: QuoteFilter) {
@@ -126,7 +134,12 @@ internal class QuoteListViewModel @Inject constructor(
         currentFilter.value = filter
         _uiState.update { it.copy(currentFilter = filter) }
         viewModelScope.launch {
-            userPreferencesManager.updateQuoteListFilter(filter.persistedValue)
+            try {
+                userPreferencesManager.updateQuoteListFilter(filter.persistedValue)
+            } catch (exception: IOException) {
+                Log.e(TAG, "Failed to save the library filter", exception)
+                _events.add(QuoteListEvent.ShowMessage("Could not save the library filter"))
+            }
         }
     }
 
@@ -157,7 +170,7 @@ internal class QuoteListViewModel @Inject constructor(
         } catch (exception: IOException) {
             Log.e(TAG, "Failed to persist Library search", exception)
             val message = "Couldn't save the search. Your current results remain available."
-            _events.trySend(QuoteListEvent.ShowMessage(message))
+            _events.add(QuoteListEvent.ShowMessage(message))
         }
     }
 
@@ -168,10 +181,12 @@ internal class QuoteListViewModel @Inject constructor(
                 quoteRepository.toggleFavorite(quote.id, !quote.isFavorite)
             } catch (e: IOException) {
                 Log.e(TAG, "IO error toggling favorite", e)
-                _events.send(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
+                _events.add(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state toggling favorite", e)
-                _events.send(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
+                _events.add(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
             }
         }
     }
@@ -189,9 +204,11 @@ internal class QuoteListViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val change = command(quote.id)
-                _events.send(QuoteListEvent.QuoteMoved(change))
+                _events.add(QuoteListEvent.QuoteMoved(change))
             } catch (exception: IOException) {
                 showLifecycleFailure(exception)
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 showLifecycleFailure(exception)
             }
@@ -205,15 +222,17 @@ internal class QuoteListViewModel @Inject constructor(
                 quoteRepository.undoLifecycleChange(change)
             } catch (exception: IOException) {
                 showLifecycleFailure(exception)
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 showLifecycleFailure(exception)
             }
         }
     }
 
-    private suspend fun showLifecycleFailure(exception: Exception) {
+    private fun showLifecycleFailure(exception: Exception) {
         Log.e(TAG, "Quote lifecycle action failed", exception)
-        _events.send(QuoteListEvent.ShowMessage("Could not change this quote. Try again."))
+        _events.add(QuoteListEvent.ShowMessage("Could not change this quote. Try again."))
     }
 
     private data class SearchWrite(val query: String, val generation: Long)
@@ -270,8 +289,8 @@ enum class QuoteFilter(
     val persistedValue: String
 ) {
     ALL("All", "all"),
-    FAVORITES("Saved", "favorites"),
-    USER_CREATED("Mine", "user_created");
+    FAVORITES("Favorites", "favorites"),
+    USER_CREATED("Custom", "user_created");
 
     /** @suppress */
     companion object {

@@ -11,6 +11,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +29,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.SettingItem
+import com.po4yka.runatal.ui.util.rememberQuoteShareManager
 import java.time.format.DateTimeFormatter
 
 /**
@@ -40,31 +43,68 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val shareManager = rememberQuoteShareManager()
+    ProfileContent(
+        state = state,
+        onNavigateBack = onNavigateBack,
+        onNavigateToHistory = onNavigateToHistory,
+        onNavigateToSavedRunes = onNavigateToSavedRunes,
+        onShare = {
+            shareManager.shareQuoteText(
+                "I read runes with Runatal. Reading streak: ${state.streakDays} days. " +
+                    "https://github.com/po4yka/runatal-android",
+                "Runatal"
+            )
+        }
+    )
+}
+
+@Composable
+internal fun ProfileContent(
+    state: ProfileUiState,
+    onNavigateBack: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSavedRunes: () -> Unit,
+    onShare: () -> Unit
+) {
     Column(Modifier.fillMaxSize()) {
         RunicTopBar(navigationIcon = {
             IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
         }) { Text("Profile", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(if (state.streakDays == 0) "Reading activity" else "${state.streakDays}-day streak",
-                style = MaterialTheme.typography.displaySmall)
-            state.firstReadDate?.let { date ->
-                val format = DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)
-                Text("Reading since " + date.format(format))
+            when {
+                state.isLoading -> CircularProgressIndicator()
+                state.unavailable -> Text("Statistics unavailable. Retrying…")
+                else -> ProfileStatistics(state)
             }
-            HorizontalDivider()
-            listOf("Quotes" to state.totalQuotes, "Saved" to state.favoriteCount, "Mine" to state.createdCount)
-                .forEach { (label, value) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(label)
-                        Text(value.toString(), style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-            HorizontalDivider()
             SettingItem("Reading history", onClick = onNavigateToHistory, role = Role.Button,
                 trailing = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) })
             SettingItem("Saved runes", onClick = onNavigateToSavedRunes, role = Role.Button,
                 trailing = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) })
+            if (!state.isLoading && !state.unavailable) {
+                SettingItem("Share profile", onClick = onShare, role = Role.Button,
+                    trailing = { Icon(Icons.Default.Share, null) })
+            }
         }
     }
+}
+
+@Composable
+private fun ProfileStatistics(state: ProfileUiState) {
+    Text(if (state.streakDays == 0) "Reading activity" else "${state.streakDays}-day streak",
+        style = MaterialTheme.typography.displaySmall)
+    state.firstReadDate?.let { date ->
+        val format = DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)
+        Text("Reading since " + date.format(format))
+    }
+    HorizontalDivider()
+    listOf("Quotes" to state.totalQuotes, "Saved" to state.favoriteCount, "Mine" to state.createdCount)
+        .forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(label)
+                Text(value.toString(), style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    HorizontalDivider()
 }

@@ -57,6 +57,7 @@ internal fun ReadingOptions(
     settings: SettingsViewModel = hiltViewModel()
 ) {
     val preferences by settings.userPreferences.collectAsStateWithLifecycle()
+    val writeFailed by settings.writeFailed.collectAsStateWithLifecycle()
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
@@ -74,12 +75,15 @@ internal fun ReadingOptions(
                 }) { Text("All settings") }
             }
             SettingItem(
-                title = "Show original", role = Role.Switch,
+                title = "Show original", checked = preferences.showTransliteration,
                 stateDescription = toggleStateDescription(preferences.showTransliteration),
                 onClick = { settings.updateShowTransliteration(!preferences.showTransliteration) },
                 trailing = { Switch(checked = preferences.showTransliteration, onCheckedChange = null) }
             )
-            ReadingControls(preferences, settings::updateSelectedFont, settings::updateFontSize, sample)
+            if (writeFailed) {
+                TextButton(onClick = settings::dismissWriteError) { Text("Could not save settings. Dismiss") }
+            }
+            ReadingControls(preferences, writeFailed, settings::updateSelectedFont, settings::updateFontSize, sample)
             Spacer(Modifier.height(24.dp))
         }
     }

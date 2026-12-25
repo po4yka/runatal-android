@@ -7,7 +7,7 @@ class MvvmArchitectureKonsistTest {
 
     private val viewModels by lazy {
         appProductionScope.classes().filter { declaration ->
-            declaration.name.endsWith("ViewModel") && declaration.resideInPackage(UI_SCREENS_PACKAGE)
+            declaration.name.endsWith("ViewModel") && declaration.resideInPackage("com.po4yka.runatal.ui..")
         }
     }
 
@@ -117,7 +117,7 @@ class MvvmArchitectureKonsistTest {
                             appendLine("Found imports:")
                             forbiddenImports.forEach { appendLine("- $it") }
                             append(
-                                "Expected: keep ViewModels limited to lifecycle, domain, data, and coroutine types."
+                                "Expected: keep ViewModels limited to lifecycle, domain, and coroutine types."
                             )
                         }
                     )
@@ -164,6 +164,7 @@ class MvvmArchitectureKonsistTest {
             "import android.widget.",
             "import androidx.compose.",
             "import androidx.navigation.",
+            "import androidx.navigation3.",
             "import androidx.activity.",
             "import androidx.fragment.",
             "import com.po4yka.runatal.ui."
@@ -174,11 +175,12 @@ class MvvmArchitectureKonsistTest {
             Regex("""\bandroid\.app\.""") to "android.app..",
             Regex("""\bandroid\.widget\.""") to "android.widget..",
             Regex("""\bandroidx\.compose\.""") to "androidx.compose..",
+            Regex("""\bandroidx\.navigation3\.""") to "androidx.navigation3..",
             Regex("""\bandroidx\.navigation\.""") to "androidx.navigation..",
             Regex("""\bandroidx\.activity\.""") to "androidx.activity..",
             Regex("""\bandroidx\.fragment\.""") to "androidx.fragment..",
-            Regex("""\bcom\.po4yka\.runicquotes\.ui\.""") to "com.po4yka.runatal.ui..",
-            Regex("""\bcom\.po4yka\.runicquotes\.util\.QuoteShareManager\b""") to
+            Regex("""\bcom\.po4yka\.runatal\.ui\.""") to "com.po4yka.runatal.ui..",
+            Regex("""\bcom\.po4yka\.runatal\.util\.QuoteShareManager\b""") to
                 "com.po4yka.runatal.util.QuoteShareManager"
         )
     }

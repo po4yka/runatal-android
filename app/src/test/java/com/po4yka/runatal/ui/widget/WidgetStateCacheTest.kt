@@ -1,7 +1,7 @@
 package com.po4yka.runatal.ui.widget
 
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.model.RunicScript
 import java.time.LocalDate
 import org.junit.After

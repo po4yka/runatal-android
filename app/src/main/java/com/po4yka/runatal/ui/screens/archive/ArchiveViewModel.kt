@@ -3,17 +3,16 @@ package com.po4yka.runatal.ui.screens.archive
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.repository.ArchiveRepository
+import com.po4yka.runatal.domain.repository.ArchiveRepository
 import com.po4yka.runatal.domain.model.ArchivedQuote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
+import com.po4yka.runatal.util.PendingMessages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -31,8 +30,8 @@ class ArchiveViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ArchiveUiState())
     val uiState: StateFlow<ArchiveUiState> = _uiState.asStateFlow()
 
-    private val _snackbarEvent = Channel<ArchiveSnackbarEvent>(Channel.BUFFERED)
-    val snackbarEvent = _snackbarEvent.receiveAsFlow()
+    private val _snackbarEvent = PendingMessages<ArchiveSnackbarEvent>()
+    val snackbarEvent = _snackbarEvent.current
     private var observationJob: Job? = null
 
     /** @suppress */
@@ -66,6 +65,9 @@ class ArchiveViewModel @Inject constructor(
         }
     }
 
+    /** Acknowledge only after the snackbar returns a result. */
+    fun snackbarHandled(event: ArchiveSnackbarEvent): Boolean = _snackbarEvent.acknowledge(event)
+
     /**
      * Switches between Archived and Deleted tabs.
      */
@@ -76,7 +78,7 @@ class ArchiveViewModel @Inject constructor(
     /** Restores one retained quote without rewriting any content or derived metadata. */
     fun restoreQuote(quote: ArchivedQuote) = mutate("restore quote") {
         val changes = archiveRepository.restoreQuotes(listOf(quote))
-        _snackbarEvent.send(ArchiveSnackbarEvent.RestoredQuote(changes))
+        _snackbarEvent.add(ArchiveSnackbarEvent.RestoredQuote(changes))
     }
 
     /** Undoes only the exact persisted restore mutations, as one batch. */
@@ -89,7 +91,7 @@ class ArchiveViewModel @Inject constructor(
         val quotes = _uiState.value.quotesForSelectedTab
         if (quotes.isNotEmpty()) {
             val changes = archiveRepository.restoreQuotes(quotes)
-            _snackbarEvent.send(ArchiveSnackbarEvent.RestoredBatch(changes))
+            _snackbarEvent.add(ArchiveSnackbarEvent.RestoredBatch(changes))
         }
     }
 
@@ -109,15 +111,17 @@ class ArchiveViewModel @Inject constructor(
                 block()
             } catch (exception: IOException) {
                 showMutationFailure(action, exception)
+            } catch (exception: kotlinx.coroutines.CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 showMutationFailure(action, exception)
             }
         }
     }
 
-    private suspend fun showMutationFailure(action: String, exception: Exception) {
+    private fun showMutationFailure(action: String, exception: Exception) {
         Log.e(TAG, "Failed to $action", exception)
-        _snackbarEvent.send(ArchiveSnackbarEvent.ShowMessage("Could not $action. Please try again."))
+        _snackbarEvent.add(ArchiveSnackbarEvent.ShowMessage("Could not $action. Please try again."))
     }
 
     /**

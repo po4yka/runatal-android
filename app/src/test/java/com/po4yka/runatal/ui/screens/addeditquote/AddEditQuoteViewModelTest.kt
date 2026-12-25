@@ -3,7 +3,7 @@ package com.po4yka.runatal.ui.screens.addeditquote
 import app.cash.turbine.test
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.data.translation.bundledTranslationTestData
@@ -36,7 +36,6 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -564,9 +563,9 @@ class AddEditQuoteViewModelTest {
         val dataset = bundledTranslationTestData()
         return HistoricalTranslationService(
             TranslationEngineFactory(
-                ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
-                YoungerFutharkTranslationEngine(dataset, dataset),
-                EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
+                { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+                { YoungerFutharkTranslationEngine(dataset, dataset) },
+                { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
             )
         )
     }
@@ -675,7 +674,7 @@ class AddEditQuoteViewModelTest {
                 )
             }
             assertThat(viewModel.uiState.value.textLatin).isEqualTo(source)
-            assertThat(viewModel.events.first()).isEqualTo(AddEditQuoteEvent.NavigateBackAfterEdit)
+            assertThat(viewModel.uiState.value.finished).isTrue()
         }
     }
 
@@ -932,13 +931,10 @@ class AddEditQuoteViewModelTest {
         advanceUntilIdle()
 
         // When: Saving quote
-        viewModel.events.test {
-            viewModel.saveQuote()
-            advanceUntilIdle()
-
-            assertThat(awaitItem()).isEqualTo(AddEditQuoteEvent.NavigateBackAfterEdit)
-            cancelAndIgnoreRemainingEvents()
-        }
+        viewModel.saveQuote()
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.finished).isTrue()
+        assertThat(viewModel.uiState.value.isEditable).isFalse()
 
         // Then: Quote is saved with original ID, original timestamp, and no create confirmation
         coVerify { quoteRepository.updateUserQuoteContent(match { it.id == 1L }, testQuote.textLatin, testQuote.author) }
@@ -1146,5 +1142,24 @@ class AddEditQuoteViewModelTest {
             assertThat(state.runicElderPreview).isNotEmpty()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `deleted quote stays finished after recreation without reloading the missing row`() = runTest {
+        val handle = SavedStateHandle()
+        coEvery { quoteRepository.getQuoteById(1L) } returns testQuote
+        coEvery { quoteRepository.deleteUserQuote(1L) } returns
+            QuoteLifecycleChange(1L, QuoteLifecycleState.ACTIVE, QuoteLifecycleState.TRASH, 0L, "delete")
+        val editor = createEditor(1L, handle)
+        advanceUntilIdle()
+        editor.deleteQuote()
+        advanceUntilIdle()
+        assertThat(editor.uiState.value.finished).isTrue()
+        val restored = createEditor(1L, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+        advanceUntilIdle()
+        assertThat(restored.uiState.value.finished).isTrue()
+        assertThat(restored.uiState.value.isEditable).isFalse()
+        assertThat(restored.uiState.value.loadError).isNull()
+        coVerify(exactly = 1) { quoteRepository.getQuoteById(1L) }
     }
 }

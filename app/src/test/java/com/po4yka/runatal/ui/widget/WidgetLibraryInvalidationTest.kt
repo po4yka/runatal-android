@@ -4,11 +4,12 @@ import android.app.Application
 import android.content.Context
 import androidx.glance.GlanceId
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.model.Quote
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -30,6 +31,32 @@ class WidgetLibraryInvalidationTest {
     fun tearDown() {
         WidgetStateCache.clear()
         PersistentWidgetStateCache.clear(context)
+    }
+
+    @Test
+    fun `failed Room observation keeps the selection until a valid snapshot arrives`() = runTest {
+        val state = WidgetState(quoteId = 7L, latinText = "Selected", author = "Author")
+        WidgetStateCache.put("widget", date, preferences, 300, 151, "test", state)
+        var subscriptions = 0
+        val quotes = kotlinx.coroutines.flow.flow<List<Quote>> {
+            if (++subscriptions == 1) throw android.database.sqlite.SQLiteException("Read failed")
+            emit(emptyList())
+        }
+        var refreshes = 0
+        val manager = WidgetSyncManager(backgroundScope, refreshRunner = object : WidgetRefreshRunner {
+            override suspend fun refreshAll(context: Context) { refreshes++ }
+            override suspend fun refresh(context: Context, glanceId: GlanceId) = Unit
+        })
+        val observer = manager.observeLibrary(context, quotes)
+        runCurrent()
+        assertThat(WidgetStateCache.quoteId("widget", date)).isEqualTo(7L)
+        assertThat(refreshes).isEqualTo(0)
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertThat(subscriptions).isEqualTo(2)
+        assertThat(refreshes).isEqualTo(1)
+        assertThat(WidgetStateCache.quoteId("widget", date)).isNull()
+        observer.cancel()
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
@@ -33,6 +34,7 @@ import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
  * @param title The main title of the setting
  * @param modifier Modifier for the item
  * @param subtitle Optional subtitle/description
+ * @param checked Current switch state when the row is a toggle
  * @param selected Whether this item is currently selected (shows checkmark)
  * @param onClick Callback when the item is clicked
  * @param leadingIcon Optional leading icon content
@@ -44,6 +46,7 @@ fun SettingItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     selected: Boolean = false,
+    checked: Boolean? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     role: Role? = null,
@@ -69,11 +72,7 @@ fun SettingItem(
                         disabled()
                     }
                 }
-                .clickable(
-                    enabled = enabled && onClick != null,
-                    role = role,
-                    onClickLabel = onClickLabel
-                ) { onClick?.invoke() }
+                .settingAction(checked, enabled, role, onClickLabel, onClick)
                 .padding(horizontal = spacing.tight, vertical = spacing.compact),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -120,4 +119,16 @@ fun SettingItem(
         }
         HorizontalDivider()
     }
+}
+
+private fun Modifier.settingAction(
+    checked: Boolean?,
+    enabled: Boolean,
+    role: Role?,
+    label: String?,
+    onClick: (() -> Unit)?
+): Modifier = if (checked != null) {
+    toggleable(value = checked, enabled = enabled && onClick != null, role = Role.Switch) { onClick?.invoke() }
+} else {
+    clickable(enabled = enabled && onClick != null, role = role, onClickLabel = label) { onClick?.invoke() }
 }

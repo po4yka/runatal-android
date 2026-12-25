@@ -1,6 +1,6 @@
 package com.po4yka.runatal.ui.widget
 
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.di.IoDispatcher
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
@@ -20,7 +20,7 @@ internal interface WidgetEntryPoint {
     fun quoteRepository(): QuoteRepository
 
     /** Provides the user preferences manager instance. */
-    fun userPreferencesManager(): UserPreferencesManager
+    fun userPreferencesManager(): UserPreferencesRepository
 
     /** Provides the transliteration factory instance. */
     fun resolveQuoteRenderingUseCase(): ResolveQuoteRenderingUseCase
