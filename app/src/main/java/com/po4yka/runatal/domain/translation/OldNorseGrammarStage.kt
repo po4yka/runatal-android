@@ -137,9 +137,9 @@ internal class OldNorseGrammarStage(private val lookup: HistoricalLexiconLookup)
         assigned: MutableMap<ParsedEnglishToken, TranslationTokenResolution>
     ) {
         val rule = lookup.grammarRules().governedPrepositions[phrase.preposition.normalized]
-        val eligible = rule != null && (rule.allowedHeadwords.isEmpty() ||
-            phrase.complement.head.entry.english in rule.allowedHeadwords)
-        if (!eligible || rule == null) {
+        if (rule == null || (rule.allowedHeadwords.isNotEmpty() &&
+                phrase.complement.head.entry.english !in rule.allowedHeadwords)
+        ) {
             assigned[phrase.preposition] = unavailable(
                 phrase.preposition, "Unsupported preposition sense or government."
             )
