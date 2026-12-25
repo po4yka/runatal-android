@@ -98,6 +98,25 @@ class ReadingHistoryDatabaseTest {
         assertThat(repository.stats().first().totalDays).isEqualTo(1)
     }
 
+    @Test
+    fun `inactive reads do not displace earlier visible history and return in order after restore`() = runTest {
+        val storage = open()
+        storage.quoteDao().insert(QuoteEntity(1L, "Visible", "Reader"))
+        storage.quoteDao().insert(QuoteEntity(2L, "Recent", "Reader"))
+        val history = storage.readingHistoryDao()
+        history.record(QuoteReadEntity(quoteId = 1, epochDay = 0, script = "CIRTH", readAt = 0))
+        storage.useWriterConnection { connection ->
+            connection.usePrepared(
+                "WITH RECURSIVE days(d) AS (SELECT 1 UNION ALL SELECT d+1 FROM days WHERE d<500) " +
+                    "INSERT INTO quote_reads(quoteId, epochDay, script, readAt) SELECT 2, d, 'CIRTH', d FROM days"
+            ) { it.step() }
+        }
+        storage.archivedQuoteDao().updateState(2L, "ACTIVE", "HIDDEN", "hide", 1L)
+        assertThat(history.readings().first().single().quoteId).isEqualTo(1L)
+        storage.archivedQuoteDao().updateState(2L, "HIDDEN", "ACTIVE", "restore", 2L)
+        assertThat(history.readings().first().map { it.readAt }).containsExactlyElementsIn(500L downTo 1L).inOrder()
+    }
+
     private fun open(): RunatalDatabase = Room.databaseBuilder(context, RunatalDatabase::class.java, name)
         .setDriver(AndroidSQLiteDriver()).build().also { database = it }
 }

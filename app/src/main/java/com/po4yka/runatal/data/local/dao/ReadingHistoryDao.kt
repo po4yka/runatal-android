@@ -28,7 +28,10 @@ internal interface ReadingHistoryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDay(day: ReadingDayEntity)
 
-    @Query("SELECT * FROM quote_reads ORDER BY readAt DESC, id DESC LIMIT 500")
+    @Query(
+        "SELECT r.* FROM quote_reads r JOIN quotes q ON q.id = r.quoteId " +
+            "WHERE q.lifecycleState = 'ACTIVE' ORDER BY r.readAt DESC, r.id DESC LIMIT 500"
+    )
     fun readings(): Flow<List<QuoteReadEntity>>
 
     @Query("SELECT epochDay FROM reading_days ORDER BY epochDay ASC")
