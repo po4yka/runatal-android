@@ -95,6 +95,14 @@ class TranslationViewModelTest {
     }
 
     @Test
+    fun `grammar notes use readable names and leave unrelated text intact`() {
+        assertThat(readableGrammarNote("Selected cited inflection PRESENT_1_SINGULAR."))
+            .isEqualTo("Selected cited inflection present, first person, singular.")
+        assertThat(readableGrammarNote("PAST 3_PLURAL")).isEqualTo("past, third person, plural")
+        assertThat(readableGrammarNote("See source A_1.")).isEqualTo("See source A_1.")
+    }
+
+    @Test
     fun `a local script does not change Today or follow a later font update`() = runTest {
         viewModel.uiState.test {
             awaitItem()

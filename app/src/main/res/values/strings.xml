@@ -49,4 +49,8 @@
     <string name="use_write_draft">Use draft from Write</string>
     <string name="tools_author">Author (optional)</string>
     <string name="tools_author_hint">Leave blank to use Runatal.</string>
+    <string name="saved_historical">Saved historical readings</string>
+    <string name="saved_historical_info">This version creates transliterations only. Evidence labels explain historical readings already saved in Library.</string>
+    <string name="show_citation">Show citation</string>
+    <string name="hide_citation">Hide citation</string>
 </resources>

@@ -778,6 +778,19 @@ private fun TranslationLayersSection(
     }
 }
 
+private val grammaticalForm = Regex("""\b(?:PRESENT|PAST|DEFINITE|NOMINATIVE|ACCUSATIVE|DATIVE|GENITIVE)[_ ][A-Z0-9_]+\b""")
+
+internal fun readableGrammarNote(note: String): String = grammaticalForm.replace(note) { match ->
+    match.value.split('_', ' ').joinToString(", ") { term ->
+        when (term) {
+            "1" -> "first person"
+            "2" -> "second person"
+            "3" -> "third person"
+            else -> term.lowercase(Locale.ROOT)
+        }
+    }
+}
+
 @Composable
 private fun NotesSection(notes: List<String>) {
     if (notes.isEmpty()) {
@@ -787,7 +800,7 @@ private fun NotesSection(notes: List<String>) {
     Column(Modifier.testTag("translation_notes_section"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         TranslationSectionLabel("Notes")
         notes.forEach { note ->
-            Text(note, style = MaterialTheme.typography.bodyMedium)
+            Text(readableGrammarNote(note), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -806,10 +819,15 @@ private fun ProvenanceSection(provenance: List<TranslationProvenanceEntry>) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                entry.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                entry.referenceId?.let { id ->
-                    Text("Reference · $id", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (entry.detail != null || entry.referenceId != null) {
+                    var expanded by rememberSaveable(entry.referenceId, entry.detail) { mutableStateOf(false) }
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Text(stringResource(if (expanded) R.string.hide_citation else R.string.show_citation))
+                    }
+                    if (expanded) {
+                        entry.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        entry.referenceId?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
                 }
             }
         }

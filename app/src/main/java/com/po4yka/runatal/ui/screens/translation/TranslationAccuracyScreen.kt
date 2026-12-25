@@ -1,5 +1,8 @@
 package com.po4yka.runatal.ui.screens.translation
 
+import com.po4yka.runatal.BuildConfig
+import com.po4yka.runatal.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,11 +115,16 @@ private fun LimitationsCard() {
                 "Different spellings can produce the same runes.",
             showDivider = true
         )
-        TranslationLimitation(
+        if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) TranslationLimitation(
             title = "Historical mode has limited coverage",
             body = "Younger Futhark supports reviewed Old Norse forms and grammar. Elder Futhark supports " +
                 "curated forms and witnessed formulas. Strict returns Unavailable when required evidence or " +
                 "forms are missing. Readable and Decorative allow approximations; check their notes.",
+            showDivider = true
+        )
+        else TranslationLimitation(
+            title = stringResource(R.string.saved_historical),
+            body = stringResource(R.string.saved_historical_info),
             showDivider = true
         )
         TranslationLimitation(
@@ -132,7 +140,7 @@ private fun LimitationsCard() {
                 "preserved modern spelling. These labels do not guarantee correctness for every interpretation.",
             showDivider = true
         )
-        TranslationLimitation(
+        if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) TranslationLimitation(
             title = "Cirth uses an English profile",
             body = "In Historical mode, Strict Cirth covers the documented title-page English profile and " +
                 "its reviewed words. General Latin spelling is an educational glyph substitution marked " +
