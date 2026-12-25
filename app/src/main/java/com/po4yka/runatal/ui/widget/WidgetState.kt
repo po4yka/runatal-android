@@ -1,8 +1,8 @@
 package com.po4yka.runatal.ui.widget
 
 import android.graphics.Bitmap
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.ui.theme.foundationRunicColorScheme
 
 /**

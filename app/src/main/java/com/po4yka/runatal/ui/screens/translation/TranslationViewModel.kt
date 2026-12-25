@@ -5,7 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.po4yka.runatal.di.ExperimentalTranslate
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.di.DefaultDispatcher
@@ -57,7 +57,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 internal class TranslationViewModel @Inject constructor(
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     private val buildTranslationPresentationUseCase: BuildTranslationPresentationUseCase,
     private val saveTranslationToLibraryUseCase: SaveTranslationToLibraryUseCase,
     @param:DefaultDispatcher private val translationDispatcher: CoroutineDispatcher,
@@ -71,7 +71,7 @@ internal class TranslationViewModel @Inject constructor(
         historicalTranslationService: com.po4yka.runatal.domain.translation.HistoricalTranslationService,
         quoteRepository: QuoteRepository,
         translationRepository: TranslationRepository,
-        userPreferencesManager: UserPreferencesManager,
+        userPreferencesManager: UserPreferencesRepository,
         translationDispatcher: CoroutineDispatcher = Dispatchers.Default,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         translateFeatureEnabled: Boolean = true

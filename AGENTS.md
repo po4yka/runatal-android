@@ -43,8 +43,8 @@ Paths are relative to `app/src/main/java/com/po4yka/runatal/`.
 | `domain/transliteration/` | Letter-to-rune mapping. `TransliterationFactory` selects the script |
 | `domain/translation/` | Historical translation engines. They are a different feature, but they render through the same rune tables |
 | `domain/usecase/` | Use cases for screens, the widget and quote editing |
-| `domain/repository/` | Interfaces for quotes, reading history and translation |
-| `data/repository/` | All implementations, and the interfaces for archive, quote packs and rune references |
+| `domain/repository/` | Contracts for content, reading history, translation and preferences |
+| `data/repository/` | Room repository implementations. The DataStore implementation is in `data/preferences/` |
 | `data/seed/` | Kotlin seed objects for quotes, packs and rune references |
 | `data/local/migration/` | Migrations that change data |
 | `notification/`, `worker/` | Notifications, and periodic and one-time WorkManager jobs |

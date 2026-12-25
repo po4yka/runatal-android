@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.glance.GlanceId
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.model.Quote
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi

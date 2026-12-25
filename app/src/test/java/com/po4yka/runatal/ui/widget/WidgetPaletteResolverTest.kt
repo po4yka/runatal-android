@@ -5,7 +5,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.ui.graphics.toArgb
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.ui.theme.foundationRunicColorScheme
 import com.po4yka.runatal.ui.theme.runicColorScheme
 import io.mockk.every

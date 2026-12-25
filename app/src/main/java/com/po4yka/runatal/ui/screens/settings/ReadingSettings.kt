@@ -10,9 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.ui.components.SettingItem
 import com.po4yka.runatal.ui.components.SettingSection
 import com.po4yka.runatal.ui.components.selectionStateDescription

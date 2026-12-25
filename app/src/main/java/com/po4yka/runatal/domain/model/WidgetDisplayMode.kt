@@ -1,4 +1,4 @@
-package com.po4yka.runatal.data.preferences
+package com.po4yka.runatal.domain.model
 
 /**
  * Widget content variants.

@@ -3,8 +3,8 @@ package com.po4yka.runatal.ui.screens.quote
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
 import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
@@ -39,7 +39,7 @@ import javax.inject.Inject
 @Suppress("TooManyFunctions")
 internal class QuoteViewModel @Inject constructor(
     private val quoteRepository: QuoteRepository,
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     private val loadQuoteSurfaceUseCase: LoadQuoteSurfaceUseCase,
     private val buildQuotePresentationUseCase: BuildQuotePresentationUseCase,
     private val readingHistoryRepository: ReadingHistoryRepository
@@ -47,7 +47,7 @@ internal class QuoteViewModel @Inject constructor(
 
     internal constructor(
         quoteRepository: QuoteRepository,
-        userPreferencesManager: UserPreferencesManager,
+        userPreferencesManager: UserPreferencesRepository,
         transliterationFactory: TransliterationFactory,
         readingHistoryRepository: ReadingHistoryRepository,
         translationRepository: TranslationRepository = NoOpTranslationRepository

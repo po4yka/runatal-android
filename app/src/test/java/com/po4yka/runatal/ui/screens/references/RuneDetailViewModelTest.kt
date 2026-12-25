@@ -1,7 +1,7 @@
 package com.po4yka.runatal.ui.screens.references
 
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.domain.repository.RuneReferenceRepository
 import com.po4yka.runatal.domain.model.RuneReference
 import io.mockk.every
 import kotlinx.coroutines.flow.flowOf

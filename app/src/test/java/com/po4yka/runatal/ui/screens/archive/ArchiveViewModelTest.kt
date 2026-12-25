@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.archive
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.repository.ArchiveRepository
+import com.po4yka.runatal.domain.repository.ArchiveRepository
 import com.po4yka.runatal.domain.model.ArchivedQuote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.QuoteLifecycleState

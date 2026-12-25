@@ -3,8 +3,8 @@ package com.po4yka.runatal.ui.screens.quotelist
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.RunicScript
@@ -39,7 +39,7 @@ import javax.inject.Inject
 @HiltViewModel
 internal class QuoteListViewModel @Inject constructor(
     private val quoteRepository: QuoteRepository,
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     resolveQuoteRenderingUseCase: ResolveQuoteRenderingUseCase,
     @param:DefaultDispatcher private val preparationDispatcher: CoroutineDispatcher
 ) : ViewModel() {

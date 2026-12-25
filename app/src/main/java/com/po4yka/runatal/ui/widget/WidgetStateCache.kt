@@ -1,6 +1,6 @@
 package com.po4yka.runatal.ui.widget
 
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 

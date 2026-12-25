@@ -1,7 +1,4 @@
-package com.po4yka.runatal.data.preferences
-
-import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.util.AppIconVariant
+package com.po4yka.runatal.domain.model
 
 /**
  * Data class representing user preferences.
@@ -80,7 +77,7 @@ data class UserPreferences(
     /**
      * Selected launcher icon appearance.
      */
-    val appIconVariant: String = AppIconVariant.STORM_SLATE.persistedValue,
+    val appIconVariant: String = "storm_slate",
 
     /**
      * Whether to show transliteration alongside runic text.

@@ -1,10 +1,11 @@
 package com.po4yka.runatal.data.preferences
 
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.model.NotificationPreferencesSnapshot
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -14,7 +15,10 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
@@ -28,20 +32,10 @@ import javax.inject.Singleton
 @Suppress("TooManyFunctions")
 class UserPreferencesManager @Inject constructor(
     private val dataStore: DataStore<Preferences>
-) {
+) : UserPreferencesRepository {
     private val quoteSearchGeneration = AtomicLong()
 
-    /**
-     * Flow of user preferences that emits whenever preferences change.
-     */
-    val userPreferencesFlow: Flow<UserPreferences> = dataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
-        }
+    override val persistedPreferences: Flow<UserPreferences> = dataStore.data
         .map { preferences ->
             UserPreferences(
                 selectedScript = preferences[SELECTED_SCRIPT]
@@ -74,8 +68,18 @@ class UserPreferencesManager @Inject constructor(
             )
         }
 
+        .distinctUntilChanged()
+
+    // One-shot display reads can use defaults. Long-lived observers must recover after a disk error.
+    override val userPreferencesFlow: Flow<UserPreferences> = persistedPreferences.retryWhen { error, attempt ->
+        if (error !is IOException) return@retryWhen false
+        if (attempt == 0L) emit(UserPreferences())
+        delay(READ_RETRY_MS)
+        true
+    }
+
     /** Notification delivery must fail closed if reading the persisted preferences fails. */
-    internal val notificationPreferencesFlow = dataStore.data.map { preferences ->
+    override val notificationPreferencesFlow = dataStore.data.map { preferences ->
         NotificationPreferencesSnapshot(
             preferences[DAILY_QUOTE_NOTIFICATIONS] ?: true,
             preferences[STREAK_NOTIFICATIONS] ?: true,
@@ -122,10 +126,21 @@ class UserPreferencesManager @Inject constructor(
         }
     }
 
+    override suspend fun updateOnboardingStyle(script: RunicScript, themePack: String) {
+        dataStore.edit {
+            it[SELECTED_SCRIPT] = script.name
+            it[THEME_PACK] = themePack
+        }
+    }
+
+    override suspend fun toggleShowTransliteration() {
+        dataStore.edit { it[SHOW_TRANSLITERATION] = !(it[SHOW_TRANSLITERATION] ?: true) }
+    }
+
     /**
      * Updates the selected runic script.
      */
-    suspend fun updateSelectedScript(script: RunicScript) {
+    override suspend fun updateSelectedScript(script: RunicScript) {
         dataStore.edit { preferences ->
             preferences[SELECTED_SCRIPT] = script.name
         }
@@ -134,7 +149,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the selected font.
      */
-    suspend fun updateSelectedFont(font: String) {
+    override suspend fun updateSelectedFont(font: String) {
         dataStore.edit { preferences ->
             preferences[SELECTED_FONT] = font
         }
@@ -143,7 +158,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the widget update mode.
      */
-    suspend fun updateWidgetUpdateMode(mode: String) {
+    override suspend fun updateWidgetUpdateMode(mode: String) {
         dataStore.edit { preferences ->
             preferences[WIDGET_UPDATE_MODE] = mode
         }
@@ -152,7 +167,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the widget display mode.
      */
-    suspend fun updateWidgetDisplayMode(mode: String) {
+    override suspend fun updateWidgetDisplayMode(mode: String) {
         dataStore.edit { preferences ->
             preferences[WIDGET_DISPLAY_MODE] = mode
         }
@@ -161,7 +176,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates quote list base filter.
      */
-    suspend fun updateQuoteListFilter(filter: String) {
+    override suspend fun updateQuoteListFilter(filter: String) {
         dataStore.edit { preferences ->
             preferences[QUOTE_LIST_FILTER] = filter
         }
@@ -170,9 +185,9 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates quote search query.
      */
-    internal fun reserveQuoteSearchWrite(): Long = quoteSearchGeneration.incrementAndGet()
+    override fun reserveQuoteSearchWrite(): Long = quoteSearchGeneration.incrementAndGet()
 
-    internal suspend fun updateQuoteSearchQuery(query: String, generation: Long) {
+    override suspend fun updateQuoteSearchQuery(query: String, generation: Long) {
         dataStore.edit { preferences ->
             // Check within the serialized mutation, not before awaiting another writer.
             if (quoteSearchGeneration.get() == generation) preferences[QUOTE_SEARCH_QUERY] = query
@@ -230,7 +245,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the theme mode.
      */
-    suspend fun updateThemeMode(mode: String) {
+    override suspend fun updateThemeMode(mode: String) {
         dataStore.edit { preferences ->
             preferences[THEME_MODE] = mode
         }
@@ -239,7 +254,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates whether dynamic color should be used.
      */
-    suspend fun updateDynamicColorEnabled(enabled: Boolean) {
+    override suspend fun updateDynamicColorEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[DYNAMIC_COLOR_ENABLED] = enabled
         }
@@ -248,7 +263,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the visual theme pack.
      */
-    suspend fun updateThemePack(themePack: String) {
+    override suspend fun updateThemePack(themePack: String) {
         dataStore.edit { preferences ->
             preferences[THEME_PACK] = themePack
         }
@@ -257,7 +272,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the selected app icon variant.
      */
-    suspend fun updateAppIconVariant(variant: String) {
+    override suspend fun updateAppIconVariant(variant: String) {
         dataStore.edit { preferences ->
             preferences[APP_ICON_VARIANT] = variant
         }
@@ -266,7 +281,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates whether to show transliteration.
      */
-    suspend fun updateShowTransliteration(show: Boolean) {
+    override suspend fun updateShowTransliteration(show: Boolean) {
         dataStore.edit { preferences ->
             preferences[SHOW_TRANSLITERATION] = show
         }
@@ -275,7 +290,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the default transliteration presentation mode.
      */
-    suspend fun updateWordByWordTransliterationEnabled(enabled: Boolean) {
+    override suspend fun updateWordByWordTransliterationEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[WORD_BY_WORD_TRANSLITERATION_ENABLED] = enabled
         }
@@ -284,7 +299,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the font size multiplier.
      */
-    suspend fun updateFontSize(size: Float) {
+    override suspend fun updateFontSize(size: Float) {
         dataStore.edit { preferences ->
             preferences[FONT_SIZE] = size
         }
@@ -293,7 +308,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates large runes accessibility preset.
      */
-    suspend fun updateLargeRunesEnabled(enabled: Boolean) {
+    override suspend fun updateLargeRunesEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[LARGE_RUNES_ENABLED] = enabled
         }
@@ -302,7 +317,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates high contrast accessibility preset.
      */
-    suspend fun updateHighContrastEnabled(enabled: Boolean) {
+    override suspend fun updateHighContrastEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[HIGH_CONTRAST_ENABLED] = enabled
         }
@@ -311,7 +326,7 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates reduced motion accessibility preset.
      */
-    suspend fun updateReducedMotionEnabled(enabled: Boolean) {
+    override suspend fun updateReducedMotionEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[REDUCED_MOTION_ENABLED] = enabled
         }
@@ -320,28 +335,28 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates onboarding completion flag.
      */
-    suspend fun updateHasCompletedOnboarding(completed: Boolean) {
+    override suspend fun updateHasCompletedOnboarding(completed: Boolean) {
         dataStore.edit { preferences ->
             preferences[HAS_COMPLETED_ONBOARDING] = completed
         }
     }
 
     /** Updates daily quote notification preference. */
-    suspend fun updateDailyQuoteNotifications(enabled: Boolean) {
+    override suspend fun updateDailyQuoteNotifications(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[DAILY_QUOTE_NOTIFICATIONS] = enabled
         }
     }
 
     /** Updates streak notification preference. */
-    suspend fun updateStreakNotifications(enabled: Boolean) {
+    override suspend fun updateStreakNotifications(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[STREAK_NOTIFICATIONS] = enabled
         }
     }
 
     /** Updates pack update notification preference. */
-    suspend fun updatePackUpdateNotifications(enabled: Boolean) {
+    override suspend fun updatePackUpdateNotifications(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PACK_UPDATE_NOTIFICATIONS] = enabled
         }
@@ -387,3 +402,5 @@ class UserPreferencesManager @Inject constructor(
         private val PACK_UPDATE_NOTIFICATIONS = booleanPreferencesKey("pack_update_notifications")
     }
 }
+
+private const val READ_RETRY_MS = 2_000L

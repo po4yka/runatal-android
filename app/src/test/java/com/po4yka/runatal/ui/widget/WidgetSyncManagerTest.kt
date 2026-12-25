@@ -2,8 +2,8 @@ package com.po4yka.runatal.ui.widget
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.UserPreferences
 import io.mockk.every
 import io.mockk.mockk
 import java.time.Clock

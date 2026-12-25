@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.packs
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.repository.QuotePackRepository
+import com.po4yka.runatal.domain.repository.QuotePackRepository
 import com.po4yka.runatal.domain.model.QuotePack
 import io.mockk.coEvery
 import io.mockk.every

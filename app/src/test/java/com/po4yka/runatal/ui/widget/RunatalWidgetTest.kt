@@ -9,9 +9,9 @@ import androidx.glance.GlanceId
 import androidx.glance.appwidget.SizeMode
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.WidgetDisplayMode
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.model.WidgetDisplayMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import io.mockk.coEvery

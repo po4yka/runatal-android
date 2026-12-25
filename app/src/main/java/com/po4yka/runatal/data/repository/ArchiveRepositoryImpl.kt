@@ -1,5 +1,6 @@
 package com.po4yka.runatal.data.repository
 
+import com.po4yka.runatal.domain.repository.ArchiveRepository
 import com.po4yka.runatal.data.local.dao.ArchivedQuoteDao
 import com.po4yka.runatal.domain.model.ArchivedQuote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange

@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.widget
 
 import android.graphics.Bitmap
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.util.BitmapCache
 import java.time.LocalDate

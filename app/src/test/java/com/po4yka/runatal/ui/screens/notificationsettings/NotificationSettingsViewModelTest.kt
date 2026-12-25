@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.notificationsettings
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.NotificationPreferencesSnapshot
+import com.po4yka.runatal.domain.model.NotificationPreferencesSnapshot
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.notification.NotificationAccess
 import com.po4yka.runatal.notification.NotificationKind

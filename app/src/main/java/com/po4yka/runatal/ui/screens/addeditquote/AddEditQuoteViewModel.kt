@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
@@ -41,7 +41,7 @@ import java.io.IOException
 @HiltViewModel(assistedFactory = AddEditQuoteViewModel.Factory::class)
 internal class AddEditQuoteViewModel @AssistedInject constructor(
     private val quoteRepository: QuoteRepository,
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     @Assisted private var quoteId: Long,
     private val editorInteractors: AddEditQuoteEditorInteractors,
     @param:DefaultDispatcher private val translationDispatcher: CoroutineDispatcher,

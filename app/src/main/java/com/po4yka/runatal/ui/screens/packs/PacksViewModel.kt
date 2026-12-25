@@ -5,7 +5,7 @@ import android.database.SQLException
 import java.io.IOException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.repository.QuotePackRepository
+import com.po4yka.runatal.domain.repository.QuotePackRepository
 import com.po4yka.runatal.domain.model.QuotePackContentCatalog
 import com.po4yka.runatal.domain.model.QuotePack
 import dagger.hilt.android.lifecycle.HiltViewModel

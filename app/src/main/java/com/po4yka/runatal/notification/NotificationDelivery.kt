@@ -59,7 +59,7 @@ internal class NotificationDelivery @Inject constructor(
     }
 
     private fun enabled(
-        prefs: com.po4yka.runatal.data.preferences.NotificationPreferencesSnapshot,
+        prefs: com.po4yka.runatal.domain.model.NotificationPreferencesSnapshot,
         kind: NotificationKind
     ): Boolean = when (kind) {
         NotificationKind.DAILY -> prefs.dailyQuote

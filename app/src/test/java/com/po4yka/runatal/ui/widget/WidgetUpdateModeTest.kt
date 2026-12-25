@@ -1,7 +1,7 @@
 package com.po4yka.runatal.ui.widget
 
 import com.google.common.truth.Truth.assertThat
-import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import org.junit.Test
 
 class WidgetUpdateModeTest {

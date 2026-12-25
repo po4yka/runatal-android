@@ -2,7 +2,7 @@ package com.po4yka.runatal.ui.screens.notificationsettings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.notification.NotificationKind
 import com.po4yka.runatal.notification.NotificationPublisher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 /** Requested switches remain distinct from whether Android currently allows delivery. */
 @HiltViewModel
 internal class NotificationSettingsViewModel @Inject constructor(
-    private val userPreferencesManager: UserPreferencesManager,
+    private val userPreferencesManager: UserPreferencesRepository,
     private val publisher: NotificationPublisher
 ) : ViewModel() {
     private val writeError = MutableStateFlow<String?>(null)
