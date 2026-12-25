@@ -21,6 +21,8 @@ import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
 import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
 import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.verify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -46,6 +48,25 @@ class PreparedSourcePreviewTest {
     private val quotes = mockk<QuoteRepository>()
     private val translations = mockk<TranslationRepository>()
     private val save = SaveTranslationToLibraryUseCase(quotes, translations, direct, historical)
+
+    @Test
+    fun `bundle uses the full text from each requested breakdown exactly once`() = runTest {
+        val input = "Wolf,  king!"
+        val variant = YoungerFutharkVariant.SHORT_TWIG
+        val script = RunicScript.YOUNGER_FUTHARK
+        val breakdown = factory.transliterateWordByWord(input, script, variant)
+        val observed = mockk<TransliterationFactory>()
+        every { observed.transliterateWordByWord(input, script, variant) } returns breakdown
+
+        val bundle = BuildTransliterationBundleUseCase(observed)(input, setOf(script), variant)
+
+        assertThat(bundle.errorMessage).isNull()
+        assertThat(bundle.outputFor(script)).isEqualTo(breakdown.fullText)
+        assertThat(bundle.breakdownFor(script)).isEqualTo(breakdown)
+        assertThat(bundle.cirth).isEmpty()
+        verify(exactly = 1) { observed.transliterateWordByWord(input, script, variant) }
+        verify(exactly = 0) { observed.transliterate(any(), any(), any()) }
+    }
 
     @Test
     fun `direct preview equals saved output for every script and variant with raw draft retained`() = runTest {

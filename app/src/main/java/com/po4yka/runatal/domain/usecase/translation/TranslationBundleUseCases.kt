@@ -68,19 +68,17 @@ internal class BuildTransliterationBundleUseCase @Inject constructor(
         }
 
         return try {
-            val outputs = mutableMapOf<RunicScript, String>()
             val breakdowns = mutableMapOf<RunicScript, TransliterationBreakdown>()
 
             for (script in scripts) {
                 currentCoroutineContext().ensureActive()
-                outputs[script] = transliterationFactory.transliterate(inputText, script, youngerVariant)
                 breakdowns[script] = transliterationFactory.transliterateWordByWord(inputText, script, youngerVariant)
             }
 
             TransliterationBundle(
-                elder = outputs[RunicScript.ELDER_FUTHARK].orEmpty(),
-                younger = outputs[RunicScript.YOUNGER_FUTHARK].orEmpty(),
-                cirth = outputs[RunicScript.CIRTH].orEmpty(),
+                elder = breakdowns[RunicScript.ELDER_FUTHARK]?.fullText.orEmpty(),
+                younger = breakdowns[RunicScript.YOUNGER_FUTHARK]?.fullText.orEmpty(),
+                cirth = breakdowns[RunicScript.CIRTH]?.fullText.orEmpty(),
                 elderBreakdown = breakdowns[RunicScript.ELDER_FUTHARK] ?: TransliterationBreakdown(),
                 youngerBreakdown = breakdowns[RunicScript.YOUNGER_FUTHARK] ?: TransliterationBreakdown(),
                 cirthBreakdown = breakdowns[RunicScript.CIRTH] ?: TransliterationBreakdown()
