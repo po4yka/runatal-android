@@ -139,6 +139,8 @@ class CoreFlowsUiTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Notifications").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("09:00", substring = true).assertExists()
+        composeRule.onNodeWithText("20:00", substring = true).assertExists()
 
         composeRule.onNodeWithText("Daily Quote Alert").performClick()
         composeRule.onNodeWithText("Pack Updates").performClick()

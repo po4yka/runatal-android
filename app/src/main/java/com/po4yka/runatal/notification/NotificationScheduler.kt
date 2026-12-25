@@ -147,8 +147,8 @@ internal class NotificationScheduler @Inject constructor(
         const val STREAK_WORK = "reading_streak_notification"
         const val PACK_WORK = "bundled_pack_update_notification"
         private const val RETRY_DELAY_MS = 60_000L
-        private const val MORNING_HOUR = 9
-        private const val EVENING_HOUR = 20
+        const val MORNING_HOUR = 9
+        const val EVENING_HOUR = 20
         private const val TAG = "NotificationScheduler"
 
         fun workName(kind: NotificationKind): String = when (kind) {

@@ -1,5 +1,8 @@
 package com.po4yka.runatal.ui.screens.notificationsettings
 
+import com.po4yka.runatal.notification.NotificationScheduler
+import androidx.compose.ui.res.stringResource
+import com.po4yka.runatal.R
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -73,6 +76,12 @@ internal fun NotificationSettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            Text(
+                stringResource(
+                    R.string.reminder_schedule, NotificationScheduler.MORNING_HOUR, NotificationScheduler.EVENING_HOUR
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
             state.deliveryNotice?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             if (!state.permissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Button(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
