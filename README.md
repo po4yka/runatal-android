@@ -113,6 +113,8 @@ The [release workflow](.github/workflows/release.yml) accepts a tag such as `v1.
 The version code is `major × 1000000 + minor × 1000 + patch`. Use a higher version for each release.
 Minor and patch must each fit three digits. The code must be greater than 1 and below 2100000000.
 The workflow requires signing credentials and verifies both artifacts. Only a tag push creates a GitHub release.
+Android CI builds both release files with a test version, checks the packaged manifests and verifies
+both signatures with a temporary key. It does not use release secrets or publish these files.
 
 ## 🧪 Testing
 

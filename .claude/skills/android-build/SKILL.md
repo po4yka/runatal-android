@@ -67,6 +67,7 @@ Two line-coverage gates run in `check` and in CI. Both count JVM unit tests only
 ## CI (`.github/workflows/ci.yml`)
 
 - `dependency-check`, `lint`, `test` and `instrumented-test` start independently. `build` waits for the first three.
+- `release-check` builds the APK and AAB, checks the versions and tests signing with a temporary key.
 - `test` runs the unit tests and both coverage gates.
 - `instrumented-test` runs on an emulator on Ubuntu for pull requests, `main` and manual runs. It fails if a test is skipped. It also uploads the merged coverage to Codecov.
 - The dependency review only informs. A finding does not fail the job.

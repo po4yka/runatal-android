@@ -96,6 +96,11 @@ jobs:
           ./gradlew assembleRelease :app:verifyReleaseBundleVersion --continue
           bash .github/scripts/verify-apk-version.sh
 
+      - name: Test release signing with a temporary key
+        run: |
+          sdkmanager "build-tools;37.0.0"
+          bash .github/scripts/test-release-signing.sh
+
   lint:
     name: Static Analysis
     runs-on: ubuntu-latest
