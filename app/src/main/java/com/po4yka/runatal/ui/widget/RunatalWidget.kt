@@ -109,6 +109,7 @@ class RunatalWidget() : GlanceAppWidget() {
 
     @Composable
     private fun WidgetContent(state: WidgetState) {
+        val caption = state.caption
         val openAppAction: Action = actionStartActivity<MainActivity>()
         val primaryAction = if (state.refreshOnTap) {
             actionRunCallback<RefreshQuoteAction>()
@@ -120,7 +121,7 @@ class RunatalWidget() : GlanceAppWidget() {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(widgetColor(state.palette.background))
-                .padding(if (state.sizeClass == WidgetSizeClass.COMPACT) CompactWidgetMetrics.OUTER.dp else 12.dp)
+                .padding(CompactWidgetMetrics.OUTER.dp)
                 .semantics {
                     contentDescription = widgetAccessibilityDescription(state)
                 }
@@ -130,10 +131,11 @@ class RunatalWidget() : GlanceAppWidget() {
             when {
                 state.isLoading -> LoadingState(state)
                 state.error != null -> ErrorState(state, openAppAction)
+                caption == null -> RunesOnlyWidget(state)
                 else -> when (state.sizeClass) {
-                    WidgetSizeClass.COMPACT -> CompactWidget(state)
-                    WidgetSizeClass.MEDIUM -> MediumWidget(state)
-                    WidgetSizeClass.EXPANDED -> LargeWidget(state)
+                    WidgetSizeClass.COMPACT -> CompactWidget(state, caption)
+                    WidgetSizeClass.MEDIUM -> MediumWidget(state, caption)
+                    WidgetSizeClass.EXPANDED -> LargeWidget(state, caption)
                 }
             }
         }
@@ -186,7 +188,17 @@ class RunatalWidget() : GlanceAppWidget() {
     }
 
     @Composable
-    private fun CompactWidget(state: WidgetState) {
+    private fun RunesOnlyWidget(state: WidgetState) {
+        val height = when (state.sizeClass) {
+            WidgetSizeClass.COMPACT -> 32.dp
+            WidgetSizeClass.MEDIUM -> 52.dp
+            WidgetSizeClass.EXPANDED -> 86.dp
+        }
+        WidgetCard(state = state) { RunicImage(state, height) }
+    }
+
+    @Composable
+    private fun CompactWidget(state: WidgetState, caption: WidgetCaption) {
         WidgetCard(state = state) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
@@ -206,25 +218,29 @@ class RunatalWidget() : GlanceAppWidget() {
                         state = state,
                         height = CompactWidgetMetrics.RUNES.dp
                     )
-                    if (state.author.isNotEmpty()) {
-                        Spacer(modifier = GlanceModifier.height(CompactWidgetMetrics.LINE_GAP.dp))
-                        Text(
-                            text = "— ${state.author}",
-                            style = TextStyle(
-                                color = widgetColor(state.palette.onSurfaceVariant),
-                                fontSize = 10.sp
-                            ),
-                            maxLines = 1
-                        )
-                    }
+                    Spacer(modifier = GlanceModifier.height(CompactWidgetMetrics.LINE_GAP.dp))
+                    CaptionLine(state, caption)
                 }
             }
         }
     }
 
     @Composable
-    private fun MediumWidget(state: WidgetState) {
-        WidgetCard(state = state) {
+    private fun CaptionLine(state: WidgetState, caption: WidgetCaption) {
+        val style = TextStyle(color = widgetColor(state.palette.onSurfaceVariant), fontSize = 10.sp)
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            if (caption.latinText.isNotEmpty()) {
+                Text(caption.latinText, modifier = GlanceModifier.defaultWeight(), style = style, maxLines = 1)
+            }
+            if (caption.author.isNotEmpty()) {
+                Text("— ${caption.author}", modifier = GlanceModifier.defaultWeight(), style = style, maxLines = 1)
+            }
+        }
+    }
+
+    @Composable
+    private fun MediumWidget(state: WidgetState, caption: WidgetCaption) {
+        WidgetCard(state = state, paddingVertical = 4.dp) {
             Column(
                 modifier = GlanceModifier.fillMaxWidth()
             ) {
@@ -246,32 +262,37 @@ class RunatalWidget() : GlanceAppWidget() {
                         )
                     )
                 }
-                Spacer(modifier = GlanceModifier.height(12.dp))
+                Spacer(modifier = GlanceModifier.height(4.dp))
                 RunicImage(
                     state = state,
                     height = 24.dp
                 )
-                if (state.displayMode != WidgetDisplayMode.RUNE_ONLY && state.latinText.isNotEmpty()) {
-                    Spacer(modifier = GlanceModifier.height(10.dp))
-                    Text(
-                        text = state.latinText,
-                        style = TextStyle(
-                            color = widgetColor(state.palette.onSurfaceVariant),
-                            fontSize = 12.sp
-                        ),
-                        maxLines = 2
-                    )
-                }
-                if (state.author.isNotEmpty()) {
-                    Spacer(modifier = GlanceModifier.height(10.dp))
-                    AuthorRow(state)
+                if (LocalSize.current.height < 144.dp) {
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    CaptionLine(state, caption)
+                } else {
+                    if (caption.latinText.isNotEmpty()) {
+                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Text(
+                            text = caption.latinText,
+                            style = TextStyle(
+                                color = widgetColor(state.palette.onSurfaceVariant),
+                                fontSize = 12.sp
+                            ),
+                            maxLines = 2
+                        )
+                    }
+                    if (caption.author.isNotEmpty()) {
+                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        AuthorRow(state)
+                    }
                 }
             }
         }
     }
 
     @Composable
-    private fun LargeWidget(state: WidgetState) {
+    private fun LargeWidget(state: WidgetState, caption: WidgetCaption) {
         WidgetCard(
             state = state,
             paddingHorizontal = 0.dp,
@@ -283,7 +304,7 @@ class RunatalWidget() : GlanceAppWidget() {
                 Row(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,23 +322,23 @@ class RunatalWidget() : GlanceAppWidget() {
                             )
                         )
                     }
-                    Spacer(modifier = GlanceModifier.width(64.dp))
+                    Spacer(modifier = GlanceModifier.defaultWeight())
                     ScriptChip(state)
                 }
                 DividerLine(state)
                 Column(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                        .padding(horizontal = 18.dp, vertical = 4.dp)
                 ) {
                     RunicImage(
                         state = state,
-                        height = 52.dp
+                        height = 42.dp
                     )
-                    if (state.displayMode != WidgetDisplayMode.RUNE_ONLY && state.latinText.isNotEmpty()) {
-                        Spacer(modifier = GlanceModifier.height(12.dp))
+                    if (caption.latinText.isNotEmpty()) {
+                        Spacer(modifier = GlanceModifier.height(4.dp))
                         Text(
-                            text = "\"${state.latinText}\"",
+                            text = "\"${caption.latinText}\"",
                             style = TextStyle(
                                 color = widgetColor(state.palette.onSurfaceVariant),
                                 fontSize = 12.sp
@@ -325,8 +346,8 @@ class RunatalWidget() : GlanceAppWidget() {
                             maxLines = 3
                         )
                     }
-                    if (state.author.isNotEmpty()) {
-                        Spacer(modifier = GlanceModifier.height(10.dp))
+                    if (caption.author.isNotEmpty()) {
+                        Spacer(modifier = GlanceModifier.height(4.dp))
                         AuthorRow(state)
                     }
                 }
@@ -369,6 +390,7 @@ class RunatalWidget() : GlanceAppWidget() {
             Spacer(modifier = GlanceModifier.width(8.dp))
             Text(
                 text = state.author,
+                maxLines = 1,
                 style = TextStyle(
                     color = widgetColor(state.palette.onSurfaceVariant),
                     fontSize = 11.sp

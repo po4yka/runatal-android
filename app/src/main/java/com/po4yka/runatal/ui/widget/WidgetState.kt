@@ -31,10 +31,21 @@ data class WidgetState(
     val isLoading: Boolean = false,
     val error: String? = null
 ) {
+    /** The original text stays available to accessibility services and cache validation. */
+    internal val caption: WidgetCaption?
+        get() = if (displayMode == WidgetDisplayMode.RUNE_ONLY && runicText.isNotEmpty()) {
+            null
+        } else {
+            WidgetCaption(latinText, author)
+        }
+
     /** Manual widgets offer a refresh in every display mode. */
     val refreshOnTap: Boolean
         get() = updateMode == WidgetUpdateMode.MANUAL || displayMode == WidgetDisplayMode.DAILY_RANDOM_TAP
 }
+
+/** The text and attribution the current widget can display. */
+internal data class WidgetCaption(val latinText: String, val author: String)
 
 /** Color palette applied to the widget surface. */
 data class WidgetPalette(

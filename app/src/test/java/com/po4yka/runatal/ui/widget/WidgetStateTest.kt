@@ -19,6 +19,27 @@ class WidgetStateTest {
     }
 
     @Test
+    fun `every widget size shows the requested caption and keeps the quote accessible`() {
+        for (size in WidgetSizeClass.entries) {
+            val state = WidgetState(
+                quoteId = 7, runicText = "ᚠ", latinText = "Wealth", author = "Author", sizeClass = size
+            )
+            val runes = state.copy(displayMode = WidgetDisplayMode.RUNE_ONLY)
+            assertThat(runes.caption).isNull()
+            assertThat(widgetAccessibilityDescription(runes)).contains("Wealth. By Author")
+            val caption = WidgetCaption("Wealth", "Author")
+            assertThat(state.copy(displayMode = WidgetDisplayMode.RUNE_LATIN).caption).isEqualTo(caption)
+            assertThat(state.copy(displayMode = WidgetDisplayMode.DAILY_RANDOM_TAP).caption).isEqualTo(caption)
+        }
+    }
+
+    @Test
+    fun `rune only mode keeps the empty library message visible`() {
+        val empty = WidgetState(latinText = "No quote available", displayMode = WidgetDisplayMode.RUNE_ONLY)
+        assertThat(empty.caption?.latinText).isEqualTo("No quote available")
+    }
+
+    @Test
     fun `default palette matches dark foundation scheme`() {
         val palette = WidgetPalette.default()
 
