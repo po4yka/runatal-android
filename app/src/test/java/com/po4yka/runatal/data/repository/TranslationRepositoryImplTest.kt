@@ -58,7 +58,8 @@ class TranslationRepositoryImplTest {
             translationRecordDao = translationRecordDao,
             translationBackfillCompletionDao = translationBackfillCompletionDao,
             historicalTranslationService = historicalTranslationService,
-            translationEngineFactory = translationEngineFactory
+            translationEngineFactory = translationEngineFactory,
+            computation = kotlinx.coroutines.Dispatchers.Default
         )
     }
 
@@ -179,6 +180,7 @@ class TranslationRepositoryImplTest {
 
     @Test
     fun `translateAndCache delegates to service and persists resolved result`() = runTest {
+        val caller = Thread.currentThread()
         val insertedEntity = slot<TranslationRecordEntity>()
         val result = translationResult(script = RunicScript.CIRTH, glyphOutput = "")
 
@@ -190,7 +192,10 @@ class TranslationRepositoryImplTest {
                 fidelity = TranslationFidelity.READABLE,
                 youngerVariant = YoungerFutharkVariant.DEFAULT
             )
-        } returns result
+        } answers {
+            assertThat(Thread.currentThread()).isNotSameInstanceAs(caller)
+            result
+        }
 
         val translated = repository.translateAndCache(
             quoteId = 9L,

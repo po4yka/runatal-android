@@ -62,7 +62,8 @@ class QuoteRenderingDatabaseTest {
             YoungerFutharkTranslationEngine(dataset, dataset), EreborCirthTranslationEngine(dataset, dataset,
                 CirthTransliterator()))
         translations = TranslationRepositoryImpl(database.quoteDao(), database.translationRecordDao(),
-            database.translationBackfillCompletionDao(), HistoricalTranslationService(engines), engines)
+            database.translationBackfillCompletionDao(), HistoricalTranslationService(engines), engines,
+            kotlinx.coroutines.Dispatchers.Default)
         quotes = QuoteRepositoryImpl(database.quoteDao(), object : TimeProvider {
             override fun getCurrentDate(): LocalDate = LocalDate.of(2026, 10, 9)
             override fun getCurrentDayOfYear(): Int = 282

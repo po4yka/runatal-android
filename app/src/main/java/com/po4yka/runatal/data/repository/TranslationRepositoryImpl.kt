@@ -20,6 +20,9 @@ import com.po4yka.runatal.domain.translation.TranslationResult
 import com.po4yka.runatal.domain.translation.TranslationTokenBreakdown
 import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
 import com.po4yka.runatal.domain.translation.TranslationMode
+import com.po4yka.runatal.di.DefaultDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.builtins.ListSerializer
@@ -35,7 +38,8 @@ internal class TranslationRepositoryImpl @Inject constructor(
     private val translationRecordDao: TranslationRecordDao,
     private val translationBackfillCompletionDao: TranslationBackfillCompletionDao,
     private val historicalTranslationService: HistoricalTranslationService,
-    private val translationEngineFactory: TranslationEngineFactory
+    private val translationEngineFactory: TranslationEngineFactory,
+    @param:DefaultDispatcher private val computation: CoroutineDispatcher
 ) : TranslationRepository {
 
     private val json = Json {
@@ -48,9 +52,9 @@ internal class TranslationRepositoryImpl @Inject constructor(
         sourceText: String,
         fidelity: TranslationFidelity,
         youngerVariant: YoungerFutharkVariant
-    ): TranslationResult? {
+    ): TranslationResult? = withContext(computation) {
         val engine = translationEngineFactory.create(script)
-        return translationRecordDao.getBySelection(
+        translationRecordDao.getBySelection(
             quoteId = quoteId,
             script = script.name,
             fidelity = fidelity.name,
@@ -101,7 +105,7 @@ internal class TranslationRepositoryImpl @Inject constructor(
         fidelity: TranslationFidelity,
         youngerVariant: YoungerFutharkVariant,
         isBackfilled: Boolean
-    ): TranslationResult {
+    ): TranslationResult = withContext(computation) {
         val result = historicalTranslationService.translate(
             text = sourceText,
             script = script,
@@ -113,7 +117,7 @@ internal class TranslationRepositoryImpl @Inject constructor(
             result = result,
             isBackfilled = isBackfilled
         )
-        return result
+        result
     }
 
     override suspend fun backfillQuote(quote: Quote) {

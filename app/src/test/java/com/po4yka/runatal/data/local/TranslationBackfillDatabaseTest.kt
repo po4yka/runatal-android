@@ -65,7 +65,7 @@ class TranslationBackfillDatabaseTest {
         service = spyk(HistoricalTranslationService(engines))
         repository = TranslationRepositoryImpl(
             database.quoteDao(), database.translationRecordDao(), database.translationBackfillCompletionDao(),
-            service, engines
+            service, engines, kotlinx.coroutines.Dispatchers.Default
         )
     }
 
@@ -206,7 +206,7 @@ class TranslationBackfillDatabaseTest {
         assertThat(pending()).hasSize(1)
         repository = TranslationRepositoryImpl(
             database.quoteDao(), database.translationRecordDao(), database.translationBackfillCompletionDao(),
-            service, engines
+            service, engines, kotlinx.coroutines.Dispatchers.Default
         )
         repository.backfillAllQuotes()
         assertThat(pending()).isEmpty()

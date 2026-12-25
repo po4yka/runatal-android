@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 /**
@@ -80,11 +81,15 @@ class RunatalApplication : Application(), Configuration.Provider {
                 }
             }
         }
-        applicationScope.launch {
-            runCatching {
-                translationDatasetProvider.warmUp()
-            }.onFailure { exception ->
-                Log.w(TAG, "Translation dataset prewarm failed", exception)
+        if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
+            applicationScope.launch {
+                try {
+                    translationDatasetProvider.warmUp()
+                } catch (exception: IOException) {
+                    Log.w(TAG, "Translation dataset prewarm failed", exception)
+                } catch (exception: IllegalArgumentException) {
+                    Log.w(TAG, "Invalid translation dataset", exception)
+                }
             }
         }
     }
@@ -112,6 +117,8 @@ class RunatalApplication : Application(), Configuration.Provider {
     internal fun rescheduleNotifications() = applicationScope.launch {
         try {
             notificationScheduler.rescheduleReminders()
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: IOException) {
             Log.e(TAG, "Cannot read notification settings after clock change", exception)
         } catch (exception: IllegalStateException) {
