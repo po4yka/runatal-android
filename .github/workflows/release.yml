@@ -68,34 +68,17 @@ jobs:
         env:
           VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
 
-      - name: Sign APK
-        id: sign_apk
-        uses: r0adkll/sign-android-release@v1
-        with:
-          releaseDirectory: app/build/outputs/apk/release
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.KEY_ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
-        continue-on-error: true  # Continue even if signing fails (for fork PRs)
+      - name: Install APK signing tools
+        run: sdkmanager "build-tools;37.0.0"
 
-      - name: Sign AAB
-        id: sign_aab
-        uses: r0adkll/sign-android-release@v1
-        with:
-          releaseDirectory: app/build/outputs/bundle/release
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.KEY_ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
-        continue-on-error: true
-
-      - name: Rename APK
-        run: |
-          mv app/build/outputs/apk/release/app-release-unsigned.apk \
-             app/build/outputs/apk/release/Runatal-${{ steps.version.outputs.VERSION_NAME }}.apk || true
-          mv app/build/outputs/apk/release/app-release.apk \
-             app/build/outputs/apk/release/Runatal-${{ steps.version.outputs.VERSION_NAME }}-signed.apk || true
+      - name: Sign and verify both release files
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash .github/scripts/sign-release.sh
 
       - name: Generate changelog
         id: changelog
@@ -141,8 +124,9 @@ jobs:
             ---
             **Full Changelog**: https://github.com/${{ github.repository }}/compare/${{ steps.version.outputs.VERSION_TAG }}...HEAD
           files: |
-            app/build/outputs/apk/release/Runatal-*.apk
-            app/build/outputs/bundle/release/app-release.aab
+            signed/Runatal-${{ steps.version.outputs.VERSION_NAME }}.apk
+            signed/Runatal-${{ steps.version.outputs.VERSION_NAME }}.aab
+          fail_on_unmatched_files: true
           draft: false
           prerelease: false
         env:
@@ -152,14 +136,16 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: release-apk-${{ steps.version.outputs.VERSION_NAME }}
-          path: app/build/outputs/apk/release/Runatal-*.apk
+          path: signed/Runatal-${{ steps.version.outputs.VERSION_NAME }}.apk
+          if-no-files-found: error
           retention-days: 90
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v7.0.2
         with:
           name: release-aab-${{ steps.version.outputs.VERSION_NAME }}
-          path: app/build/outputs/bundle/release/app-release.aab
+          path: signed/Runatal-${{ steps.version.outputs.VERSION_NAME }}.aab
+          if-no-files-found: error
           retention-days: 90
 
       - name: Upload build reports
