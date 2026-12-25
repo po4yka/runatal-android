@@ -122,7 +122,7 @@ dependencies {
     // Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.lifecycle.runtime.ktx)
+    implementation(libs.lifecycle.runtime.asProvider())
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.kotlin.stdlib)
@@ -156,7 +156,7 @@ dependencies {
     implementation(libs.datastore.preferences)
 
     // WorkManager
-    implementation(libs.work.runtime.ktx)
+    implementation(libs.work.runtime)
 
     // Glance
     implementation(libs.glance.appwidget)
