@@ -75,11 +75,11 @@ fun AboutScreen(
 
             AboutLinkCard(
                 title = "Source Code",
-                subtitle = "github.com/runatal",
+                subtitle = "github.com/po4yka/runatal-android",
                 leadingIcon = Icons.Filled.Code,
                 onClick = {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, "https://github.com/runatal".toUri())
+                        Intent(Intent.ACTION_VIEW, "https://github.com/po4yka/runatal-android".toUri())
                     )
                 }
             )
