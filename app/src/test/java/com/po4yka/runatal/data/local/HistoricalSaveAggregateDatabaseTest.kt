@@ -76,7 +76,8 @@ class HistoricalSaveAggregateDatabaseTest {
             service, engines, kotlinx.coroutines.Dispatchers.Default
         )
         save = SaveTranslationToLibraryUseCase(
-            QuoteRepositoryImpl(database.quoteDao(), clock, mockk(), database.archivedQuoteDao()), translations,
+            QuoteRepositoryImpl(database.quoteDao(), clock, mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true)), translations,
             BuildTransliterationBundleUseCase(direct), BuildHistoricalTranslationBundleUseCase(service)
         )
     }

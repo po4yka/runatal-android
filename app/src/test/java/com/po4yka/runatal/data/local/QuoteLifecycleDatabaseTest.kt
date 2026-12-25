@@ -236,7 +236,8 @@ class QuoteLifecycleDatabaseTest {
     private fun openStorage() {
         database = Room.databaseBuilder(context, RunatalDatabase::class.java, databaseName)
             .setDriver(AndroidSQLiteDriver()).build()
-        quotes = QuoteRepositoryImpl(database.quoteDao(), clock, io.mockk.mockk(), database.archivedQuoteDao())
+        quotes = QuoteRepositoryImpl(database.quoteDao(), clock, io.mockk.mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true))
         archive = ArchiveRepositoryImpl(database.archivedQuoteDao())
     }
 

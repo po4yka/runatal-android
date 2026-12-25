@@ -1,5 +1,6 @@
 package com.po4yka.runatal.data.repository
 
+import com.po4yka.runatal.domain.repository.QuotePackRepository
 import com.po4yka.runatal.data.local.dao.QuoteDao
 import com.po4yka.runatal.data.local.dao.ArchivedQuoteDao
 import com.po4yka.runatal.data.local.entity.QuoteEntity
@@ -29,13 +30,15 @@ internal class QuoteRepositoryImpl @Inject constructor(
     private val quoteDao: QuoteDao,
     private val timeProvider: TimeProvider,
     private val userPreferencesManager: UserPreferencesManager,
-    private val archivedQuoteDao: ArchivedQuoteDao
+    private val archivedQuoteDao: ArchivedQuoteDao,
+    private val packs: QuotePackRepository
 ) : QuoteRepository {
 
     override fun observeQuoteChanges(): Flow<Unit> = quoteDao.observeQuoteIdentities().transform { emit(Unit) }
 
     override suspend fun seedIfNeeded() {
         storageWrite { quoteDao.seedCanonicalQuotes(QuoteSeedData.getCanonicalQuotes()) }
+        packs.seedIfNeeded()
     }
 
     override suspend fun quoteOfTheDay(): Quote? {

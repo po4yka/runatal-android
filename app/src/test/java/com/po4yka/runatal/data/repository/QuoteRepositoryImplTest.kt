@@ -88,7 +88,8 @@ class QuoteRepositoryImplTest {
             val ids = secondArg<suspend () -> List<Long>>().invoke()
             ids.takeIf { it.isNotEmpty() }?.get(Math.floorMod(firstArg<Long>(), ids.size.toLong()).toInt())
         }
-        repository = QuoteRepositoryImpl(quoteDao, timeProvider, preferences, archiveDao)
+        repository = QuoteRepositoryImpl(quoteDao, timeProvider, preferences, archiveDao,
+            io.mockk.mockk(relaxed = true))
         coEvery { quoteDao.seedCanonicalQuotes(any()) } returns Unit
     }
 

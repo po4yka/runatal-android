@@ -74,9 +74,10 @@ class QuoteSeedingDatabaseTest {
                 dao.seedCanonicalQuotes(quotes)
             }
         }
-        val repository = QuoteRepositoryImpl(intermittent, timeProvider, mockk(), database.archivedQuoteDao())
+        val repository = QuoteRepositoryImpl(intermittent, timeProvider, mockk(), database.archivedQuoteDao(),
+            QuotePackRepositoryImpl(database.quotePackDao()))
 
-        repository.seedAtStartup(QuotePackRepositoryImpl(database.quotePackDao()))
+        repository.seedAtStartup()
 
         assertThat(attempts).isEqualTo(2)
         assertThat(testScheduler.currentTime).isAtLeast(5_000L)
@@ -96,7 +97,8 @@ class QuoteSeedingDatabaseTest {
         dao.insert(userQuote)
 
         repeat(3) {
-            QuoteRepositoryImpl(dao, timeProvider, mockk(), database.archivedQuoteDao()).seedIfNeeded()
+            QuoteRepositoryImpl(dao, timeProvider, mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true)).seedIfNeeded()
         }
 
         assertThat(dao.getById(userQuote.id)).isEqualTo(userQuote)
@@ -111,7 +113,8 @@ class QuoteSeedingDatabaseTest {
         dao.insert(existingCanonical)
         dao.insert(userQuote)
 
-        QuoteRepositoryImpl(dao, timeProvider, mockk(), database.archivedQuoteDao()).seedIfNeeded()
+        QuoteRepositoryImpl(dao, timeProvider, mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true)).seedIfNeeded()
 
         assertThat(dao.getById(existingCanonical.id)).isEqualTo(existingCanonical)
         assertThat(dao.getById(userQuote.id)).isEqualTo(userQuote)
@@ -127,7 +130,8 @@ class QuoteSeedingDatabaseTest {
         val seedJobs = (1..8).map {
             async(Dispatchers.Default) {
                 start.await()
-                QuoteRepositoryImpl(dao, timeProvider, mockk(), database.archivedQuoteDao()).seedIfNeeded()
+                QuoteRepositoryImpl(dao, timeProvider, mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true)).seedIfNeeded()
             }
         }
         val secondUser = userQuote.copy(id = 0L, textLatin = "A concurrent user quote")

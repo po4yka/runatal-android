@@ -115,7 +115,8 @@ class NotificationDeliveryTest {
             .setDriver(AndroidSQLiteDriver()).build()
         database.quoteDao().insert(QuoteEntity(100L, "Actual hidden source", "Author", isUserCreated = true))
         guardedPreferences.selectDailyQuote(today.toEpochDay()) { listOf(100L) }
-        val actualQuotes = QuoteRepositoryImpl(database.quoteDao(), time, guardedPreferences, database.archivedQuoteDao())
+        val actualQuotes = QuoteRepositoryImpl(database.quoteDao(), time, guardedPreferences, database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true))
         val history = mockk<ReadingHistoryRepository>(relaxed = true)
         val guardedDelivery = NotificationDelivery(guardedPreferences, publisher, actualQuotes, history, catalogue, time)
         val pending = async { guardedDelivery.deliver(NotificationKind.DAILY) }

@@ -47,7 +47,8 @@ class SourceContentDatabaseTest {
         database = Room.databaseBuilder(context, RunatalDatabase::class.java, databaseName)
             .setDriver(AndroidSQLiteDriver())
             .build()
-        repository = QuoteRepositoryImpl(database.quoteDao(), clock, mockk(), database.archivedQuoteDao())
+        repository = QuoteRepositoryImpl(database.quoteDao(), clock, mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true))
     }
 
     @After

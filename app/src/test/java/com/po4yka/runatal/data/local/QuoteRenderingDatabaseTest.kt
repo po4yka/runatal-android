@@ -66,7 +66,8 @@ class QuoteRenderingDatabaseTest {
         quotes = QuoteRepositoryImpl(database.quoteDao(), object : TimeProvider {
             override fun getCurrentDate(): LocalDate = LocalDate.of(2026, 10, 9)
             override fun getCurrentDayOfYear(): Int = 282
-        }, mockk(), database.archivedQuoteDao())
+        }, mockk(), database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true))
         resolve = ResolveQuoteRenderingUseCase(factory, translations)
     }
 

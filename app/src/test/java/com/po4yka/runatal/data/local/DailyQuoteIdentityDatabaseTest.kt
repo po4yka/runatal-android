@@ -159,7 +159,8 @@ class DailyQuoteIdentityDatabaseTest {
                 return actual.getById(id)
             }
         }
-        val racingRepository = QuoteRepositoryImpl(racingDao, clock, preferences, database.archivedQuoteDao())
+        val racingRepository = QuoteRepositoryImpl(racingDao, clock, preferences, database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true))
         val selected = requireNotNull(racingRepository.quoteOfTheDay())
         assertThat(deleted).isTrue()
         assertThat(selected.id).isNotEqualTo(100L)
@@ -180,6 +181,7 @@ class DailyQuoteIdentityDatabaseTest {
             scope = CoroutineScope(preferencesJob + Dispatchers.IO), produceFile = { preferencesFile }
         )
         preferences = UserPreferencesManager(dataStore)
-        repository = QuoteRepositoryImpl(database.quoteDao(), clock, preferences, database.archivedQuoteDao())
+        repository = QuoteRepositoryImpl(database.quoteDao(), clock, preferences, database.archivedQuoteDao(),
+            io.mockk.mockk(relaxed = true))
     }
 }

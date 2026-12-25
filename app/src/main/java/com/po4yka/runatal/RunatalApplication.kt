@@ -1,6 +1,5 @@
 package com.po4yka.runatal
 
-import com.po4yka.runatal.domain.repository.QuotePackRepository
 import android.app.Application
 import android.content.Context
 import android.util.Log
@@ -42,9 +41,6 @@ class RunatalApplication : Application(), Configuration.Provider {
     lateinit var quoteRepository: QuoteRepository
 
     @Inject
-    lateinit var packRepository: QuotePackRepository
-
-    @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
     @Inject
@@ -80,7 +76,7 @@ class RunatalApplication : Application(), Configuration.Provider {
 
         // Seed database on app startup (infrastructure concern, not ViewModel concern)
         applicationScope.launch {
-            quoteRepository.seedAtStartup(packRepository)
+            quoteRepository.seedAtStartup()
             if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
                 quoteRepository.observeQuoteChanges()
                     .retryStorageFailures { Log.w(TAG, "Cannot observe quotes for backfill. Retrying.", it) }
@@ -147,11 +143,8 @@ class RunatalApplication : Application(), Configuration.Provider {
 }
 
 /** Wait for the canonical transaction to commit before observing quotes for backfill. */
-internal suspend fun QuoteRepository.seedAtStartup(packs: QuotePackRepository) {
-    flow {
-        seedIfNeeded()
-        emit(packs.seedIfNeeded())
-    }
+internal suspend fun QuoteRepository.seedAtStartup() {
+    flow { emit(seedIfNeeded()) }
         .retryStorageFailures { Log.w("RunatalApp", "Cannot seed the library. Retrying.", it) }
         .single()
 }
