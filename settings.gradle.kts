@@ -18,4 +18,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Runatal"
-include(":app")
+include(":app", ":macrobenchmark")

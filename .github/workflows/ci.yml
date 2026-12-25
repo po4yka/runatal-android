@@ -97,6 +97,9 @@ jobs:
           ./gradlew assembleRelease :app:verifyReleaseBundleVersion --continue
           bash .github/scripts/verify-apk-version.sh
 
+      - name: Compile the cold startup benchmark and its isolated target
+        run: ./gradlew :app:assembleBenchmark :macrobenchmark:assembleBenchmark --continue
+
       - name: Test release signing with a temporary key
         run: bash .github/scripts/test-release-signing.sh
 

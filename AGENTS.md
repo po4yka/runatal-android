@@ -1,6 +1,7 @@
 # Runatal: agent guide
 
-Runatal is a single-module Android app (`:app`, Kotlin, Jetpack Compose, namespace `com.po4yka.runatal`).
+Runatal has one application module (`:app`, Kotlin, Jetpack Compose, namespace `com.po4yka.runatal`).
+The `:macrobenchmark` test module measures cold starts on a physical device.
 It shows quotes in three runic scripts: Elder Futhark, Younger Futhark and Cirth.
 
 This file is the source of truth for all coding agents. `CLAUDE.md` imports it.

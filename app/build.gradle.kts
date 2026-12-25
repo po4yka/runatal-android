@@ -55,6 +55,13 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".benchmark"
+            isProfileable = true
+            matchingFallbacks += "release"
+        }
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
