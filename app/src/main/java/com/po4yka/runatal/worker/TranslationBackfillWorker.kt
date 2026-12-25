@@ -10,6 +10,7 @@ import com.po4yka.runatal.domain.repository.TranslationRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 /**
  * One-time worker that fills the structured historical translation cache.
@@ -39,6 +40,8 @@ internal class TranslationBackfillWorker @AssistedInject constructor(
         return try {
             backfillRunner.backfillAllQuotes()
             Result.success()
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: IOException) {
             Log.e(TAG, "IO error backfilling translations, attempt $runAttemptCount", exception)
             if (runAttemptCount < MAX_RETRY_ATTEMPTS) {

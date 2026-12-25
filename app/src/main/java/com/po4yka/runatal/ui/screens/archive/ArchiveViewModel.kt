@@ -109,6 +109,8 @@ class ArchiveViewModel @Inject constructor(
                 block()
             } catch (exception: IOException) {
                 showMutationFailure(action, exception)
+            } catch (exception: kotlinx.coroutines.CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 showMutationFailure(action, exception)
             }

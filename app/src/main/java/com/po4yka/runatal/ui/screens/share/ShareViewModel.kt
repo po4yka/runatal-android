@@ -84,8 +84,8 @@ internal class ShareViewModel @AssistedInject constructor(
                     Log.e(TAG, "IO error loading quote", e)
                     _uiState.value = ShareUiState.Error("Failed to load quote: ${e.message}")
                 } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: IllegalStateException) {
+                    throw e
+                } catch (e: IllegalStateException) {
                     Log.e(TAG, "Invalid state loading quote", e)
                     _uiState.value = ShareUiState.Error("Invalid state: ${e.message}")
                 }

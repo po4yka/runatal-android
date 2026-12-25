@@ -70,6 +70,8 @@ class RuneDetailViewModel @AssistedInject constructor(
             } catch (e: IOException) {
                 Log.e(TAG, "IO error loading rune", e)
                 _uiState.value = RuneDetailUiState.Error("Failed to load rune: ${e.message}")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state loading rune", e)
                 _uiState.value = RuneDetailUiState.Error("Invalid state: ${e.message}")
@@ -86,6 +88,8 @@ class RuneDetailViewModel @AssistedInject constructor(
             } catch (exception: IOException) {
                 Log.e(TAG, "Could not update rune bookmark", exception)
                 messages.send("Could not update saved rune")
+            } catch (exception: kotlinx.coroutines.CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 Log.e(TAG, "Rune bookmark state is invalid", exception)
                 messages.send("Rune is no longer available")
