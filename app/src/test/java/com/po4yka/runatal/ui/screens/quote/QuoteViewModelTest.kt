@@ -6,6 +6,7 @@ import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
 import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
@@ -46,6 +47,7 @@ import org.junit.Test
 class QuoteViewModelTest {
 
     private lateinit var quoteRepository: QuoteRepository
+    private lateinit var history: ReadingHistoryRepository
     private lateinit var userPreferencesManager: UserPreferencesManager
     private lateinit var transliterationFactory: TransliterationFactory
     private lateinit var translationRepository: TranslationRepository
@@ -143,6 +145,27 @@ class QuoteViewModelTest {
         val state = viewModel.uiState.value as QuoteUiState.Success
         assertThat(state.selectedScript).isEqualTo(RunicScript.CIRTH)
         coVerify { userPreferencesManager.updateSelectedScript(RunicScript.CIRTH) }
+        coVerify(exactly = 1) { history.recordRead(testQuote.id, RunicScript.CIRTH) }
+    }
+
+    @Test
+    fun `only a displayed script selection creates a reading and preference refreshes add none`() = runTest {
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.updateSelectedScript(RunicScript.YOUNGER_FUTHARK)
+        viewModel.updateSelectedScript(RunicScript.CIRTH)
+        advanceUntilIdle()
+        viewModel.updateSelectedScript(RunicScript.CIRTH)
+        viewModel.toggleWordByWordMode()
+        advanceUntilIdle()
+        preferencesFlow.value = defaultPreferences.copy(selectedScript = RunicScript.YOUNGER_FUTHARK)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { history.recordRead(testQuote.id, RunicScript.ELDER_FUTHARK) }
+        coVerify(exactly = 1) { history.recordRead(testQuote.id, RunicScript.CIRTH) }
+        coVerify(exactly = 0) { history.recordRead(testQuote.id, RunicScript.YOUNGER_FUTHARK) }
     }
 
     @Test
@@ -318,7 +341,7 @@ class QuoteViewModelTest {
     private fun createViewModel(
         translationRepository: TranslationRepository = NoOpTranslationRepository
     ): QuoteViewModel {
-        val history = mockk<com.po4yka.runatal.domain.repository.ReadingHistoryRepository>(relaxed = true)
+        history = mockk(relaxed = true)
         every { history.readings() } returns kotlinx.coroutines.flow.flowOf(emptyList())
         return QuoteViewModel(
             quoteRepository = quoteRepository,

@@ -41,7 +41,8 @@ internal class QuoteViewModel @Inject constructor(
     private val quoteRepository: QuoteRepository,
     private val userPreferencesManager: UserPreferencesManager,
     private val loadQuoteSurfaceUseCase: LoadQuoteSurfaceUseCase,
-    private val buildQuotePresentationUseCase: BuildQuotePresentationUseCase
+    private val buildQuotePresentationUseCase: BuildQuotePresentationUseCase,
+    private val readingHistoryRepository: ReadingHistoryRepository
 ) : ViewModel() {
 
     internal constructor(
@@ -53,6 +54,7 @@ internal class QuoteViewModel @Inject constructor(
     ) : this(
         quoteRepository = quoteRepository,
         userPreferencesManager = userPreferencesManager,
+        readingHistoryRepository = readingHistoryRepository,
         loadQuoteSurfaceUseCase = LoadQuoteSurfaceUseCase(
             quoteRepository = quoteRepository,
             buildQuotePresentationUseCase = BuildQuotePresentationUseCase(
@@ -69,6 +71,7 @@ internal class QuoteViewModel @Inject constructor(
     val uiState: StateFlow<QuoteUiState> = _uiState.asStateFlow()
     private val localWordByWordOverride = MutableStateFlow<Boolean?>(null)
     private var currentQuote: Quote? = null
+    private var pendingScriptRead: Pair<Long, RunicScript>? = null
     private var displayedDay: java.time.LocalDate? = null
     private var recentQuoteCandidates: List<Quote> = emptyList()
     private var latestPreferences: UserPreferences = UserPreferences()
@@ -113,6 +116,7 @@ internal class QuoteViewModel @Inject constructor(
         preferences: UserPreferences? = null,
         showLoading: Boolean = true
     ) {
+        pendingScriptRead = null
         if (showLoading) {
             _uiState.update { QuoteUiState.Loading }
         }
@@ -146,6 +150,7 @@ internal class QuoteViewModel @Inject constructor(
      * Gets a random quote instead of the daily quote.
      */
     fun getRandomQuote() {
+        pendingScriptRead = null
         viewModelScope.launch {
             _uiState.update { QuoteUiState.Loading }
 
@@ -242,8 +247,16 @@ internal class QuoteViewModel @Inject constructor(
      * Updates selected script and keeps preview responsive.
      */
     fun updateSelectedScript(script: RunicScript) {
+        val visible = _uiState.value as? QuoteUiState.Success ?: return
+        val selection = visible.quote.id to script
+        pendingScriptRead = selection.takeIf { visible.selectedScript != script }
         viewModelScope.launch {
-            userPreferencesManager.updateSelectedScript(script)
+            try {
+                userPreferencesManager.updateSelectedScript(script)
+            } catch (exception: IOException) {
+                if (pendingScriptRead === selection) pendingScriptRead = null
+                Log.e(TAG, "Failed to save the selected script", exception)
+            }
         }
     }
 
@@ -275,6 +288,20 @@ internal class QuoteViewModel @Inject constructor(
             recentQuoteCandidates = recentQuoteCandidates
         )
         emitSuccessState(presentation, preferences, wordByWordOverride)
+        // Only a user selection that reached the visible quote counts as a new reading.
+        val pending = pendingScriptRead ?: return
+        if (pending.first != quote.id) {
+            pendingScriptRead = null
+        } else if (pending.second == preferences.selectedScript) {
+            pendingScriptRead = null
+            viewModelScope.launch {
+                try {
+                    readingHistoryRepository.recordRead(quote.id, preferences.selectedScript)
+                } catch (exception: IOException) {
+                    Log.e(TAG, "Failed to record the selected script", exception)
+                }
+            }
+        }
     }
 
     private suspend fun emitSuccessState(
