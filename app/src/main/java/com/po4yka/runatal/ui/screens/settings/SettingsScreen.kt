@@ -128,9 +128,12 @@ fun SettingsScreen(
                 )
                 ToggleSettingItem(
                     title = stringResource(R.string.settings_word_by_word_transliteration_title),
-                    subtitle = stringResource(R.string.settings_word_by_word_transliteration_subtitle),
+                    subtitle = stringResource(
+                        if (preferences.showTransliteration) R.string.settings_word_by_word_transliteration_subtitle
+                        else R.string.settings_word_needs_original
+                    ),
                     icon = Icons.Default.Translate,
-                    checked = preferences.wordByWordTransliterationEnabled,
+                    checked = preferences.showTransliteration && preferences.wordByWordTransliterationEnabled,
                     onCheckedChange = {
                         haptics.lightToggle()
                         viewModel.updateWordByWordTransliterationEnabled(it)

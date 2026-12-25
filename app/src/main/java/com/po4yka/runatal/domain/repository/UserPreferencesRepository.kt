@@ -61,6 +61,9 @@ interface UserPreferencesRepository {
     /** Updates the default transliteration presentation mode. */
     suspend fun updateWordByWordTransliterationEnabled(enabled: Boolean)
 
+    /** Enable aligned reading with the original visible in one edit. */
+    suspend fun enableAlignedReading()
+
     /** Updates the font size multiplier. */
     suspend fun updateFontSize(size: Float)
 

@@ -114,7 +114,11 @@ class SettingsViewModel @Inject constructor(
      */
     fun updateWordByWordTransliterationEnabled(enabled: Boolean) {
         save {
-            userPreferencesManager.updateWordByWordTransliterationEnabled(enabled)
+            if (enabled && !userPreferences.value.showTransliteration) {
+                userPreferencesManager.enableAlignedReading()
+            } else {
+                userPreferencesManager.updateWordByWordTransliterationEnabled(enabled)
+            }
         }
     }
 

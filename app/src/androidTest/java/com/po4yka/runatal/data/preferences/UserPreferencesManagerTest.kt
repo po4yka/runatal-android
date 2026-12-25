@@ -271,6 +271,16 @@ class UserPreferencesManagerTest {
     }
 
     @Test
+    fun enablingAlignedReadingRevealsTheOriginalAndEnablesWordModeTogether() = testScope.runTest {
+        preferencesManager.updateShowTransliteration(false)
+        preferencesManager.updateWordByWordTransliterationEnabled(false)
+        preferencesManager.enableAlignedReading()
+        val reading = preferencesManager.userPreferencesFlow.first()
+        assertTrue(reading.showTransliteration)
+        assertTrue(reading.wordByWordTransliterationEnabled)
+    }
+
+    @Test
     fun updateWordByWordTransliterationEnabled_updatesAndPersists() = testScope.runTest {
         preferencesManager.updateWordByWordTransliterationEnabled(true)
 

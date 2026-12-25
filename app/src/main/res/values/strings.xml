@@ -7,7 +7,7 @@
     <string name="settings_show_transliteration_title">Show original</string>
     <string name="settings_show_transliteration_subtitle">Show the original text below the runes</string>
     <string name="settings_word_by_word_transliteration_title">Read by word</string>
-    <string name="settings_word_by_word_transliteration_subtitle">Read aligned words when Show original is on.</string>
+    <string name="settings_word_by_word_transliteration_subtitle">Open aligned quotes by word. You can switch back to text while reading.</string>
 
     <string name="settings_light">Light</string>
     <string name="settings_dark">Dark</string>
@@ -157,4 +157,5 @@
         <item quantity="one">%1$d glyph</item>
         <item quantity="other">%1$d glyphs</item>
     </plurals>
+    <string name="settings_word_needs_original">Turn on to show the original and read aligned words.</string>
 </resources>

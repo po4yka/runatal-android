@@ -292,6 +292,13 @@ class UserPreferencesManager @Inject constructor(
     /**
      * Updates the default transliteration presentation mode.
      */
+    override suspend fun enableAlignedReading() {
+        dataStore.edit { preferences ->
+            preferences[SHOW_TRANSLITERATION] = true
+            preferences[WORD_BY_WORD_TRANSLITERATION_ENABLED] = true
+        }
+    }
+
     override suspend fun updateWordByWordTransliterationEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[WORD_BY_WORD_TRANSLITERATION_ENABLED] = enabled
