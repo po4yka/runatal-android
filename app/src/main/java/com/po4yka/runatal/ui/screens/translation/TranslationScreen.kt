@@ -363,10 +363,19 @@ private fun TranslationSectionLabel(text: String) {
     )
 }
 
-/** Drops the text after the length limit and keeps surrogate pairs whole. */
+/** Trim a paste only within the inserted range. Never delete a pre-existing suffix. */
 private val quoteLengthLimit = InputTransformation {
-    val limited = asCharSequence().toString().takeUtf16Budget(QuoteInputPolicy.MAX_QUOTE_LENGTH)
-    if (limited.length < length) delete(limited.length, length)
+    val excess = length - QuoteInputPolicy.MAX_QUOTE_LENGTH
+    if (excess > 0) {
+        if (changes.changeCount != 1) {
+            revertAllChanges()
+        } else {
+            val range = changes.getRange(0)
+            val inserted = asCharSequence().subSequence(range.min, range.max).toString()
+            val kept = inserted.takeUtf16Budget((inserted.length - excess).coerceAtLeast(0))
+            if (kept.isEmpty()) revertAllChanges() else delete(range.min + kept.length, range.max)
+        }
+    }
 }
 
 @Composable

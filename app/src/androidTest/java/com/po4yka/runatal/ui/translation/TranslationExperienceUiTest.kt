@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.translation
 
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -229,6 +231,20 @@ class TranslationExperienceUiTest {
                 composeRule.onAllNodesWithText("Enter text").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithTag("translation_word_by_word_toggle").fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
+    fun editsAtLimit_keepTheOriginalSuffixAndWholeSurrogatePairs() {
+        openTranslationScreen()
+        val field = composeRule.onNodeWithTag("translation_input_text")
+        val text = "a".repeat(277) + "END"
+        field.performTextInput(text)
+        field.performTextInputSelection(TextRange(277)).performTextInput("X")
+        field.assertTextEquals(text)
+        field.performTextInputSelection(TextRange(276, 277)).performTextInput("🌙")
+        field.assertTextEquals(text)
+        field.performTextInputSelection(TextRange(275, 277)).performTextInput("🌙Z")
+        field.assertTextEquals("a".repeat(275) + "🌙END")
     }
 
     private fun openTranslationScreen() {
