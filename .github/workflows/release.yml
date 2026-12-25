@@ -57,10 +57,7 @@ jobs:
       - name: Build release AAB and verify the base manifest
         run: ./gradlew :app:verifyReleaseBundleVersion
 
-      - name: Install APK signing tools
-        run: sdkmanager "build-tools;37.0.0"
-
-      - name: Verify APK manifest version
+      - name: Check build tools and verify the APK manifest version
         run: bash .github/scripts/verify-apk-version.sh
 
       - name: Sign and verify both release files
