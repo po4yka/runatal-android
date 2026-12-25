@@ -52,6 +52,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.R
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.transliteration.CirthAlphabet
+import com.po4yka.runatal.ui.components.RunicText
 import com.po4yka.runatal.ui.components.SettingItem
 import com.po4yka.runatal.ui.components.SettingSection
 import com.po4yka.runatal.ui.components.selectionStateDescription
@@ -99,7 +101,7 @@ fun SettingsScreen(
 
             SettingSection(title = "Default Script") {
                 ScriptSettingItem(
-                    rune = "\u16A0",
+                    script = RunicScript.ELDER_FUTHARK,
                     title = stringResource(R.string.script_elder_futhark),
                     subtitle = "24 runes \u00B7 2nd-8th century",
                     selected = preferences.selectedScript == RunicScript.ELDER_FUTHARK,
@@ -109,7 +111,7 @@ fun SettingsScreen(
                     }
                 )
                 ScriptSettingItem(
-                    rune = "\u16A0",
+                    script = RunicScript.YOUNGER_FUTHARK,
                     title = stringResource(R.string.script_younger_futhark),
                     subtitle = "16 runes \u00B7 9th-11th century",
                     selected = preferences.selectedScript == RunicScript.YOUNGER_FUTHARK,
@@ -119,7 +121,7 @@ fun SettingsScreen(
                     }
                 )
                 ScriptSettingItem(
-                    rune = "\u2D30",
+                    script = RunicScript.CIRTH,
                     title = stringResource(R.string.script_cirth),
                     subtitle = "Tolkien's Cirth system",
                     selected = preferences.selectedScript == RunicScript.CIRTH,
@@ -338,7 +340,7 @@ fun SettingsScreen(
 
 @Composable
 private fun ScriptSettingItem(
-    rune: String,
+    script: RunicScript,
     title: String,
     subtitle: String,
     selected: Boolean,
@@ -351,7 +353,7 @@ private fun ScriptSettingItem(
         onClick = onClick,
         role = Role.RadioButton,
         stateDescription = selectionStateDescription(selected),
-        leadingIcon = { RuneBadge(rune = rune, selected = selected) },
+        leadingIcon = { RuneBadge(script = script, selected = selected) },
         trailing = { SelectionIndicator(selected = selected) }
     )
 }
@@ -477,7 +479,7 @@ private fun AppIconBadge(
 
 @Composable
 private fun RuneBadge(
-    rune: String,
+    script: RunicScript,
     selected: Boolean
 ) {
     val controls = RunicExpressiveTheme.controls
@@ -494,8 +496,10 @@ private fun RuneBadge(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = rune,
+        RunicText(
+            text = if (script == RunicScript.CIRTH) CirthAlphabet.letters.getValue("f") else "\u16A0",
+            script = script,
+            fontSize = MaterialTheme.typography.titleMedium.fontSize,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

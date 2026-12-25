@@ -39,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import com.po4yka.runatal.ui.components.RunicText
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.transliteration.CirthAlphabet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -321,8 +322,10 @@ private fun ReferencesScriptSelector(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isSelected) {
-                        Text(
+                        RunicText(
                             text = tab.selectorRune,
+                            script = RunicScript.valueOf(tab.scriptKey.uppercase()),
+                            fontSize = MaterialTheme.typography.labelLarge.fontSize,
                             style = MaterialTheme.typography.labelLarge,
                             color = contentColor
                         )
@@ -544,7 +547,7 @@ private val ScriptTab.selectorRune: String
     get() = when (this) {
         ScriptTab.ELDER -> "\u16A0"
         ScriptTab.YOUNGER -> "\u16A6"
-        ScriptTab.CIRTH -> "\u2D59"
+        ScriptTab.CIRTH -> CirthAlphabet.letters.getValue("f")
     }
 
 internal fun buildRuneSections(tab: ScriptTab, runes: List<RuneReference>): List<RuneSection> = when (tab) {

@@ -424,7 +424,9 @@ private fun ScriptOptionCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RunicText(
-                            text = story.sampleRunes,
+                            text = remember(story) {
+                                onboardingTransliterationFactory.transliterate(story.sampleLatin, story.script)
+                            },
                             script = story.script,
                             color = runicColor,
                             role = RunicTextRole.OnboardingSample
@@ -633,7 +635,6 @@ private data class ScriptStory(
     val script: RunicScript,
     val title: String,
     val era: String,
-    val sampleRunes: String,
     val sampleLatin: String,
     val suggestedThemePack: String
 )
@@ -643,7 +644,6 @@ private val SCRIPT_STORIES = listOf(
         script = RunicScript.ELDER_FUTHARK,
         title = "Elder Futhark",
         era = "24 runes · Germanic tribes · 2nd-8th century",
-        sampleRunes = "ᚹᛁᛊᛞᛟᛗ",
         sampleLatin = "Wisdom",
         suggestedThemePack = "stone"
     ),
@@ -651,7 +651,6 @@ private val SCRIPT_STORIES = listOf(
         script = RunicScript.YOUNGER_FUTHARK,
         title = "Younger Futhark",
         era = "16 runes · Viking Age · 9th-11th century",
-        sampleRunes = "ᚢᛁᛋᛏᚢᛘ",
         sampleLatin = "Wisdom",
         suggestedThemePack = "night_ink"
     ),
@@ -659,7 +658,6 @@ private val SCRIPT_STORIES = listOf(
         script = RunicScript.CIRTH,
         title = "Cirth (Angerthas)",
         era = "Tolkien's rune system · Literary",
-        sampleRunes = "\uE0B8\uE0C8\uE09C\uE089\uE0CC\uE0B0",
         sampleLatin = "Wisdom",
         suggestedThemePack = "parchment"
     )
