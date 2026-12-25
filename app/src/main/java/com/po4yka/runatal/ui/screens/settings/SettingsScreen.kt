@@ -217,35 +217,13 @@ fun SettingsScreen(
                 }
             }
 
-            SettingSection(title = "Notifications") {
-                ToggleSettingItem(
-                    title = "Daily Quote Alert",
-                    subtitle = "Receive a new rune quote each morning",
+            SettingSection(title = "Reminders") {
+                LinkSettingItem(
+                    title = "Notification schedule",
                     icon = Icons.Default.Notifications,
-                    checked = preferences.dailyQuoteNotifications,
-                    onCheckedChange = {
+                    onClick = {
                         haptics.lightToggle()
-                        viewModel.updateDailyQuoteNotifications(it)
-                    }
-                )
-                ToggleSettingItem(
-                    title = "Community Picks",
-                    subtitle = "Weekly highlights from shared quotes",
-                    icon = Icons.Default.Star,
-                    checked = preferences.packUpdateNotifications,
-                    onCheckedChange = {
-                        haptics.lightToggle()
-                        viewModel.updatePackUpdateNotifications(it)
-                    }
-                )
-                ToggleSettingItem(
-                    title = "Streak Reminders",
-                    subtitle = "Keep your reading streak alive",
-                    icon = Icons.Default.Notifications,
-                    checked = preferences.streakNotifications,
-                    onCheckedChange = {
-                        haptics.lightToggle()
-                        viewModel.updateStreakNotifications(it)
+                        onNavigateToNotifications()
                     }
                 )
             }
@@ -323,14 +301,6 @@ fun SettingsScreen(
                     onClick = {
                         haptics.lightToggle()
                         onNavigateToPacks()
-                    }
-                )
-                LinkSettingItem(
-                    title = "Notification schedule",
-                    icon = Icons.Default.Notifications,
-                    onClick = {
-                        haptics.lightToggle()
-                        onNavigateToNotifications()
                     }
                 )
             }
