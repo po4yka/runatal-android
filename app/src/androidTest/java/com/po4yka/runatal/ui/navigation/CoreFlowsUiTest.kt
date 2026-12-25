@@ -64,6 +64,9 @@ class CoreFlowsUiTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Verse").fetchSemanticsNodes().isNotEmpty()
         }
+        // performScrollTo moves only the closest scroll parent, which for a template is the horizontal row.
+        // Scroll the page to an action below that row first, so that the template is on screen for the click.
+        composeRule.onNodeWithContentDescription("Export quote as image").performScrollTo()
         // The Card template offers export actions; Verse also exposes the copy action.
         composeRule.onNodeWithText("Verse").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
