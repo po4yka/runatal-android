@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -373,6 +375,14 @@ class UserPreferencesManager @Inject constructor(
 
     /** DataStore preference keys. */
     companion object {
+        // The old consent and refresh schedule are unknown. Require an explicit opt-in after recovery.
+        internal fun recoveredPreferences(): Preferences = preferencesOf(
+            DAILY_QUOTE_NOTIFICATIONS to false,
+            STREAK_NOTIFICATIONS to false,
+            PACK_UPDATE_NOTIFICATIONS to false,
+            WIDGET_UPDATE_MODE to WidgetUpdateMode.MANUAL.persistedValue
+        )
+
         private val SELECTED_SCRIPT = stringPreferencesKey("selected_script")
         private val SELECTED_FONT = stringPreferencesKey("selected_font")
         private val WIDGET_UPDATE_MODE = stringPreferencesKey("widget_update_mode")
