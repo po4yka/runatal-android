@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -164,6 +165,40 @@ class NotificationWorkManagerTest {
         assertThat(manager.getWorkInfosForUniqueWork(NotificationScheduler.DAILY_WORK).get().single().state.isFinished)
             .isTrue()
         assertThat(notifications.activeNotifications).isEmpty()
+    }
+
+    private fun observerPreferences(): UserPreferencesManager {
+        val settings = mockk<UserPreferencesManager>()
+        coEvery { settings.notificationPackCatalogue() } returns emptyMap()
+        coEvery { settings.markNotificationPackCatalogue(any()) } returns Unit
+        return settings
+    }
+
+    private fun activeDailyWork(): Int = WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWork(NotificationScheduler.DAILY_WORK).get().count { !it.state.isFinished }
+
+    @Test
+    fun `foreground check restores work after a worker observed access loss between identical snapshots`() = runTest {
+        val settings = observerPreferences()
+        val prefs = preferences.notificationPreferencesFlow.first().copy(packUpdates = false)
+        every { settings.notificationPreferencesFlow } returns flowOf(prefs)
+        val observer = NotificationScheduler(context, settings, publisher, delivery, BundledPackCatalogue())
+        observer.start(backgroundScope)
+        runCurrent()
+        assertThat(activeDailyWork()).isEqualTo(1)
+
+        val app = shadowOf(context as Application)
+        app.denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        observer.rescheduleReminders(NotificationKind.DAILY)
+        assertThat(activeDailyWork()).isEqualTo(0)
+        app.grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertThat(publisher.access.value).isEqualTo(publisher.snapshot())
+        publisher.refreshAccess()
+        runCurrent()
+        assertThat(activeDailyWork()).isEqualTo(1)
+        publisher.refreshAccess()
+        runCurrent()
+        assertThat(activeDailyWork()).isEqualTo(1)
     }
 
     @Test

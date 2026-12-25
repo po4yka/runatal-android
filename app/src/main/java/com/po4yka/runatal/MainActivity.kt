@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.rememberNavBackStack
+import com.po4yka.runatal.notification.NotificationPublisher
 import com.po4yka.runatal.ui.navigation.NavGraph
 import com.po4yka.runatal.ui.navigation.QuoteRoute
 import com.po4yka.runatal.ui.screens.settings.SettingsViewModel
@@ -19,6 +20,7 @@ import com.po4yka.runatal.ui.theme.RunatalTheme
 import com.po4yka.runatal.util.AppIconManager
 import com.po4yka.runatal.util.AppIconVariant
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Main Activity for Runic Quotes.
@@ -26,6 +28,14 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    internal lateinit var notificationPublisher: NotificationPublisher
+
+    override fun onResume() {
+        super.onResume()
+        notificationPublisher.refreshAccess()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

@@ -50,8 +50,9 @@ internal class NotificationScheduler @Inject constructor(
                 if (preferences.notificationPackCatalogue() == null) {
                     preferences.markNotificationPackCatalogue(catalogue.fingerprints())
                 }
-                combine(preferences.notificationPreferencesFlow, publisher.access) { prefs, access -> prefs to access }
-                    .distinctUntilChanged().collect { (prefs, access) -> synchronize(prefs, access) }
+                combine(preferences.notificationPreferencesFlow.distinctUntilChanged(), publisher.accessChecks) {
+                    prefs, _ -> prefs
+                }.collect { prefs -> synchronize(prefs, publisher.snapshot()) }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: IOException) {

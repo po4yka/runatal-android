@@ -19,6 +19,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Posts only after current runtime permission, app and channel settings permit delivery. */
 @Singleton
@@ -26,6 +27,10 @@ internal class NotificationPublisher @Inject constructor(@ApplicationContext pri
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val _access = MutableStateFlow(snapshot())
     val access: StateFlow<NotificationAccess> = _access.asStateFlow()
+
+    // A worker can cancel work between two identical foreground snapshots.
+    private val checks = MutableStateFlow(0L)
+    val accessChecks: StateFlow<Long> = checks.asStateFlow()
 
     fun createChannels() {
         NotificationKind.entries.forEach { kind ->
@@ -41,7 +46,10 @@ internal class NotificationPublisher @Inject constructor(@ApplicationContext pri
         refreshAccess()
     }
 
-    fun refreshAccess() { _access.value = snapshot() }
+    fun refreshAccess() {
+        _access.value = snapshot()
+        checks.update { it + 1 }
+    }
 
     fun snapshot(): NotificationAccess {
         val permission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
