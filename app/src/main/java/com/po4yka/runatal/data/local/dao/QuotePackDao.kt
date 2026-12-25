@@ -94,6 +94,11 @@ interface QuotePackDao : PackContentMutations {
         return updated
     }
 
+    /** Resolve reader links only for active members, including reused library rows. */
+    @Query("SELECT q.* FROM quotes q JOIN pack_quotes p ON p.quoteId=q.id " +
+        "WHERE p.packId=:packId AND q.lifecycleState='ACTIVE'")
+    suspend fun activeMembers(packId: Long): List<QuoteEntity>
+
     /** Counts content currently visible from an installed pack. */
     @Query("SELECT COUNT(*) FROM pack_quotes JOIN quotes ON quotes.id=pack_quotes.quoteId " +
         "WHERE packId=:packId AND lifecycleState='ACTIVE'")

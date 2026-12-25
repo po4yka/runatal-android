@@ -1,5 +1,8 @@
 package com.po4yka.runatal.ui.screens.packs
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.stringResource
+import com.po4yka.runatal.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +59,7 @@ import com.po4yka.runatal.ui.util.CollectWhileResumed
 fun PackDetailScreen(
     packId: Long,
     onNavigateBack: () -> Unit = {},
+    onRead: (Long) -> Unit,
     onViewLibrary: () -> Unit = {},
     viewModel: PackDetailViewModel = hiltViewModel<PackDetailViewModel, PackDetailViewModel.Factory>(
         creationCallback = { factory -> factory.create(packId) }
@@ -109,6 +113,8 @@ fun PackDetailScreen(
                 )
 
                 is PackDetailUiState.Success -> PackDetailContent(
+                    readerIds = state.readerIds,
+                    onRead = onRead,
                     pack = state.pack,
                     onToggleLibrary = viewModel::toggleLibrary
                 )
@@ -133,6 +139,8 @@ private fun PackDetailTopBar(onNavigateBack: () -> Unit) {
 
 @Composable
 private fun PackDetailContent(
+    readerIds: Map<Int, Long>,
+    onRead: (Long) -> Unit,
     pack: QuotePack,
     onToggleLibrary: () -> Unit
 ) {
@@ -163,7 +171,7 @@ private fun PackDetailContent(
         }
 
         items(previewQuotes) { quote ->
-            PackQuoteCard(quote = quote)
+            PackQuoteCard(quote, pack.isInLibrary, readerIds[quote.id], onRead)
         }
     }
 }
@@ -179,7 +187,7 @@ private fun PackHeroCard(
         Text(pack.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
         if (pack.name == "Path of the Wanderer") LakeIllustration()
         Text(pack.description)
-        Text("$sourceLabel · ${pack.quoteCount} quotes · $readTimeLabel", style = MaterialTheme.typography.bodyMedium)
+        Text("$sourceLabel · ${packCountLabel(pack)} · $readTimeLabel", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onToggleLibrary, shape = MaterialTheme.shapes.small) {
             Text(if (pack.isInLibrary) "Remove from library" else "Add to library")
         }
@@ -188,10 +196,23 @@ private fun PackHeroCard(
 }
 
 @Composable
-private fun PackQuoteCard(quote: PackContentQuote) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun packCountLabel(pack: QuotePack): String {
+    val total = QuotePackContentCatalog.previewQuotes(pack).size
+    return if (pack.isInLibrary) stringResource(R.string.pack_available, pack.quoteCount, total)
+        else stringResource(R.string.pack_total, total)
+}
+
+@Composable
+private fun PackQuoteCard(quote: PackContentQuote, installed: Boolean, id: Long?, onRead: (Long) -> Unit) {
+    val read = stringResource(R.string.pack_read)
+    val link = if (id == null) Modifier else Modifier.clickable(onClickLabel = read) { onRead(id) }
+    Column(Modifier.fillMaxWidth().then(link), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ReadingLabel(quote.label)
         Text(quote.text, style = MaterialTheme.typography.titleLarge)
+        if (installed) {
+            Text(if (id == null) stringResource(R.string.pack_inactive) else read,
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
         HorizontalDivider()
     }
 }

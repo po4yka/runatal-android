@@ -1,5 +1,6 @@
 package com.po4yka.runatal.data.repository
 
+import com.po4yka.runatal.domain.model.QuotePackContentCatalog
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.po4yka.runatal.domain.repository.QuotePackRepository
@@ -57,6 +58,15 @@ class QuotePackRepositoryImpl @Inject constructor(
         return quotePackDao.search(query).map { entities ->
             entities.map { it.toDomain() }
         }
+    }
+
+    override suspend fun readerIds(packId: Long): Map<Int, Long> {
+        val content = QuotePackContentCatalog.content(packId) ?: return emptyMap()
+        val rows = quotePackDao.activeMembers(packId)
+        return content.quotes.mapNotNull { item ->
+            rows.firstOrNull { it.textLatin == item.text && it.author == content.author(item) }
+                ?.let { item.id to it.id }
+        }.toMap()
     }
 
     override suspend fun toggleLibrary(packId: Long): QuotePack =

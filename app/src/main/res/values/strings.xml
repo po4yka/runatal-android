@@ -41,4 +41,8 @@
         <item quantity="one">%1$d reading day</item>
         <item quantity="other">%1$d reading days</item>
     </plurals>
+    <string name="pack_read">Read</string>
+    <string name="pack_inactive">Unavailable in Library</string>
+    <string name="pack_total">%1$d quotes</string>
+    <string name="pack_available">%1$d of %2$d in Library</string>
 </resources>

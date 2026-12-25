@@ -373,6 +373,7 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
     }
     entry<PackDetailRoute> { route ->
         PackDetailScreen(
+            onRead = { backStack.pushDetail(ReadQuoteRoute(it, selectedScript)) },
             packId = route.packId,
             onNavigateBack = { backStack.popDetail(route) },
             onViewLibrary = viewLibrary

@@ -221,7 +221,7 @@ private fun PackListCard(
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically) {
-            Text("${pack.quoteCount} quotes", style = MaterialTheme.typography.labelMedium,
+            Text(packCountLabel(pack), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onToggleLibrary) {
                 Text(if (pack.isInLibrary) "Remove from library" else "Add to library")

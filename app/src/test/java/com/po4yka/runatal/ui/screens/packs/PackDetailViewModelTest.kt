@@ -38,6 +38,7 @@ class PackDetailViewModelTest {
         Dispatchers.setMain(testDispatcher)
         quotePackRepository = mockk()
 
+        coEvery { quotePackRepository.readerIds(any()) } returns emptyMap()
         coEvery { quotePackRepository.seedIfNeeded() } returns Unit
         coEvery { quotePackRepository.getPackById(7L) } returns testPack
         coEvery { quotePackRepository.toggleLibrary(any()) } returns testPack.copy(isInLibrary = true)

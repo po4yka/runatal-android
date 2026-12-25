@@ -34,6 +34,9 @@ interface QuotePackRepository {
      */
     fun searchPacks(query: String): Flow<List<QuotePack>>
 
+    /** Map catalog positions to active library identities. */
+    suspend fun readerIds(packId: Long): Map<Int, Long>
+
     /** Atomically toggles persisted library membership and returns its committed state. */
     suspend fun toggleLibrary(packId: Long): QuotePack
 

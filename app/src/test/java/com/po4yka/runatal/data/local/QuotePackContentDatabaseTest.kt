@@ -70,6 +70,20 @@ class QuotePackContentDatabaseTest {
     }
 
     @Test
+    fun `pack links match visible members and disappear after hide or removal`() = runTest {
+        repository.seedIfNeeded()
+        repository.setLibraryMembership(1L, true)
+        val ids = repository.readerIds(1L)
+        assertThat(ids).hasSize(4)
+        val hidden = ids.values.first()
+        database.archivedQuoteDao().updateState(hidden, "ACTIVE", "HIDDEN", "hide", 1L)
+        assertThat(repository.readerIds(1L).values).doesNotContain(hidden)
+        assertThat(repository.getPackById(1L)?.quoteCount).isEqualTo(3)
+        repository.setLibraryMembership(1L, false)
+        assertThat(repository.readerIds(1L)).isEmpty()
+    }
+
+    @Test
     fun `repeated add remove and reseed never duplicate or cascade installed memberships`() = runTest {
         repository.seedIfNeeded()
         repeat(3) { repository.setLibraryMembership(1L, true) }

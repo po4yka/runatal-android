@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
@@ -55,6 +54,11 @@ class PackDetailViewModel @AssistedInject constructor(
         }
     }
 
+    private suspend fun success(pack: QuotePack): PackDetailUiState.Success {
+        val ids = if (pack.isInLibrary) quotePackRepository.readerIds(pack.id) else emptyMap()
+        return PackDetailUiState.Success(pack, ids)
+    }
+
     private fun loadPack() {
         viewModelScope.launch {
             _uiState.value = PackDetailUiState.Loading
@@ -62,7 +66,7 @@ class PackDetailViewModel @AssistedInject constructor(
                 quotePackRepository.seedIfNeeded()
                 val pack = quotePackRepository.getPackById(packId)
                 if (pack != null) {
-                    _uiState.value = PackDetailUiState.Success(pack)
+                    _uiState.value = success(pack)
                 } else {
                     _uiState.value = PackDetailUiState.Error("Pack not found")
                 }
@@ -86,7 +90,7 @@ class PackDetailViewModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 val updated = quotePackRepository.toggleLibrary(current.id)
-                _uiState.update { PackDetailUiState.Success(updated) }
+                _uiState.value = success(updated)
                 _events.send(
                     PackDetailEvent.ShowMessage(
                         message = if (updated.isInLibrary) {
@@ -138,7 +142,7 @@ sealed interface PackDetailUiState {
     data object Loading : PackDetailUiState
 
     /** Pack loaded successfully. */
-    data class Success(val pack: QuotePack) : PackDetailUiState
+    data class Success(val pack: QuotePack, val readerIds: Map<Int, Long> = emptyMap()) : PackDetailUiState
 
     /** An error occurred while loading the pack. */
     data class Error(val message: String) : PackDetailUiState
