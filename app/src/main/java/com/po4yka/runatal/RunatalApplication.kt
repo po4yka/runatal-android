@@ -21,7 +21,9 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collect
+import com.po4yka.runatal.util.retryStorageFailures
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -74,7 +76,7 @@ class RunatalApplication : Application(), Configuration.Provider {
 
         // Seed database on app startup (infrastructure concern, not ViewModel concern)
         applicationScope.launch {
-            quoteRepository.seedIfNeeded()
+            quoteRepository.seedAtStartup()
             if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
                 quoteRepository.observeQuoteChanges().collect {
                     scheduleHistoricalTranslationBackfill()
@@ -138,4 +140,11 @@ class RunatalApplication : Application(), Configuration.Provider {
             return (context.applicationContext as RunatalApplication).widgetSyncManager
         }
     }
+}
+
+/** Wait for the canonical transaction to commit before observing quotes for backfill. */
+internal suspend fun QuoteRepository.seedAtStartup() {
+    flow { emit(seedIfNeeded()) }
+        .retryStorageFailures { Log.w("RunatalApp", "Cannot seed the library. Retrying.", it) }
+        .single()
 }

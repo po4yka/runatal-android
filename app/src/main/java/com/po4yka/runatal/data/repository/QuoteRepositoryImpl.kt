@@ -35,7 +35,7 @@ internal class QuoteRepositoryImpl @Inject constructor(
     override fun observeQuoteChanges(): Flow<Unit> = quoteDao.observeQuoteIdentities().transform { emit(Unit) }
 
     override suspend fun seedIfNeeded() {
-        quoteDao.seedCanonicalQuotes(QuoteSeedData.getCanonicalQuotes())
+        storageWrite { quoteDao.seedCanonicalQuotes(QuoteSeedData.getCanonicalQuotes()) }
     }
 
     override suspend fun quoteOfTheDay(): Quote? {

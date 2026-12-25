@@ -1,6 +1,9 @@
 package com.po4yka.runatal.data.local
 
 import android.app.Application
+import android.database.sqlite.SQLiteFullException
+import com.po4yka.runatal.data.local.dao.QuoteDao
+import com.po4yka.runatal.seedAtStartup
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
@@ -55,6 +58,27 @@ class QuoteSeedingDatabaseTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun `startup retries a full disk without replacing existing quotes`() = runTest {
+        val dao = database.quoteDao()
+        dao.insert(userQuote)
+        var attempts = 0
+        val intermittent = object : QuoteDao by dao {
+            override suspend fun seedCanonicalQuotes(quotes: List<QuoteEntity>) {
+                if (++attempts == 1) throw SQLiteFullException("Database full")
+                dao.seedCanonicalQuotes(quotes)
+            }
+        }
+        val repository = QuoteRepositoryImpl(intermittent, timeProvider, mockk(), database.archivedQuoteDao())
+
+        repository.seedAtStartup()
+
+        assertThat(attempts).isEqualTo(2)
+        assertThat(testScheduler.currentTime).isAtLeast(5_000L)
+        assertThat(dao.getById(userQuote.id)).isEqualTo(userQuote)
+        assertCanonicalIdentities()
     }
 
     @Test
