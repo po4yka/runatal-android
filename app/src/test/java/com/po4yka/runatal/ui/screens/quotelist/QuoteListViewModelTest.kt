@@ -418,6 +418,18 @@ class QuoteListViewModelTest {
         coVerify(exactly = 1) { userPreferencesManager.updateQuoteSearchQuery("last search", any()) }
     }
 
+    @Test
+    fun `failed preference write keeps the local filter and reports the failure`() = runTest {
+        coEvery { userPreferencesManager.updateQuoteListFilter(any()) } throws java.io.IOException("disk")
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.events.test {
+            viewModel.setFilter(QuoteFilter.USER_CREATED)
+            assertThat(awaitItem()).isEqualTo(QuoteListEvent.ShowMessage("Could not save the library filter"))
+        }
+        assertThat(viewModel.uiState.value.currentFilter).isEqualTo(QuoteFilter.USER_CREATED)
+    }
+
     private fun createViewModel(): QuoteListViewModel {
         return QuoteListViewModel(
             quoteRepository = quoteRepository,

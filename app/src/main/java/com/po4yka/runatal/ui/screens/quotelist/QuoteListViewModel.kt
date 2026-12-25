@@ -121,7 +121,12 @@ internal class QuoteListViewModel @Inject constructor(
         currentFilter.value = filter
         _uiState.update { it.copy(currentFilter = filter) }
         viewModelScope.launch {
-            userPreferencesManager.updateQuoteListFilter(filter.persistedValue)
+            try {
+                userPreferencesManager.updateQuoteListFilter(filter.persistedValue)
+            } catch (exception: IOException) {
+                Log.e(TAG, "Failed to save the library filter", exception)
+                _events.send(QuoteListEvent.ShowMessage("Could not save the library filter"))
+            }
         }
     }
 
@@ -164,6 +169,8 @@ internal class QuoteListViewModel @Inject constructor(
             } catch (e: IOException) {
                 Log.e(TAG, "IO error toggling favorite", e)
                 _events.send(QuoteListEvent.ShowMessage("Failed to update favorite: ${e.message}"))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state toggling favorite", e)
                 _events.send(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
@@ -187,6 +194,8 @@ internal class QuoteListViewModel @Inject constructor(
                 _events.send(QuoteListEvent.QuoteMoved(change))
             } catch (exception: IOException) {
                 showLifecycleFailure(exception)
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 showLifecycleFailure(exception)
             }
@@ -200,6 +209,8 @@ internal class QuoteListViewModel @Inject constructor(
                 quoteRepository.undoLifecycleChange(change)
             } catch (exception: IOException) {
                 showLifecycleFailure(exception)
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: IllegalStateException) {
                 showLifecycleFailure(exception)
             }
