@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,6 +88,7 @@ fun OnboardingScreen(
     }
     var currentStepIndex by rememberSaveable { mutableIntStateOf(OnboardingStep.WELCOME.ordinal) }
     val onboardingStep = OnboardingStep.entries[currentStepIndex]
+    val stepScroll = key(onboardingStep) { rememberScrollState() }
 
     Scaffold(
         modifier = Modifier.testTag("onboarding_screen"),
@@ -121,7 +123,7 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(stepScroll)
         ) {
             OnboardingStepHeader(
                 currentStep = onboardingStep,
