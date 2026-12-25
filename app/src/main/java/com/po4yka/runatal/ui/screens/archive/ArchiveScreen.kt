@@ -96,6 +96,7 @@ fun ArchiveScreen(
             }
             is ArchiveSnackbarEvent.ShowMessage -> {
                 snackbarHostState.showSnackbar(event.message)
+                viewModel.snackbarHandled(event)
                 return@CollectWhileResumed
             }
         }
@@ -104,7 +105,7 @@ fun ArchiveScreen(
             actionLabel = "Undo",
             duration = SnackbarDuration.Short
         )
-        if (result == SnackbarResult.ActionPerformed) {
+        if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {
             viewModel.undoRestore(undoPayload)
         }
     }

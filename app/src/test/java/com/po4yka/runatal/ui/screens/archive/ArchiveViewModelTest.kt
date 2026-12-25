@@ -82,6 +82,27 @@ class ArchiveViewModelTest {
     }
 
     @Test
+    fun `batch undo survives collector cancellation until the next host acknowledges it once`() = runTest {
+        viewModel.restoreAllArchivedQuotes()
+        advanceUntilIdle()
+        val expected = ArchiveSnackbarEvent.RestoredBatch(archived.map { receipt(it) })
+        viewModel.snackbarEvent.test {
+            assertThat(awaitItem()).isEqualTo(expected)
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.snackbarEvent.test {
+            val resumed = awaitItem() as ArchiveSnackbarEvent.RestoredBatch
+            assertThat(resumed).isEqualTo(expected)
+            assertThat(viewModel.snackbarHandled(resumed)).isTrue()
+            viewModel.undoRestore(resumed.changes)
+            assertThat(viewModel.snackbarHandled(resumed)).isFalse()
+        }
+        advanceUntilIdle()
+        coVerify(exactly = 1) { repository.undoChanges(expected.changes) }
+        viewModel.snackbarEvent.test { expectNoEvents() }
+    }
+
+    @Test
     fun `hidden restore all is a positive batch operation`() = runTest {
         viewModel.selectTab(ArchiveTab.HIDDEN)
         viewModel.restoreAllArchivedQuotes()

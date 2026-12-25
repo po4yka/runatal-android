@@ -246,10 +246,16 @@ class QuoteListViewModelTest {
         viewModel.events.test {
             viewModel.archiveQuote(testQuotes.first())
             advanceUntilIdle()
-            assertThat((awaitItem() as QuoteListEvent.QuoteMoved).change.state).isEqualTo(QuoteLifecycleState.ARCHIVED)
+            val first = awaitItem() as QuoteListEvent.QuoteMoved
+            assertThat(first.change.state).isEqualTo(QuoteLifecycleState.ARCHIVED)
             viewModel.hideQuote(testQuotes[1])
             advanceUntilIdle()
-            assertThat((awaitItem() as QuoteListEvent.QuoteMoved).change.state).isEqualTo(QuoteLifecycleState.HIDDEN)
+            expectNoEvents()
+            assertThat(viewModel.snackbarHandled(first)).isTrue()
+            val second = awaitItem() as QuoteListEvent.QuoteMoved
+            assertThat(second.change.state).isEqualTo(QuoteLifecycleState.HIDDEN)
+            assertThat(viewModel.snackbarHandled(first)).isFalse()
+            assertThat(viewModel.snackbarHandled(second)).isTrue()
             coVerify { quoteRepository.archiveQuote(1L) }
             coVerify { quoteRepository.hideQuote(2L) }
             cancelAndIgnoreRemainingEvents()

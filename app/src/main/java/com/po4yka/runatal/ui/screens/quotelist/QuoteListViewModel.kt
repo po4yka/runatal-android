@@ -12,13 +12,12 @@ import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
 import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
+import com.po4yka.runatal.util.PendingMessages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -53,8 +52,8 @@ internal class QuoteListViewModel @Inject constructor(
     private val pendingSearchWrite = MutableStateFlow<SearchWrite?>(null)
     private var lastPersistedSearch: SearchWrite? = null
     private var filterWasChanged = false
-    private val _events = Channel<QuoteListEvent>(Channel.BUFFERED)
-    val events = _events.receiveAsFlow()
+    private val _events = PendingMessages<QuoteListEvent>()
+    val events = _events.current
 
     /** @suppress */
     companion object {
@@ -106,14 +105,17 @@ internal class QuoteListViewModel @Inject constructor(
             } catch (e: IOException) {
                 Log.e(TAG, "IO error loading quotes", e)
                 _uiState.update { it.copy(isLoading = false) }
-                _events.send(QuoteListEvent.ShowMessage("Failed to load quotes: ${e.message}"))
+                _events.add(QuoteListEvent.ShowMessage("Failed to load quotes: ${e.message}"))
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state loading quotes", e)
                 _uiState.update { it.copy(isLoading = false) }
-                _events.send(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
+                _events.add(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
             }
         }
     }
+
+    /** Acknowledge only after the snackbar returns a result. */
+    fun snackbarHandled(event: QuoteListEvent): Boolean = _events.acknowledge(event)
 
     /** Changes the active tab filter and persists it. */
     fun setFilter(filter: QuoteFilter) {
@@ -125,7 +127,7 @@ internal class QuoteListViewModel @Inject constructor(
                 userPreferencesManager.updateQuoteListFilter(filter.persistedValue)
             } catch (exception: IOException) {
                 Log.e(TAG, "Failed to save the library filter", exception)
-                _events.send(QuoteListEvent.ShowMessage("Could not save the library filter"))
+                _events.add(QuoteListEvent.ShowMessage("Could not save the library filter"))
             }
         }
     }
@@ -157,7 +159,7 @@ internal class QuoteListViewModel @Inject constructor(
         } catch (exception: IOException) {
             Log.e(TAG, "Failed to persist Library search", exception)
             val message = "Couldn't save the search. Your current results remain available."
-            _events.trySend(QuoteListEvent.ShowMessage(message))
+            _events.add(QuoteListEvent.ShowMessage(message))
         }
     }
 
@@ -168,12 +170,12 @@ internal class QuoteListViewModel @Inject constructor(
                 quoteRepository.toggleFavorite(quote.id, !quote.isFavorite)
             } catch (e: IOException) {
                 Log.e(TAG, "IO error toggling favorite", e)
-                _events.send(QuoteListEvent.ShowMessage("Failed to update favorite: ${e.message}"))
+                _events.add(QuoteListEvent.ShowMessage("Failed to update favorite: ${e.message}"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state toggling favorite", e)
-                _events.send(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
+                _events.add(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
             }
         }
     }
@@ -191,7 +193,7 @@ internal class QuoteListViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val change = command(quote.id)
-                _events.send(QuoteListEvent.QuoteMoved(change))
+                _events.add(QuoteListEvent.QuoteMoved(change))
             } catch (exception: IOException) {
                 showLifecycleFailure(exception)
             } catch (exception: CancellationException) {
@@ -217,9 +219,9 @@ internal class QuoteListViewModel @Inject constructor(
         }
     }
 
-    private suspend fun showLifecycleFailure(exception: Exception) {
+    private fun showLifecycleFailure(exception: Exception) {
         Log.e(TAG, "Quote lifecycle action failed", exception)
-        _events.send(QuoteListEvent.ShowMessage("Failed to update quote: ${exception.message}"))
+        _events.add(QuoteListEvent.ShowMessage("Failed to update quote: ${exception.message}"))
     }
 
     private data class SearchWrite(val query: String, val generation: Long)

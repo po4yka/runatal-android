@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
@@ -32,6 +33,24 @@ import org.junit.runner.RunWith
 class QuoteLifecycleUiTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun library_undoRemainsAvailableAfterPauseAndResume() {
+        val text = "Paused undo ${System.nanoTime()}"
+        createQuote(text)
+        openActions(text)
+        composeRule.onNodeWithText("Archive Quote").performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
+        }
+        val scenario = composeRule.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.STARTED)
+        composeRule.waitForIdle()
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText("\"$text\""))
+        composeRule.onNodeWithText("\"$text\"").assertIsDisplayed()
+    }
 
     @Test
     fun library_hideQuoteAppearsInHiddenAndRestoresToLibrary() {

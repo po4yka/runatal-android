@@ -98,19 +98,17 @@ internal fun QuoteListScreen(
 
     CollectWhileResumed(viewModel.events) { event ->
         when (event) {
-            is QuoteListEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
+            is QuoteListEvent.ShowMessage -> {
+                snackbarHostState.showSnackbar(event.message)
+                viewModel.snackbarHandled(event)
+            }
             is QuoteListEvent.QuoteMoved -> {
                 val result = snackbarHostState.showSnackbar(
-                    message = when (event.change.state) {
-                        QuoteLifecycleState.TRASH -> "Quote moved to trash"
-                        QuoteLifecycleState.ARCHIVED -> "Quote archived"
-                        QuoteLifecycleState.HIDDEN -> "Quote hidden"
-                        QuoteLifecycleState.ACTIVE -> "Quote restored"
-                    },
+                    message = event.change.state.moveMessage(),
                     actionLabel = "Undo",
                     duration = SnackbarDuration.Short
                 )
-                if (result == SnackbarResult.ActionPerformed) {
+                if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {
                     haptics.lightToggle()
                     viewModel.undoQuoteMove(event.change)
                 }
@@ -633,4 +631,11 @@ private fun DeleteDialogQuotePreview(text: String, author: String) {
             )
         }
     }
+}
+
+private fun QuoteLifecycleState.moveMessage(): String = when (this) {
+    QuoteLifecycleState.TRASH -> "Quote moved to trash"
+    QuoteLifecycleState.ARCHIVED -> "Quote archived"
+    QuoteLifecycleState.HIDDEN -> "Quote hidden"
+    QuoteLifecycleState.ACTIVE -> "Quote restored"
 }
