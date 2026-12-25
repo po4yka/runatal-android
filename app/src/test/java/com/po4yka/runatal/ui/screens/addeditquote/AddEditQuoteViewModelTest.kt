@@ -560,16 +560,49 @@ class AddEditQuoteViewModelTest {
         }
     }
 
-    @Test
-    fun `historical preview follows the saved selection and stores only direct fallback glyphs`() = runTest {
+    private fun historicalService(): HistoricalTranslationService {
         val dataset = bundledTranslationTestData()
-        val service = HistoricalTranslationService(
+        return HistoricalTranslationService(
             TranslationEngineFactory(
                 ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
                 YoungerFutharkTranslationEngine(dataset, dataset),
                 EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
             )
         )
+    }
+
+    @Test
+    fun `local preview selection survives preference changes and restored historical drafts`() = runTest {
+        val handle = SavedStateHandle()
+        val historical = BuildHistoricalTranslationBundleUseCase(historicalService())
+        coEvery { quoteRepository.getQuoteById(1L) } returns testQuote.copy(
+            textLatin = "Hlewagastiz", renderingMode = TranslationMode.TRANSLATE,
+            renderingFidelity = TranslationFidelity.STRICT
+        )
+        viewModel = createEditor(1L, handle, historical)
+        advanceUntilIdle()
+        viewModel.updateSelectedScript(RunicScript.YOUNGER_FUTHARK)
+        viewModel.updateTextLatin("I hunt")
+        advanceUntilIdle()
+        val expected = viewModel.uiState.value.selectedPreview
+        assertThat(expected).isNotEmpty()
+
+        preferencesFlow.value = defaultPreferences.copy(selectedFont = "babelstone")
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.selectedFont).isEqualTo("babelstone")
+        assertThat(viewModel.uiState.value.selectedScript).isEqualTo(RunicScript.YOUNGER_FUTHARK)
+        assertThat(viewModel.uiState.value.canSave).isTrue()
+
+        val restored = createEditor(1L, handle, historical)
+        advanceUntilIdle()
+        assertThat(restored.uiState.value.selectedScript).isEqualTo(RunicScript.YOUNGER_FUTHARK)
+        assertThat(restored.uiState.value.selectedPreview).isEqualTo(expected)
+        assertThat(restored.uiState.value.canSave).isTrue()
+    }
+
+    @Test
+    fun `historical preview follows the saved selection and stores only direct fallback glyphs`() = runTest {
+        val service = historicalService()
         val script = RunicScript.YOUNGER_FUTHARK
         val variant = YoungerFutharkVariant.SHORT_TWIG
         val loaded = testQuote.copy(

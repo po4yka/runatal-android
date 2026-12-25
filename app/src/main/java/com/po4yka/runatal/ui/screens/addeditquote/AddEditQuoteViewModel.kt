@@ -48,6 +48,9 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
+    private var draftScript = savedStateHandle.get<String>(DRAFT_SCRIPT)?.let { name ->
+        RunicScript.entries.firstOrNull { it.name == name }
+    }
     private var previewJob: Job? = null
     private var loadedQuoteId: Long? = null
     private var loadedQuote: Quote? = null
@@ -57,6 +60,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
 
     private val _uiState = MutableStateFlow(
         AddEditQuoteUiState(
+            selectedScript = draftScript ?: RunicScript.DEFAULT,
             textLatin = restoreDraft(DRAFT_TEXT, QuoteInputPolicy.MAX_QUOTE_LENGTH),
             author = restoreDraft(DRAFT_AUTHOR, QuoteInputPolicy.MAX_AUTHOR_LENGTH),
             showConfirmation = savedStateHandle[SAVED_CONFIRMATION] ?: false
@@ -77,6 +81,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
     companion object {
         private const val TAG = "AddEditQuoteViewModel"
         private const val OVERFLOW_UNITS = 2
+        private const val DRAFT_SCRIPT = "editor.script"
         private const val DRAFT_TEXT = "editor.text"
         private const val DRAFT_AUTHOR = "editor.author"
         private const val SAVED_QUOTE_ID = "editor.quoteId"
@@ -91,7 +96,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
             userPreferencesManager.userPreferencesFlow.collectLatest { prefs ->
                 _uiState.update {
                     it.copy(
-                        selectedScript = prefs.selectedScript,
+                        selectedScript = draftScript ?: prefs.selectedScript,
                         selectedFont = prefs.selectedFont
                     )
                 }
@@ -200,6 +205,8 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
      * Updates the selected script for preview.
      */
     fun updateSelectedScript(script: RunicScript) {
+        draftScript = script
+        savedStateHandle[DRAFT_SCRIPT] = script.name
         _uiState.update { it.copy(selectedScript = script) }
         recomputeDerivedState()
     }
