@@ -9,6 +9,7 @@ import androidx.room3.Update
 import com.po4yka.runatal.data.local.entity.PackQuoteEntity
 import com.po4yka.runatal.data.local.entity.QuoteEntity
 import com.po4yka.runatal.data.local.entity.QuotePackEntity
+import com.po4yka.runatal.domain.model.QuotePackContentCatalog
 import kotlinx.coroutines.flow.Flow
 
 private const val PACKS_WITH_AVAILABLE_COUNTS =
@@ -132,10 +133,10 @@ interface PackContentMutations {
         "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId)")
     suspend fun deleteOldRevision(packId: Long, key: String): Int
 
-    /** Keep protected content and all dependent data under the original database id. */
+    /** Keep protected or proven detached revisions and their dependent data under the original id. */
     @Query("UPDATE quotes SET canonicalKey=NULL WHERE canonicalKey=:key AND isUserCreated=0 " +
-        "AND lifecycleState='ACTIVE' AND NOT (" + DISPOSABLE_PACK_CONTENT + ")")
-    suspend fun preserveOldRevision(packId: Long, key: String): Int
+        "AND lifecycleState='ACTIVE' AND (:published OR NOT (" + DISPOSABLE_PACK_CONTENT + "))")
+    suspend fun preserveOldRevision(packId: Long, key: String, published: Boolean): Int
 
     /** Honors explicit permanent deletion when materializing bundled content. */
     @Query("SELECT EXISTS(SELECT 1 FROM canonical_quote_tombstones WHERE canonicalKey=:key)")
@@ -170,7 +171,8 @@ interface PackContentMutations {
             if (old.lifecycleState != "ACTIVE" || (old.textLatin == quote.textLatin && old.author == quote.author)) {
                 return old.id
             }
-            check(deleteOldRevision(packId, key) == 1 || preserveOldRevision(packId, key) == 1) {
+            val published = QuotePackContentCatalog.wasPublished(packId, key, old.textLatin, old.author)
+            check(deleteOldRevision(packId, key) == 1 || preserveOldRevision(packId, key, published) == 1) {
                 "Pack content identity conflicts with an existing quote"
             }
         }

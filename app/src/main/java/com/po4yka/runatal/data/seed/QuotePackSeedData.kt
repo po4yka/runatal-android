@@ -67,7 +67,7 @@ internal object QuotePackSeedData {
         return content.quotes.map { quote ->
             QuoteEntity(
                 textLatin = quote.text,
-                author = "${content.sourceLabel} · ${quote.label}",
+                author = content.author(quote),
                 canonicalKey = "pack:$packId:${quote.id}"
             )
         }

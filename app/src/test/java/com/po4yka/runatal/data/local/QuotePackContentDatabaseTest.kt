@@ -113,6 +113,29 @@ class QuotePackContentDatabaseTest {
     }
 
     @Test
+    fun `reinstall preserves an unfavorited detached quote and installs the new edition`() = runTest {
+        repository.seedIfNeeded()
+        val dao = database.quotePackDao()
+        val quotes = database.quoteDao()
+        val original = QuotePackSeedData.getPackQuotes(1L)
+        repository.setLibraryMembership(1L, true)
+        val old = checkNotNull(dao.findRevision("pack:1:0"))
+        quotes.updateFavoriteStatus(old.id, true)
+        repository.setLibraryMembership(1L, false)
+        quotes.updateFavoriteStatus(old.id, false)
+        assertThat(membershipCount(1L)).isEqualTo(0L)
+
+        val revised = original.toMutableList()
+        revised[0] = revised[0].copy(textLatin = "Updated wording")
+        repeat(2) { dao.setLibraryMembership(1L, true, revised) }
+
+        assertThat(dao.findRevision("pack:1:0")?.textLatin).isEqualTo("Updated wording")
+        assertThat(quotes.getById(old.id)).isEqualTo(old.copy(canonicalKey = null))
+        assertThat(quotes.installedPackIds(old.id)).isEmpty()
+        assertThat(membershipCount(1L)).isEqualTo(original.size.toLong())
+    }
+
+    @Test
     fun `content collision rolls back earlier inserted quotes joins and membership flag`() = runTest {
         repository.seedIfNeeded()
         val collision = QuotePackSeedData.getPackQuotes(1L)[2].copy(textLatin = "Preserve changed content")

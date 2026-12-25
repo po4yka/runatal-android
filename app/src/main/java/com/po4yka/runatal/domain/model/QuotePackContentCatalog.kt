@@ -3,7 +3,9 @@ package com.po4yka.runatal.domain.model
 internal data class QuotePackContent(
     val sourceLabel: String,
     val quotes: List<PackContentQuote>
-)
+) {
+    fun author(quote: PackContentQuote): String = "$sourceLabel · ${quote.label}"
+}
 
 internal data class PackContentQuote(
     /** Permanent within this pack. Keep the original values for existing rows and deletion markers. */
@@ -15,7 +17,8 @@ internal data class PackContentQuote(
 )
 
 internal object QuotePackContentCatalog {
-    private val contents = mapOf(
+    // Keep published editions immutable. Append revisions that copy only the changed packs and entries.
+    private val firstEdition = mapOf(
         1L to QuotePackContent(
             sourceLabel = "Modern Hávamál paraphrases",
             quotes = listOf(
@@ -197,7 +200,18 @@ internal object QuotePackContentCatalog {
         )
     )
 
-    fun content(packId: Long): QuotePackContent? = contents[packId]
+    private val editions = listOf(firstEdition)
+
+    fun content(packId: Long): QuotePackContent? = editions.last()[packId]
+
+    /** A detached quote can lose its favorite flag. Only a published tuple proves its origin then. */
+    fun wasPublished(packId: Long, key: String, text: String, author: String): Boolean =
+        editions.any { edition ->
+            val pack = edition[packId] ?: return@any false
+            pack.quotes.any { quote ->
+                key == "pack:$packId:${quote.id}" && text == quote.text && author == pack.author(quote)
+            }
+        }
 
     fun sourceLabel(pack: QuotePack): String = content(pack.id)?.sourceLabel ?: "Curated collection"
 
