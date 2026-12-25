@@ -23,6 +23,13 @@ class ScreenLifecycleCollectionArchitectureTest {
         assertNoArchitectureViolations(violations)
     }
 
+    @Test
+    fun `screen messages do not collect from a stopped entry`() {
+        val directCollection = Regex("""viewModel\.\w+\.collect(?:Latest)?\s*[({]""")
+        val violations = screenSourceFiles().filter { directCollection.containsMatchIn(it.toFile().readText()) }
+        assertNoArchitectureViolations(violations.map { "$it: use lifecycle-aware collection" })
+    }
+
     private companion object {
         val plainCollectAsStatePattern = Regex("""\bcollectAsState\s*\(""")
     }

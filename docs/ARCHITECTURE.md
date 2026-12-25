@@ -5,13 +5,15 @@ The [Kotlin source root](../app/src/main/java/com/po4yka/runatal/) contains the 
 
 ## Screen and data flow
 
-1. A Compose screen in `ui/screens` collects ViewModel state with `collectAsStateWithLifecycle()`. It sends user actions to the ViewModel.
+1. The activity-scoped `AppViewModel` waits for a committed preference snapshot. A read failure offers a retry and preserves the navigation stack. A Compose screen in `ui/screens` collects ViewModel state with `collectAsStateWithLifecycle()`. It sends user actions to the ViewModel.
 2. The ViewModel calls a use case or repository. Hilt modules in `di` supply the implementations and dispatchers.
 3. Room stores content. DataStore stores preferences. Changes flow back to the ViewModel and screen.
-4. [Navigation 3](../app/src/main/java/com/po4yka/runatal/ui/navigation/NavGraph.kt) uses serializable keys in `Routes.kt` and an entry provider. Entry metadata identifies onboarding and the top-level tabs. Other entries use detail transitions.
+4. [Navigation 3](../app/src/main/java/com/po4yka/runatal/ui/navigation/NavGraph.kt) uses serializable keys in `Routes.kt` and an entry provider. Entry metadata identifies onboarding and the top-level tabs. Other entries use detail transitions. Windows narrower than 600 dp show the bottom bar. Wider windows use a Material 3 navigation rail. Both use the same back stack.
+5. Screens collect transient messages only while the entry is resumed. The quote editor stores completion in `SavedStateHandle`. Recreation after an edit or deletion cannot repeat the mutation.
 
 `domain` contains models, repository contracts, use cases, and text engines. It has no Android or data-layer imports.
-`data/repository` contains the implementations and the archive, pack, and reference contracts.
+All UI repository contracts are in `domain/repository`. Hilt binds them to the implementations in `data/repository` and `data/preferences`. The UI has no imports from `data`.
+The [layer tests](../app/src/test/java/com/po4yka/runatal/architecture/LayerArchitectureTest.kt) check these boundaries and verify the class and method names in the hand-written baseline profile.
 
 ## Storage and upgrades
 
@@ -21,7 +23,8 @@ Keep [exported schemas](../app/schemas/) in version control. Test upgrades from 
 
 - `data/local/dao` contains queries and transactions. Active history excludes inactive quotes before it applies the display limit.
 - `data/seed` contains the built-in quotes, packs, and rune references. Stable keys identify pack entries across text changes. A user edit can detach a reused quote from a built-in pack.
-- `data/preferences` reads and writes the DataStore that `DataStoreModule` supplies. The app and widget share reading preferences.
+- `data/preferences` reads and writes the DataStore that `DataStoreModule` supplies. The app and widget share reading preferences. Display observers retry after I/O errors. Startup and notification delivery require successful reads.
+- The app applies the launcher icon after DataStore commits the selection. Android 13 and later update all aliases in one transaction. Older versions enable the selected alias first.
 
 ## How a quote becomes runes
 
@@ -31,7 +34,8 @@ The quote stores its direct glyphs. When a mapping changes, migrate only values 
 [ResolveQuoteRenderingUseCase](../app/src/main/java/com/po4yka/runatal/domain/usecase/quote/ResolveQuoteRenderingUseCase.kt) uses the saved mode, fidelity, and Younger variant.
 Historical translation has separate records and engine and dataset versions.
 The [translation guide](translation/IMPLEMENTED_ARCHITECTURE.md) describes the engines and [curation policy](translation/CURATION_POLICY.md).
-The experimental control is available in debug builds. Saved choices also apply in release builds.
+Debug builds pre-load the experimental datasets. Release builds load them on demand for saved choices.
+The translation repository runs cache decoding and translation on the injected default dispatcher.
 
 ## Background work
 
