@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,12 +44,19 @@ class QuoteLifecycleUiTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
         }
+        val list = composeRule.onNodeWithTag("quote_list_lazy")
+        fun rowCount() = composeRule.onAllNodesWithTag("quote_list_lazy").fetchSemanticsNodes()
+            .singleOrNull()?.config?.get(SemanticsProperties.CollectionInfo)?.rowCount ?: 0
+        waitUntilAbsent(text)
+        val archivedCount = rowCount()
         val scenario = composeRule.activityRule.scenario
         scenario.moveToState(Lifecycle.State.STARTED)
         composeRule.waitForIdle()
         scenario.moveToState(Lifecycle.State.RESUMED)
         composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
+        // Wait for the Room invalidation before scrolling through the previous snapshot.
+        composeRule.waitUntil(10_000) { rowCount() == archivedCount + 1 }
+        list.performScrollToNode(hasText(text))
         composeRule.onNodeWithText(text).assertIsDisplayed()
     }
 
