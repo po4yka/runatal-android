@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -154,6 +156,8 @@ class CoreFlowsUiTest {
 
         dismissOnboardingIfNeeded(composeRule)
 
+        composeRule.onNodeWithTag("tab_library").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("unrelated previous search")
         composeRule.onNodeWithTag("tab_create").performClick()
 
         composeRule.waitUntil(10_000) {
@@ -175,6 +179,7 @@ class CoreFlowsUiTest {
 
         val customFilter = hasText("Mine") and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        composeRule.onNode(customFilter).assertIsSelected()
         composeRule.onNode(customFilter).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodes(customFilter and isSelected()).fetchSemanticsNodes().size == 1

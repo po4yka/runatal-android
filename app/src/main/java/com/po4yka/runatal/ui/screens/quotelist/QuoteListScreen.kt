@@ -1,5 +1,8 @@
 package com.po4yka.runatal.ui.screens.quotelist
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +86,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QuoteListScreen(
+    reveal: QuoteFilter?,
+    onRevealed: () -> Unit,
     onRead: (Long, RunicScript) -> Unit,
     onNavigateToAddQuote: () -> Unit,
     onNavigateToEditQuote: (Long) -> Unit,
@@ -94,6 +99,15 @@ internal fun QuoteListScreen(
     viewModel: QuoteListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var listGeneration by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(reveal) {
+        if (reveal != null) {
+            viewModel.updateSearchQuery("")
+            viewModel.setFilter(reveal)
+            listGeneration++
+            onRevealed()
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val haptics = rememberHapticFeedback()
     val packs: PacksViewModel? = if (showingPacks) hiltViewModel<PacksViewModel>() else null
@@ -162,8 +176,10 @@ internal fun QuoteListScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                LibraryResults(uiState, viewModel, packs, onOpenPack, onRead, onNavigateToAddQuote) {
-                    bottomSheetQuote = it
+                key(listGeneration) {
+                    LibraryResults(uiState, viewModel, packs, onOpenPack, onRead, onNavigateToAddQuote) {
+                        bottomSheetQuote = it
+                    }
                 }
             }
         }

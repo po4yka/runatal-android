@@ -2,6 +2,8 @@
 
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.runtime.MutableState
+import com.po4yka.runatal.ui.screens.quotelist.QuoteFilter
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -94,6 +96,7 @@ fun NavGraph(
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) {
+    val reveal = rememberSaveable { mutableStateOf<QuoteFilter?>(null) }
     var showingPacks by rememberSaveable { mutableStateOf(false) }
     val requiredRoot = startupRoot(backStack.lastOrNull(), hasCompletedOnboarding)
     if (requiredRoot != null) {
@@ -161,6 +164,7 @@ fun NavGraph(
                     }
                 },
                 entryProvider = navEntryProvider(
+                    reveal = reveal,
                     showingPacks = showingPacks,
                     onShowPacks = { showingPacks = it },
                     backStack = backStack,
@@ -248,6 +252,7 @@ private data class TopLevelDestination(
 
 @Composable
 private fun navEntryProvider(
+    reveal: MutableState<QuoteFilter?>,
     showingPacks: Boolean,
     onShowPacks: (Boolean) -> Unit,
     backStack: MutableList<NavKey>,
@@ -258,11 +263,12 @@ private fun navEntryProvider(
     OnboardingEntries(selectedScript, onSelectOnboardingStyle, onCompleteOnboarding)
     val viewLibrary = {
         while (backStack.isNotEmpty() && !backStack.last().isRoot()) backStack.removeLastOrNull()
+        if (reveal.value == null) reveal.value = QuoteFilter.ALL
         onShowPacks(false)
         switchTopLevelRoute(backStack, QuoteListRoute)
     }
-    TopLevelEntries(backStack, selectedScript, showingPacks, onShowPacks, viewLibrary)
-    DetailEntries(backStack, selectedScript, viewLibrary)
+    TopLevelEntries(backStack, selectedScript, reveal, showingPacks, onShowPacks, viewLibrary)
+    DetailEntries(backStack, selectedScript, reveal, viewLibrary)
 }
 
 @Composable
@@ -284,6 +290,7 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
 private fun EntryProviderScope<NavKey>.TopLevelEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
+    reveal: MutableState<QuoteFilter?>,
     showingPacks: Boolean,
     onShowPacks: (Boolean) -> Unit,
     viewLibrary: () -> Unit
@@ -313,6 +320,8 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
     }
     entry<QuoteListRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteListScreen(
+            reveal = reveal.value,
+            onRevealed = { reveal.value = null },
             onRead = { id, script -> backStack.pushDetail(ReadQuoteRoute(id, script)) },
             onNavigateToAddQuote = {
                 backStack.pushDetail(AddEditQuoteRoute())
@@ -335,7 +344,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
         AddEditQuoteScreen(
             quoteId = 0,
             onNavigateBack = { switchTopLevelRoute(backStack, QuoteRoute) },
-            onViewLibrary = viewLibrary,
+            onViewLibrary = { reveal.value = QuoteFilter.USER_CREATED; viewLibrary() },
             onOpenTools = { backStack.pushDetail(TranslationRoute) },
             onOpenRune = { id, example -> backStack.pushDetail(RuneDetailRoute(id, example)) }
         )
@@ -361,6 +370,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
 private fun EntryProviderScope<NavKey>.DetailEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
+    reveal: MutableState<QuoteFilter?>,
     viewLibrary: () -> Unit
 ) {
     entry<AddEditQuoteRoute> { route ->
@@ -368,7 +378,7 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
             quoteId = route.quoteId,
             onOpenRune = { id, example -> backStack.pushDetail(RuneDetailRoute(id, example)) },
             onNavigateBack = { backStack.popDetail(route) },
-            onViewLibrary = viewLibrary
+            onViewLibrary = { reveal.value = QuoteFilter.USER_CREATED; viewLibrary() }
         )
     }
     entry<PackDetailRoute> { route ->
