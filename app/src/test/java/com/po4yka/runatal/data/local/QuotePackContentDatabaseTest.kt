@@ -10,6 +10,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.local.entity.PackQuoteEntity
 import com.po4yka.runatal.data.local.entity.QuotePackEntity
+import com.po4yka.runatal.data.local.entity.QuoteReadEntity
 import com.po4yka.runatal.data.repository.QuotePackRepositoryImpl
 import com.po4yka.runatal.data.seed.QuotePackSeedData
 import com.po4yka.runatal.domain.model.QuotePackContentCatalog
@@ -242,7 +243,7 @@ class QuotePackContentDatabaseTest {
         val stored = checkNotNull(database.quotePackDao().findContent(
             expected.textLatin, expected.author, checkNotNull(expected.canonicalKey)
         ))
-        database.readingHistoryDao().record(com.po4yka.runatal.data.local.entity.QuoteReadEntity(
+        database.readingHistoryDao().record(QuoteReadEntity(
             quoteId = stored.id, epochDay = 1L, script = "ELDER_FUTHARK", readAt = 10L
         ))
         repository.setLibraryMembership(1L, false)
@@ -254,6 +255,59 @@ class QuotePackContentDatabaseTest {
             expected.textLatin, expected.author, checkNotNull(expected.canonicalKey)
         )?.id).isEqualTo(stored.id)
         assertThat(database.readingHistoryDao().readings().first()).hasSize(1)
+    }
+
+    @Test
+    fun `upgrading an installed pack refreshes changed entries and retains protected revisions`() = runTest {
+        val dao = database.quotePackDao()
+        val pack = QuotePackSeedData.getInitialPacks().first().copy(isInLibrary = true)
+        val current = QuotePackSeedData.getPackQuotes(pack.id)
+        val previous = listOf(
+            current[2].copy(author = "Old attribution"),
+            current[0].copy(textLatin = "Earlier text"),
+            current[1],
+            current[3].copy(canonicalKey = "pack:1:4", textLatin = "Retired entry")
+        )
+        dao.seedCanonicalPacks(listOf(pack), mapOf(pack.id to previous))
+        val saved = checkNotNull(dao.findRevision("pack:1:0"))
+        val unchanged = checkNotNull(dao.findRevision("pack:1:1"))
+        database.quoteDao().updateFavoriteStatus(saved.id, true)
+        database.readingHistoryDao().record(QuoteReadEntity(
+            quoteId = saved.id, epochDay = 1L, script = "CIRTH", readAt = 1L
+        ))
+
+        repeat(2) { QuotePackRepositoryImpl(dao).seedIfNeeded() }
+        assertThat(dao.getById(pack.id)?.quoteCount).isEqualTo(4)
+        assertThat(membershipCount(pack.id)).isEqualTo(4L)
+        assertThat(dao.findRevision("pack:1:1")).isEqualTo(unchanged)
+        assertThat(dao.findRevision("pack:1:4")).isNull()
+        assertThat(dao.findRevision("pack:1:2")?.author).isEqualTo(current[2].author)
+        assertThat(dao.findRevision("pack:1:0")?.textLatin).isEqualTo(current[0].textLatin)
+        assertThat(database.quoteDao().getById(saved.id)).isEqualTo(saved.copy(isFavorite = true, canonicalKey = null))
+        assertThat(database.readingHistoryDao().readings().first().single().quoteId).isEqualTo(saved.id)
+        assertThat(database.quoteDao().getAll().none { it.author == "Old attribution" }).isTrue()
+    }
+
+    @Test
+    fun `reordering and editing a catalogue cannot resurrect a hidden or purged identity`() = runTest {
+        val dao = database.quotePackDao()
+        val pack = QuotePackSeedData.getInitialPacks().first().copy(isInLibrary = true)
+        val original = QuotePackSeedData.getPackQuotes(pack.id)
+        dao.seedCanonicalPacks(listOf(pack), mapOf(pack.id to original))
+        val hidden = checkNotNull(dao.findRevision("pack:1:0"))
+        val purged = checkNotNull(dao.findRevision("pack:1:1"))
+        database.archivedQuoteDao().updateState(hidden.id, "ACTIVE", "HIDDEN", "hide", 1L)
+        database.archivedQuoteDao().updateState(purged.id, "ACTIVE", "TRASH", "trash", 2L)
+        database.archivedQuoteDao().emptyTrash(3L)
+
+        val updated = original.reversed().map { it.copy(textLatin = "Revised " + it.textLatin) }
+        dao.seedCanonicalPacks(listOf(pack), mapOf(pack.id to updated))
+        assertThat(dao.findRevision("pack:1:0")?.lifecycleState).isEqualTo("HIDDEN")
+        assertThat(dao.wasPurged("pack:1:1")).isTrue()
+        assertThat(dao.findRevision("pack:1:1")).isNull()
+        assertThat(dao.getById(pack.id)?.quoteCount).isEqualTo(2)
+        assertThat(database.quoteDao().getAll().map { it.textLatin })
+            .containsExactlyElementsIn(updated.take(2).map { it.textLatin })
     }
 
     private suspend fun membershipCount(packId: Long): Long = database.useReaderConnection { connection ->

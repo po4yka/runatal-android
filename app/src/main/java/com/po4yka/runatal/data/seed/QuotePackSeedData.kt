@@ -64,11 +64,11 @@ internal object QuotePackSeedData {
 
     fun getPackQuotes(packId: Long): List<QuoteEntity> {
         val content = QuotePackContentCatalog.content(packId) ?: return emptyList()
-        return content.quotes.mapIndexed { index, quote ->
+        return content.quotes.map { quote ->
             QuoteEntity(
                 textLatin = quote.text,
                 author = "${content.sourceLabel} · ${quote.label}",
-                canonicalKey = "pack:$packId:$index"
+                canonicalKey = "pack:$packId:${quote.id}"
             )
         }
     }

@@ -17,6 +17,13 @@ private const val PACKS_WITH_AVAILABLE_COUNTS =
         "JOIN quotes q ON q.id=pq.quoteId WHERE pq.packId=p.id AND q.lifecycleState='ACTIVE') " +
         "ELSE p.quoteCount END AS quoteCount FROM quote_packs p "
 
+private const val DISPOSABLE_PACK_CONTENT =
+    "canonicalKey LIKE 'pack:%' AND isFavorite=0 AND isUserCreated=0 AND lifecycleState='ACTIVE' " +
+        "AND runicElder IS NULL AND runicYounger IS NULL AND runicCirth IS NULL " +
+        "AND NOT EXISTS (SELECT 1 FROM quote_reads WHERE quoteId=quotes.id) " +
+        "AND NOT EXISTS (SELECT 1 FROM translation_records WHERE quoteId=quotes.id AND isBackfilled=0) " +
+        "AND NOT EXISTS (SELECT 1 FROM pack_quotes WHERE quoteId=quotes.id AND packId<>:packId) "
+
 /** Owns the atomic pack, quote-content and membership aggregate. */
 @Dao
 interface QuotePackDao {
@@ -58,18 +65,28 @@ interface QuotePackDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMembership(membership: PackQuoteEntity)
 
-    /** Detaches a pack while preserving shared quotes. */
-    @Query("DELETE FROM pack_quotes WHERE packId=:packId")
-    suspend fun detachPack(packId: Long)
+    /** Keeps only the current catalogue membership for this pack. */
+    @Query("DELETE FROM pack_quotes WHERE packId=:packId AND quoteId NOT IN (:keepIds)")
+    suspend fun detachObsolete(packId: Long, keepIds: List<Long>)
 
-    /** Removes only unobserved pack-owned content; reading history and manually saved results remain intact. */
-    @Query("DELETE FROM quotes WHERE canonicalKey LIKE 'pack:%' AND isFavorite=0 AND isUserCreated=0 " +
-        "AND lifecycleState='ACTIVE' " +
-        "AND NOT EXISTS (SELECT 1 FROM quote_reads WHERE quoteId=quotes.id) " +
-        "AND NOT EXISTS (SELECT 1 FROM translation_records WHERE quoteId=quotes.id AND isBackfilled=0) " +
-        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId) " +
-        "AND NOT EXISTS (SELECT 1 FROM pack_quotes WHERE quoteId=quotes.id AND packId<>:packId)")
-    suspend fun deleteUnprotectedContent(packId: Long)
+    /** Deletes obsolete content only when this pack owns the last unprotected copy. */
+    @Query("DELETE FROM quotes WHERE " + DISPOSABLE_PACK_CONTENT +
+        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId) AND id NOT IN (:keepIds)")
+    suspend fun deleteObsolete(packId: Long, keepIds: List<Long>)
+
+    /** Finds a previous revision even when its text or attribution changed. */
+    @Query("SELECT * FROM quotes WHERE canonicalKey=:key")
+    suspend fun findRevision(key: String): QuoteEntity?
+
+    /** Only a membership in this pack proves that an unprotected old revision can be removed. */
+    @Query("DELETE FROM quotes WHERE canonicalKey=:key AND " + DISPOSABLE_PACK_CONTENT +
+        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId)")
+    suspend fun deleteOldRevision(packId: Long, key: String): Int
+
+    /** Keep protected content and all dependent data under the original database id. */
+    @Query("UPDATE quotes SET canonicalKey=NULL WHERE canonicalKey=:key AND isUserCreated=0 " +
+        "AND lifecycleState='ACTIVE' AND NOT (" + DISPOSABLE_PACK_CONTENT + ")")
+    suspend fun preserveOldRevision(packId: Long, key: String): Int
 
     /** Refreshes truthful metadata and materializes installed packs in one transaction. */
     @Transaction
@@ -104,8 +121,7 @@ interface QuotePackDao {
         if (isInLibrary) {
             installContent(packId, content)
         } else {
-            deleteUnprotectedContent(packId)
-            detachPack(packId)
+            removeObsolete(packId, emptyList())
         }
         val count = if (isInLibrary) availableCount(packId) else content.size
         val updated = current.copy(isInLibrary = isInLibrary, quoteCount = count)
@@ -123,14 +139,41 @@ interface QuotePackDao {
     suspend fun availableCount(packId: Long): Int
 
     private suspend fun installContent(packId: Long, content: List<QuoteEntity>) {
-        content.forEach { quote ->
+        check(content.distinctBy { it.canonicalKey }.size == content.size) { "Duplicate pack content identity" }
+        // Retire all changed sources first. A revision can reuse another entry's former text.
+        val revisions = content.mapNotNull { quote ->
             check(!quote.isUserCreated && quote.id == 0L) { "Pack content must use database-assigned identities" }
             val key = checkNotNull(quote.canonicalKey)
-            if (wasPurged(key)) return@forEach
-            val existing = findContent(quote.textLatin, quote.author, key)
-            val quoteId = existing?.id ?: insertContent(quote)
+            check(key.startsWith("pack:$packId:")) { "Content belongs to another pack" }
+            if (wasPurged(key)) return@mapNotNull null
+            quote to prepareRevision(packId, key, quote)
+        }
+        val keepIds = revisions.map { (quote, previousId) ->
+            val key = checkNotNull(quote.canonicalKey)
+            val quoteId = previousId ?: findContent(quote.textLatin, quote.author, key)?.id ?: insertContent(quote)
             check(quoteId > 0L) { "Pack content identity conflicts with an existing quote" }
             insertMembership(PackQuoteEntity(packId, quoteId))
+            quoteId
         }
+        removeObsolete(packId, keepIds)
+    }
+
+    private suspend fun prepareRevision(packId: Long, key: String, quote: QuoteEntity): Long? {
+        val old = findRevision(key)
+        if (old != null) {
+            // A catalogue update must never undo a hide, archive or move to trash.
+            if (old.lifecycleState != "ACTIVE" || (old.textLatin == quote.textLatin && old.author == quote.author)) {
+                return old.id
+            }
+            check(deleteOldRevision(packId, key) == 1 || preserveOldRevision(packId, key) == 1) {
+                "Pack content identity conflicts with an existing quote"
+            }
+        }
+        return null
+    }
+
+    private suspend fun removeObsolete(packId: Long, keepIds: List<Long>) {
+        deleteObsolete(packId, keepIds)
+        detachObsolete(packId, keepIds)
     }
 }
