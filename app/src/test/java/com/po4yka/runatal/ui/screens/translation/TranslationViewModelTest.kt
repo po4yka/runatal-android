@@ -807,4 +807,37 @@ class TranslationViewModelTest {
         engineVersion = "engine",
         datasetVersion = "dataset"
     )
+
+    @Test
+    fun `unknown saved enum names keep the draft and use supported defaults`() = runTest {
+        val handle = SavedStateHandle(mapOf(
+            "translation.input" to "night",
+            "translation.mode" to "removed",
+            "translation.fidelity" to "removed",
+            "translation.variant" to "removed"
+        ))
+        val restored = TranslationViewModel(
+            transliterationFactory, historicalTranslationService, quoteRepository,
+            translationRepository, userPreferencesManager, testDispatcher, handle
+        )
+        val collector = launch { restored.uiState.collect { } }
+        advanceUntilIdle()
+        val state = restored.uiState.value
+        assertThat(state.inputText).isEqualTo("night")
+        assertThat(state.translationMode).isEqualTo(TranslationMode.DEFAULT)
+        assertThat(state.selectedFidelity).isEqualTo(TranslationFidelity.DEFAULT)
+        assertThat(state.selectedYoungerVariant).isEqualTo(YoungerFutharkVariant.DEFAULT)
+        collector.cancel()
+    }
+
+    @Test
+    fun `storage failure reports an unsaved script without losing the translation draft`() = runTest {
+        coEvery { userPreferencesManager.updateSelectedScript(any()) } throws java.io.IOException("disk")
+        viewModel.updateInputText("night")
+        viewModel.events.test {
+            viewModel.selectScript(RunicScript.CIRTH)
+            assertThat(awaitItem()).isEqualTo(TranslationEvent.ShowMessage("Could not save the default script"))
+        }
+        assertThat(viewModel.inputText.value).isEqualTo("night")
+    }
 }
