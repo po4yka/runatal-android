@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.packs
 
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -36,7 +37,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,11 +82,9 @@ fun PacksScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is PacksEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
-            }
+    CollectWhileResumed(viewModel.events) { event ->
+        when (event) {
+            is PacksEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
         }
     }
 
