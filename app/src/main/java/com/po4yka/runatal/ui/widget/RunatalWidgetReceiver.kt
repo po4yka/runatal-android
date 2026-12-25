@@ -33,9 +33,7 @@ class RunatalWidgetReceiver : GlanceAppWidgetReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_DATE_CHANGED -> {
-                WidgetStateCache.clear()
-                PersistentWidgetStateCache.clear(context)
-                RunatalApplication.widgetSyncManager(context).refreshAndRescheduleAsync(context)
+                RunatalApplication.widgetSyncManager(context).refreshAndRescheduleAsync(context, clockChanged = true)
             }
         }
     }

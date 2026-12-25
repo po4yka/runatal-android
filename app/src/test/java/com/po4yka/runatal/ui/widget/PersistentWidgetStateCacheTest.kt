@@ -37,6 +37,22 @@ class PersistentWidgetStateCacheTest {
     }
 
     @Test
+    fun `only an undated lookup can reuse an earlier selection after process death`() {
+        val date = LocalDate.of(2026, 3, 11)
+        val manual = preferences.copy(widgetUpdateMode = "manual")
+        val state = WidgetState(quoteId = 7L, latinText = "Manual selection")
+        PersistentWidgetStateCache.put(context, "widget", date, manual, 300, 151, "test", state, null)
+
+        assertThat(PersistentWidgetStateCache.quoteId(context, "widget", date.plusDays(1))).isNull()
+        assertThat(PersistentWidgetStateCache.quoteId(context, "widget", null)).isEqualTo(7L)
+        val restored = PersistentWidgetStateCache.get(
+            context, "widget", date, manual, 300, 151, "test",
+            WidgetQuoteContent(7L, state.latinText, "", "", ""), state.palette, state.sizeClass
+        )
+        assertThat(restored?.refreshOnTap).isTrue()
+    }
+
+    @Test
     fun `put and get restore cached widget state from disk`() {
         val bitmap = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
         val originalState = WidgetState(

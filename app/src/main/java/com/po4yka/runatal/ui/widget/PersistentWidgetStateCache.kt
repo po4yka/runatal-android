@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.WidgetDisplayMode
+import com.po4yka.runatal.data.preferences.WidgetUpdateMode
 import com.po4yka.runatal.util.BitmapCache
 import java.io.File
 import java.io.FileOutputStream
@@ -120,6 +121,7 @@ internal object PersistentWidgetStateCache {
             palette = palette,
             sizeClass = sizeClass,
             displayMode = WidgetDisplayMode.valueOf(record.displayMode),
+            updateMode = WidgetUpdateMode.fromPersistedValue(record.updateModePreference),
             isLoading = false,
             error = record.error
         )
@@ -173,9 +175,9 @@ internal object PersistentWidgetStateCache {
     }
 
     /** Candidate identity only; current content is always read from the quote repository. */
-    fun quoteId(context: Context, widgetKey: String, date: LocalDate): Long? = runCatching {
+    fun quoteId(context: Context, widgetKey: String, date: LocalDate?): Long? = runCatching {
         val record = json.decodeFromString(CacheRecord.serializer(), metadataFile(context, widgetKey).readText())
-        record.quoteId.takeIf { record.dateEpochDay == date.toEpochDay() && it > 0 }
+        record.quoteId.takeIf { (date == null || record.dateEpochDay == date.toEpochDay()) && it > 0 }
     }.getOrNull()
 
     /** Delete metadata and its bitmap together when the quote leaves the active library. */

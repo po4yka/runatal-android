@@ -146,6 +146,19 @@ class WidgetSyncManagerTest {
     }
 
     @Test
+    fun `clock changes do not refresh manual widgets`() = scope.runTest {
+        val runner = RecordingRefreshRunner()
+        val scheduler = RecordingScheduler()
+        val manager = WidgetSyncManager(this, runner, scheduler, FixedModeReader(WidgetUpdateMode.MANUAL))
+
+        manager.refreshAndRescheduleAsync(context, clockChanged = true)
+        advanceUntilIdle()
+
+        assertThat(runner.refreshAllCalls).isEqualTo(0)
+        assertThat(scheduler.cancelCalls).isEqualTo(1)
+    }
+
+    @Test
     fun `refreshAndRescheduleAsync performs both operations`() = scope.runTest {
         val refreshRunner = RecordingRefreshRunner()
         val scheduler = RecordingScheduler()

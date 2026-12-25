@@ -2,6 +2,7 @@ package com.po4yka.runatal.ui.widget
 
 import android.graphics.Bitmap
 import com.po4yka.runatal.data.preferences.WidgetDisplayMode
+import com.po4yka.runatal.data.preferences.WidgetUpdateMode
 import com.po4yka.runatal.ui.theme.foundationRunicColorScheme
 
 /**
@@ -26,9 +27,14 @@ data class WidgetState(
     val palette: WidgetPalette = WidgetPalette.default(),
     val sizeClass: WidgetSizeClass = WidgetSizeClass.MEDIUM,
     val displayMode: WidgetDisplayMode = WidgetDisplayMode.RUNE_LATIN,
+    val updateMode: WidgetUpdateMode = WidgetUpdateMode.DAILY,
     val isLoading: Boolean = false,
     val error: String? = null
-)
+) {
+    /** Manual widgets offer a refresh in every display mode. */
+    val refreshOnTap: Boolean
+        get() = updateMode == WidgetUpdateMode.MANUAL || displayMode == WidgetDisplayMode.DAILY_RANDOM_TAP
+}
 
 /** Color palette applied to the widget surface. */
 data class WidgetPalette(

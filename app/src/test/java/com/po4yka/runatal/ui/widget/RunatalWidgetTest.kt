@@ -5,11 +5,39 @@ import android.util.DisplayMetrics
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.WidgetDisplayMode
+import com.po4yka.runatal.data.preferences.WidgetUpdateMode
+import com.po4yka.runatal.domain.model.Quote
+import com.po4yka.runatal.domain.repository.QuoteRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class RunatalWidgetTest {
+
+    @Test
+    fun `manual widgets refresh on tap and recheck the selected source in every display mode`() = runTest {
+        val repository = mockk<QuoteRepository>()
+        val selected = Quote(7L, "Edited", "Author", null, null, null)
+        val daily = selected.copy(id = 8L)
+        val random = selected.copy(id = 9L)
+        coEvery { repository.quoteOfTheDay() } returns daily
+        coEvery { repository.randomQuote() } returns random
+        coEvery { repository.getQuoteById(selected.id) } returns selected
+        coEvery { repository.getQuoteById(10L) } returns null
+
+        val manual = WidgetUpdateMode.MANUAL
+        WidgetDisplayMode.entries.forEach { mode ->
+            val state = WidgetState(updateMode = manual, displayMode = mode)
+            assertThat(widgetAccessibilityDescription(state)).contains("Double tap to refresh quote")
+            assertThat(selectWidgetQuote(repository, mode, manual, true, selected.id)).isEqualTo(random)
+            assertThat(selectWidgetQuote(repository, mode, manual, false, selected.id)).isEqualTo(selected)
+            assertThat(selectWidgetQuote(repository, mode, manual, false, 10L)).isEqualTo(daily)
+        }
+        assertThat(selectWidgetQuote(repository, WidgetDisplayMode.RUNE_ONLY, WidgetUpdateMode.DAILY, false, selected.id))
+            .isEqualTo(daily)
+    }
 
     @Test
     fun `resolveSizeClass uses compact and medium thresholds`() {

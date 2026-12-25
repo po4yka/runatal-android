@@ -85,8 +85,8 @@ object WidgetStateCache {
     }
 
     /** Returns only a candidate identity; the loader must re-read its current quote content. */
-    fun quoteId(widgetKey: String, date: LocalDate): Long? = cache[widgetKey]
-        ?.takeIf { it.date == date }?.state?.quoteId?.takeIf { it > 0 }
+    fun quoteId(widgetKey: String, date: LocalDate?): Long? = cache[widgetKey]
+        ?.takeIf { date == null || it.date == date }?.state?.quoteId?.takeIf { it > 0 }
 
     /** Discard selections that are no longer in the active library. */
     internal fun retainQuotes(ids: Set<Long>) {

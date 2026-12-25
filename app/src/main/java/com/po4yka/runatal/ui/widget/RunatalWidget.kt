@@ -95,7 +95,7 @@ class RunatalWidget() : GlanceAppWidget() {
     @Composable
     private fun WidgetContent(state: WidgetState) {
         val openAppAction: Action = actionStartActivity<MainActivity>()
-        val primaryAction = if (state.displayMode == WidgetDisplayMode.DAILY_RANDOM_TAP) {
+        val primaryAction = if (state.refreshOnTap) {
             actionRunCallback<RefreshQuoteAction>()
         } else {
             openAppAction
@@ -222,7 +222,7 @@ class RunatalWidget() : GlanceAppWidget() {
                     )
                     Spacer(modifier = GlanceModifier.width(10.dp))
                     Text(
-                        text = "Runatal · Quote of the Day",
+                        text = if (state.refreshOnTap) "Runatal · Tap to refresh" else "Runatal · Quote of the Day",
                         style = TextStyle(
                             color = widgetColor(state.palette.onSurfaceVariant),
                             fontSize = 10.sp
@@ -449,7 +449,7 @@ internal fun widgetAccessibilityDescription(state: WidgetState): String {
             latinText = state.latinText.ifBlank { state.runicText },
             author = state.author,
             scriptLabel = state.scriptLabel,
-            prefix = if (state.displayMode == WidgetDisplayMode.DAILY_RANDOM_TAP) {
+            prefix = if (state.refreshOnTap) {
                 "Runatal widget. Double tap to refresh quote"
             } else {
                 "Runatal widget. Double tap to open quote"
@@ -490,9 +490,11 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
                     val palette = resolveWidgetPalette(context, preferences)
                     val renderEnvironment = widgetRenderEnvironment(context, palette, preferences)
 
-                    val cachedId = WidgetStateCache.quoteId(widgetKey, today)
-                        ?: PersistentWidgetStateCache.quoteId(context, widgetKey, today)
-                    val quote = selectWidgetQuote(quoteRepository, displayMode, randomRequested, cachedId)
+                    // Only a manual selection can survive a date change. Always validate the source again.
+                    val selectionDate = today.takeUnless { updateMode == WidgetUpdateMode.MANUAL }
+                    val cachedId = WidgetStateCache.quoteId(widgetKey, selectionDate)
+                        ?: PersistentWidgetStateCache.quoteId(context, widgetKey, selectionDate)
+                    val quote = selectWidgetQuote(quoteRepository, displayMode, updateMode, randomRequested, cachedId)
                     val rendering = quote?.let {
                         entryPoint.resolveQuoteRenderingUseCase()(it, preferences.selectedScript)
                     }
@@ -591,6 +593,7 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
                             scriptLabel = checkNotNull(rendering).label,
                             modeLabel = displayMode.displayName,
                             updateModeLabel = updateMode.displayName,
+                            updateMode = updateMode,
                             palette = palette,
                             sizeClass = sizeClass,
                             displayMode = displayMode,
@@ -624,6 +627,7 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
                             scriptLabel = RunicScript.DEFAULT.displayName,
                             modeLabel = displayMode.displayName,
                             updateModeLabel = updateMode.displayName,
+                            updateMode = updateMode,
                             palette = palette,
                             sizeClass = sizeClass,
                             displayMode = displayMode
@@ -665,14 +669,16 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
     }
 }
 
-private suspend fun selectWidgetQuote(
+internal suspend fun selectWidgetQuote(
     repository: com.po4yka.runatal.domain.repository.QuoteRepository,
     mode: WidgetDisplayMode,
+    updateMode: WidgetUpdateMode,
     randomRequested: Boolean,
     cachedId: Long?
 ): com.po4yka.runatal.domain.model.Quote? = when {
-    mode == WidgetDisplayMode.DAILY_RANDOM_TAP && randomRequested -> repository.randomQuote()
-    mode == WidgetDisplayMode.DAILY_RANDOM_TAP && cachedId != null ->
+    updateMode != WidgetUpdateMode.MANUAL && mode != WidgetDisplayMode.DAILY_RANDOM_TAP -> repository.quoteOfTheDay()
+    randomRequested -> repository.randomQuote()
+    cachedId != null ->
         repository.getQuoteById(cachedId) ?: repository.quoteOfTheDay()
     else -> repository.quoteOfTheDay()
 }

@@ -34,7 +34,7 @@ class WidgetSyncManager internal constructor(
     private val refreshRunner: WidgetRefreshRunner = DefaultWidgetRefreshRunner,
     private val workScheduler: WidgetWorkScheduler = WorkManagerWidgetWorkScheduler,
     private val updateModeReader: WidgetUpdateModeReader = HiltWidgetUpdateModeReader,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock? = null
 ) {
 
     /** Refreshes only after widget-affecting preference writes have been committed. */
@@ -77,9 +77,13 @@ class WidgetSyncManager internal constructor(
     }
 
     /** Refreshes all widgets and reschedules the periodic update work. */
-    fun refreshAndRescheduleAsync(context: Context) {
-        refreshAllAsync(context)
-        rescheduleAsync(context)
+    fun refreshAndRescheduleAsync(context: Context, clockChanged: Boolean = false) {
+        scope.launch {
+            val appContext = context.applicationContext
+            val mode = updateModeReader.read(appContext)
+            if (!clockChanged || mode != WidgetUpdateMode.MANUAL) refreshRunner.refreshAll(appContext)
+            reschedule(appContext, mode)
+        }
     }
 
     /** Cancels the scheduled periodic widget update work. */
@@ -102,7 +106,7 @@ class WidgetSyncManager internal constructor(
         }
 
         val intervalHours = updateMode.intervalHours ?: return
-        val initialDelay = computeInitialDelay(updateMode, ZonedDateTime.now(clock))
+        val initialDelay = computeInitialDelay(updateMode, ZonedDateTime.now(clock ?: Clock.systemDefaultZone()))
         workScheduler.enqueuePeriodicRefresh(
             context = appContext,
             intervalHours = intervalHours.toLong(),
