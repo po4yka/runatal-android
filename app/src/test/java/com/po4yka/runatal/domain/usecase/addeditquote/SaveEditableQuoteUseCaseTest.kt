@@ -123,6 +123,7 @@ class SaveEditableQuoteUseCaseTest {
     fun `blank or overbudget quote and author cannot bypass editor validation at the save boundary`() = runTest {
         val valid = SaveEditableQuoteRequest(0L, "I", "User", null, 0L, false, "", "")
         val invalid = listOf(
+            valid.copy(textLatin = "\u200B"), valid.copy(author = "\u200D"),
             valid.copy(textLatin = " "), valid.copy(textLatin = "a".repeat(281)),
             valid.copy(author = " "), valid.copy(author = "a".repeat(61))
         )

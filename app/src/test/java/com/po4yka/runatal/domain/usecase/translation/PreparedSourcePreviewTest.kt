@@ -21,6 +21,7 @@ import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
 import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.mockk
@@ -66,6 +67,20 @@ class PreparedSourcePreviewTest {
         assertThat(bundle.cirth).isEmpty()
         verify(exactly = 1) { observed.transliterateWordByWord(input, script, variant) }
         verify(exactly = 0) { observed.transliterate(any(), any(), any()) }
+    }
+
+    @Test
+    fun `invisible direct input cannot enable or bypass save`() = runTest {
+        val source = "\u200B\u200D\u0301"
+        val mode = TranslationMode.TRANSLITERATE
+        RunicScript.entries.forEach { script ->
+            val presentation = preview(source, script, mode)
+            assertThat(presentation.canSave).isFalse()
+            assertThat(presentation.transliteratedText).isEmpty()
+            val failure = runCatching { save(request(source, script, mode)) }.exceptionOrNull()
+            assertThat(failure).isInstanceOf(IllegalStateException::class.java)
+        }
+        coVerify(exactly = 0) { quotes.saveUserQuote(any()) }
     }
 
     @Test

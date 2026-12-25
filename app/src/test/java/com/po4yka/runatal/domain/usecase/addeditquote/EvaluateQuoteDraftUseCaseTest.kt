@@ -19,6 +19,19 @@ class EvaluateQuoteDraftUseCaseTest {
     }
 
     @Test
+    fun `quote and author require a visible base without removing Unicode from valid content`() {
+        listOf("\u200B", "\u200D\uFEFF", "\u2066\u2069", "\u0301", "\t\u0000\u00A0").forEach { hidden ->
+            val draft = evaluate(hidden, hidden, false, "", "", true)
+            assertThat(draft.canSave).isFalse()
+            assertThat(draft.quoteTextError).isEqualTo("Quote is required")
+            assertThat(draft.authorError).isEqualTo("Author is required")
+        }
+        val visible = "A\u0301👩\u200D💻"
+        assertThat(evaluate(visible, visible, false, "", "", true).canSave).isTrue()
+        assertThat(QuoteInputPolicy.prepareSourceText(visible)).isEqualTo(visible)
+    }
+
+    @Test
     fun `blank source is invalid and existing quote and author budgets remain unchanged`() {
         listOf("", " ", "\t\n").forEach { blank ->
             val draft = evaluate(blank, "User", false, "", "", true)

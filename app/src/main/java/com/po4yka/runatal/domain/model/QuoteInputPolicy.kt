@@ -10,14 +10,30 @@ internal object QuoteInputPolicy {
     fun prepareSourceText(text: String): String = text.trim()
 
     fun quoteTextError(text: String): String? = when {
-        prepareSourceText(text).length < MIN_QUOTE_LENGTH -> "Quote is required"
+        text.length < MIN_QUOTE_LENGTH || !text.hasVisibleContent() -> "Quote is required"
         text.length > MAX_QUOTE_LENGTH -> "Keep quote under $MAX_QUOTE_LENGTH characters"
         else -> null
     }
 
     fun authorError(author: String): String? = when {
-        author.isBlank() -> "Author is required"
+        !author.hasVisibleContent() -> "Author is required"
         author.length > MAX_AUTHOR_LENGTH -> "Keep author under $MAX_AUTHOR_LENGTH characters"
         else -> null
     }
 }
+
+/** A mark or a control alone is not content. Preserve it when it accompanies visible text. */
+internal fun String.hasVisibleContent(): Boolean = codePoints().anyMatch { codePoint ->
+    Character.getType(codePoint) !in invisibleSourceTypes
+}
+
+private val invisibleSourceTypes = setOf(
+    Character.CONTROL.toInt(),
+    Character.FORMAT.toInt(),
+    Character.NON_SPACING_MARK.toInt(),
+    Character.COMBINING_SPACING_MARK.toInt(),
+    Character.ENCLOSING_MARK.toInt(),
+    Character.SPACE_SEPARATOR.toInt(),
+    Character.LINE_SEPARATOR.toInt(),
+    Character.PARAGRAPH_SEPARATOR.toInt()
+)

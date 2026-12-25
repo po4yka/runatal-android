@@ -1,6 +1,7 @@
 package com.po4yka.runatal.domain.usecase.translation
 
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.hasVisibleContent
 import com.po4yka.runatal.domain.transliteration.TransliterationBreakdown
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
 import com.po4yka.runatal.domain.transliteration.WordTransliterationPair
@@ -63,7 +64,7 @@ internal class BuildTransliterationBundleUseCase @Inject constructor(
         scripts: Set<RunicScript> = RunicScript.entries.toSet(),
         youngerVariant: YoungerFutharkVariant = YoungerFutharkVariant.DEFAULT
     ): TransliterationBundle {
-        if (inputText.isBlank()) {
+        if (!inputText.hasVisibleContent()) {
             return TransliterationBundle()
         }
 

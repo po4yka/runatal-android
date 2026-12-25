@@ -1,6 +1,7 @@
 package com.po4yka.runatal.domain.translation
 
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.hasVisibleContent
 import com.po4yka.runatal.domain.transliteration.CirthTransliterator
 import java.text.Normalizer
 import java.util.Locale
@@ -659,18 +660,3 @@ internal val PUNCTUATION_TOKENS = setOf(".", ",", "!", "?", ";", ":")
 private const val ATTESTED_CONFIDENCE = 0.98f
 private const val APPROXIMATION_PENALTY = 0.18f
 private const val MIN_APPROXIMATION_CONFIDENCE = 0.3f
-
-private fun String.hasVisibleContent(): Boolean = codePoints().anyMatch { codePoint ->
-    Character.getType(codePoint) !in invisibleSourceTypes
-}
-
-private val invisibleSourceTypes = setOf(
-    Character.CONTROL.toInt(),
-    Character.FORMAT.toInt(),
-    Character.NON_SPACING_MARK.toInt(),
-    Character.COMBINING_SPACING_MARK.toInt(),
-    Character.ENCLOSING_MARK.toInt(),
-    Character.SPACE_SEPARATOR.toInt(),
-    Character.LINE_SEPARATOR.toInt(),
-    Character.PARAGRAPH_SEPARATOR.toInt()
-)
