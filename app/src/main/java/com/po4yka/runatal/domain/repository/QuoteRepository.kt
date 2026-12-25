@@ -90,7 +90,7 @@ interface QuoteRepository {
     /** Hides an active quote until the user explicitly restores it. */
     suspend fun hideQuote(quoteId: Long): QuoteLifecycleChange
 
-    /** Undoes only the exact lifecycle mutation represented by this receipt. */
+    /** Checks whether this receipt still identifies the last lifecycle mutation. */
     suspend fun isCurrentChange(change: QuoteLifecycleChange): Boolean
 
     /** Undo a matching change. */

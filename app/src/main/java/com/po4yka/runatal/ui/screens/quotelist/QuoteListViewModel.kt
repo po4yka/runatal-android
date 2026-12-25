@@ -68,7 +68,15 @@ internal class QuoteListViewModel @Inject constructor(
     }
 
     init {
-        viewModelScope.launch { persistSearchUpdates() }
+        viewModelScope.launch {
+            try {
+                pendingSearchWrite.filterNotNull().debounce(SEARCH_PERSIST_DELAY_MS).collect { persistSearch(it) }
+            } finally {
+                withContext(NonCancellable) {
+                    pendingSearchWrite.value?.let { if (it != lastPersistedSearch) persistSearch(it) }
+                }
+            }
+        }
         observer = viewModelScope.launch {
             // Restore filters only on the first load. A retry must keep edits made during the outage.
             val prefs = userPreferencesManager.userPreferencesFlow.first()
@@ -158,16 +166,6 @@ internal class QuoteListViewModel @Inject constructor(
         searchQuery.value = query
         _uiState.update { it.copy(searchQuery = query) }
         pendingSearchWrite.value = SearchWrite(query, userPreferencesManager.reserveQuoteSearchWrite())
-    }
-
-    private suspend fun persistSearchUpdates() {
-        try {
-            pendingSearchWrite.filterNotNull().debounce(SEARCH_PERSIST_DELAY_MS).collect { persistSearch(it) }
-        } finally {
-            withContext(NonCancellable) {
-                pendingSearchWrite.value?.let { if (it != lastPersistedSearch) persistSearch(it) }
-            }
-        }
     }
 
     private suspend fun persistSearch(write: SearchWrite) {

@@ -122,7 +122,7 @@ internal fun TranslationScreen(
     // The ViewModel restores the text. After that, edits start only here, so that a late update cannot undo typing.
     val inputState = remember(viewModel) { TextFieldState(inputText) }
     var author by rememberSaveable { mutableStateOf("") }
-    val authorError = if (author.isBlank()) null else QuoteInputPolicy.authorError(author.trim())
+    val authorError = author.trim().takeIf { it.isNotEmpty() }?.let(QuoteInputPolicy::authorError)
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -186,11 +186,9 @@ internal fun TranslationScreen(
                 )
             }
 
-            if (draftText.isNotBlank() && inputText.isEmpty() && draftText.length <= QuoteInputPolicy.MAX_QUOTE_LENGTH) {
-                TextButton(onClick = {
-                    inputState.setTextAndPlaceCursorAtEnd(draftText)
-                    if (author.isEmpty()) author = draftAuthor
-                }) { Text(stringResource(R.string.use_write_draft)) }
+            ImportDraft(draftText, inputText) {
+                inputState.setTextAndPlaceCursorAtEnd(draftText)
+                author = author.ifEmpty { draftAuthor }
             }
             TranslationSectionLabel("English text")
 
@@ -230,16 +228,7 @@ internal fun TranslationScreen(
                 unavailableExplanation = uiState.unavailableExplanation
             )
 
-            if (uiState.canSave) {
-                OutlinedTextField(
-                    value = author, onValueChange = { if (it.length <= QuoteInputPolicy.MAX_AUTHOR_LENGTH) author = it },
-                    modifier = Modifier.fillMaxWidth().testTag("translation_author"),
-                    label = { Text(stringResource(R.string.tools_author)) },
-                    placeholder = { Text("Runatal") }, singleLine = true, enabled = !uiState.isSaving,
-                    isError = authorError != null,
-                    supportingText = { Text(authorError ?: stringResource(R.string.tools_author_hint)) }
-                )
-            }
+            TranslationAuthor(uiState, author, authorError) { author = it }
             TranslationActionRow(
                 hasInput = uiState.inputText.isNotBlank(),
                 isSaving = uiState.isSaving,
@@ -297,6 +286,28 @@ internal fun TranslationScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
         }
+    }
+}
+
+@Composable
+private fun ImportDraft(draft: String, input: String, onImport: () -> Unit) {
+    if (draft.isNotBlank() && input.isEmpty() && draft.length <= QuoteInputPolicy.MAX_QUOTE_LENGTH) {
+        TextButton(onClick = onImport) { Text(stringResource(R.string.use_write_draft)) }
+    }
+}
+
+@Composable
+private fun TranslationAuthor(state: TranslationUiState, value: String, error: String?, onEdit: (String) -> Unit) {
+    if (state.canSave) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { if (it.length <= QuoteInputPolicy.MAX_AUTHOR_LENGTH) onEdit(it) },
+            modifier = Modifier.fillMaxWidth().testTag("translation_author"),
+            label = { Text(stringResource(R.string.tools_author)) },
+            placeholder = { Text("Runatal") }, singleLine = true, enabled = !state.isSaving,
+            isError = error != null,
+            supportingText = { Text(error ?: stringResource(R.string.tools_author_hint)) }
+        )
     }
 }
 
@@ -778,7 +789,9 @@ private fun TranslationLayersSection(
     }
 }
 
-private val grammaticalForm = Regex("""\b(?:PRESENT|PAST|DEFINITE|NOMINATIVE|ACCUSATIVE|DATIVE|GENITIVE)[_ ][A-Z0-9_]+\b""")
+private val grammaticalForm = Regex(
+    """\b(?:PRESENT|PAST|DEFINITE|NOMINATIVE|ACCUSATIVE|DATIVE|GENITIVE)[_ ][A-Z0-9_]+\b"""
+)
 
 internal fun readableGrammarNote(note: String): String = grammaticalForm.replace(note) { match ->
     match.value.split('_', ' ').joinToString(", ") { term ->
