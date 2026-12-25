@@ -1,11 +1,13 @@
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.ScopedArtifacts
+import com.android.tools.build.bundletool.model.AppBundle
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.ListProperty
+import java.util.zip.ZipFile
 import javax.inject.Inject
 
 plugins {
@@ -395,6 +397,24 @@ val generateTranslationAssets = tasks.register<Sync>("generateTranslationAssets"
     dependsOn(validateTranslationCuration)
     from(translationSeedDir)
     into(generatedTranslationAssetsDir)
+}
+
+// Read the packaged base manifest with the bundletool version that ships with AGP.
+tasks.register("verifyReleaseBundleVersion") {
+    dependsOn("bundleRelease")
+    val bundle = layout.buildDirectory.file("outputs/bundle/release/app-release.aab")
+    val expectedName = providers.environmentVariable("VERSION_NAME")
+    val expectedCode = providers.environmentVariable("VERSION_CODE")
+    inputs.file(bundle)
+    inputs.property("versionName", expectedName)
+    inputs.property("versionCode", expectedCode)
+    doLast {
+        ZipFile(bundle.get().asFile).use { zip ->
+            val manifest = AppBundle.buildFromZip(zip).baseModule.androidManifest
+            check(manifest.versionName.orElseThrow() == expectedName.get()) { "AAB version name mismatch" }
+            check(manifest.versionCode.orElseThrow() == expectedCode.get().toInt()) { "AAB version code mismatch" }
+        }
+    }
 }
 
 detekt {
