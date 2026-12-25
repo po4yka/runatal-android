@@ -23,12 +23,20 @@ internal class ResolveQuoteRenderingUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(quote: Quote, script: RunicScript): ResolvedQuoteRendering =
         when (quote.renderingMode) {
-            TranslationMode.TRANSLITERATE -> direct(quote, script)
+            TranslationMode.TRANSLITERATE -> direct(quote, script, includeWords = true)
             TranslationMode.TRANSLATE -> historical(quote, script)
         }
 
-    private fun direct(quote: Quote, script: RunicScript): ResolvedQuoteRendering {
-        val generated = transliterationFactory.transliterateWordByWord(
+    /** List actions need glyphs and provenance, but never display word alignment. */
+    suspend fun preview(quote: Quote, script: RunicScript): ResolvedQuoteRendering =
+        if (quote.renderingMode == TranslationMode.TRANSLITERATE) direct(quote, script, includeWords = false)
+        else historical(quote, script)
+
+    private fun direct(quote: Quote, script: RunicScript, includeWords: Boolean): ResolvedQuoteRendering {
+        val words = if (includeWords) transliterationFactory.transliterateWordByWord(
+            quote.textLatin, script, quote.renderingYoungerVariant
+        ) else null
+        val generated = words?.fullText ?: transliterationFactory.transliterate(
             quote.textLatin, script, quote.renderingYoungerVariant
         )
         val stored = when (script) {
@@ -39,11 +47,11 @@ internal class ResolveQuoteRenderingUseCase @Inject constructor(
         // Only a non-default Younger selection can have a different legacy default rendering.
         val checkLegacyDefault = script == RunicScript.YOUNGER_FUTHARK &&
             quote.renderingYoungerVariant != YoungerFutharkVariant.DEFAULT
-        val custom = !stored.isNullOrBlank() && stored != generated.fullText &&
+        val custom = !stored.isNullOrBlank() && stored != generated &&
             (!checkLegacyDefault || stored != transliterationFactory.transliterate(quote.textLatin, script))
         return ResolvedQuoteRendering(
-            glyphOutput = if (custom) stored.orEmpty() else generated.fullText,
-            wordBreakdown = if (custom) emptyList() else generated.wordPairs,
+            glyphOutput = if (custom) stored.orEmpty() else generated,
+            wordBreakdown = if (custom) emptyList() else words?.wordPairs.orEmpty(),
             mode = TranslationMode.TRANSLITERATE,
             label = if (custom) "${script.displayName} · Custom stored glyphs"
                 else "${script.displayName} · Transliteration${variantLabel(quote, script)}",

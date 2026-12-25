@@ -35,6 +35,15 @@ class ResolveQuoteRenderingUseCaseTest {
         renderingFidelity = TranslationFidelity.READABLE, renderingYoungerVariant = YoungerFutharkVariant.SHORT_TWIG)
 
     @Test
+    fun `list previews preserve direct and custom glyphs without building word pairs`() = runTest {
+        val inputs = listOf(source, source.copy(runicCirth = "custom", runicElder = "custom"),
+            source.copy(renderingYoungerVariant = YoungerFutharkVariant.SHORT_TWIG))
+        for (quote in inputs) for (script in RunicScript.entries) {
+            assertThat(resolve.preview(quote, script)).isEqualTo(resolve(quote, script).copy(wordBreakdown = emptyList()))
+        }
+    }
+
+    @Test
     fun `ordinary quotes remain direct without querying any cache`() = runTest {
         RunicScript.entries.forEach { script ->
             val output = resolve(source, script)

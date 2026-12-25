@@ -22,7 +22,7 @@ class QuoteListPreparationTest {
 
     @Test
     fun `a thousand quote library reuses resolution across search tabs and fonts`() = runTest {
-        coEvery { resolve(any(), any()) } coAnswers {
+        coEvery { resolve.preview(any(), any()) } coAnswers {
             ResolvedQuoteRendering("ᚠ", emptyList(), TranslationMode.TRANSLITERATE, "Resolved ${firstArg<Quote>().id}")
         }
         prepare()
@@ -39,13 +39,13 @@ class QuoteListPreparationTest {
             quotes.filter { it.isFavorite }).inOrder()
         assertThat(prepare(filter = QuoteFilter.USER_CREATED).quotes).containsExactlyElementsIn(
             quotes.filter { it.isUserCreated }).inOrder()
-        coVerify(exactly = 1000) { resolve(any(), RunicScript.ELDER_FUTHARK) }
+        coVerify(exactly = 1000) { resolve.preview(any(), RunicScript.ELDER_FUTHARK) }
         println("Library resolution measurement: 1000 calls for 1000 quotes across 8 views; search does no new resolution")
     }
 
     @Test
     fun `editing removal and script changes invalidate only the relevant retained results`() = runTest {
-        coEvery { resolve(any(), any()) } coAnswers {
+        coEvery { resolve.preview(any(), any()) } coAnswers {
             val quote = firstArg<Quote>()
             ResolvedQuoteRendering(quote.textLatin, emptyList(), TranslationMode.TRANSLITERATE, "Current")
         }
@@ -53,22 +53,22 @@ class QuoteListPreparationTest {
         val updated = quotes.toMutableList().apply { this[0] = first().copy(textLatin = "Changed") }
         val state = prepare(updated)
         assertThat(state.quoteItems.first().runicPreviewText).isEqualTo("Changed")
-        coVerify(exactly = 1001) { resolve(any(), RunicScript.ELDER_FUTHARK) }
+        coVerify(exactly = 1001) { resolve.preview(any(), RunicScript.ELDER_FUTHARK) }
         prepare(updated.drop(1))
-        coVerify(exactly = 1001) { resolve(any(), RunicScript.ELDER_FUTHARK) }
+        coVerify(exactly = 1001) { resolve.preview(any(), RunicScript.ELDER_FUTHARK) }
         prepare(updated.drop(1), script = RunicScript.CIRTH)
-        coVerify(exactly = 999) { resolve(any(), RunicScript.CIRTH) }
+        coVerify(exactly = 999) { resolve.preview(any(), RunicScript.CIRTH) }
     }
 
     @Test
     fun `an initial narrow search resolves only matches and a failed resolution can be retried`() = runTest {
-        coEvery { resolve(any(), any()) } throws java.io.IOException("storage")
+        coEvery { resolve.preview(any(), any()) } throws java.io.IOException("storage")
         val failure = runCatching { prepare(query = "Rune 999") }.exceptionOrNull()
         assertThat(failure).isInstanceOf(java.io.IOException::class.java)
-        coEvery { resolve(any(), any()) } returns
+        coEvery { resolve.preview(any(), any()) } returns
             ResolvedQuoteRendering("ᚠ", emptyList(), TranslationMode.TRANSLITERATE, "Current")
         assertThat(prepare(query = "Rune 999").quotes).containsExactly(quotes.last())
-        coVerify(exactly = 2) { resolve(any(), any()) }
+        coVerify(exactly = 2) { resolve.preview(any(), any()) }
     }
 
     private suspend fun prepare(

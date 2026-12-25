@@ -284,7 +284,7 @@ class QuoteListViewModelTest {
         val rendered = com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
             "ᚠ", emptyList(), com.po4yka.runatal.domain.translation.TranslationMode.TRANSLITERATE, "Resolved"
         )
-        coEvery { resolver(any(), any()) } throws IOException("Cache write failed") andThen rendered
+        coEvery { resolver.preview(any(), any()) } throws IOException("Cache write failed") andThen rendered
         viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
         runCurrent()
         assertThat(viewModel.uiState.value.isLoading).isFalse()
@@ -308,7 +308,7 @@ class QuoteListViewModelTest {
         val rendered = com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
             "ᚠ", emptyList(), com.po4yka.runatal.domain.translation.TranslationMode.TRANSLITERATE, "Resolved"
         )
-        coEvery { resolver(any(), any()) } throws IOException("Cache write failed") andThen rendered
+        coEvery { resolver.preview(any(), any()) } throws IOException("Cache write failed") andThen rendered
         viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
         runCurrent()
         assertThat(viewModel.uiState.value.quotes).isEmpty()
@@ -338,7 +338,7 @@ class QuoteListViewModelTest {
     fun `library preparation runs on its injected background dispatcher`() = runTest {
         val background = StandardTestDispatcher(testDispatcher.scheduler, name = "library-background")
         val resolver = mockk<ResolveQuoteRenderingUseCase>()
-        coEvery { resolver(any(), any()) } coAnswers {
+        coEvery { resolver.preview(any(), any()) } coAnswers {
             assertThat(kotlinx.coroutines.currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor])
                 .isSameInstanceAs(background)
             com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
@@ -348,13 +348,13 @@ class QuoteListViewModelTest {
         viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, background)
         advanceUntilIdle()
         assertThat(viewModel.uiState.value.quoteItems).hasSize(testQuotes.size)
-        coVerify(exactly = testQuotes.size) { resolver(any(), any()) }
+        coVerify(exactly = testQuotes.size) { resolver.preview(any(), any()) }
     }
 
     @Test
     fun `a new search cancels a slow previous rendering without reverting the typed query`() = runTest {
         val resolver = mockk<ResolveQuoteRenderingUseCase>()
-        coEvery { resolver(any(), any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        coEvery { resolver.preview(any(), any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
         viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
         runCurrent()
         viewModel.updateSearchQuery("No matching source")

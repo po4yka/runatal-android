@@ -31,7 +31,7 @@ internal class QuoteListPreparation(private val resolve: ResolveQuoteRenderingUs
             for (entry in index) {
                 currentCoroutineContext().ensureActive()
                 if (!entry.matches(filter, normalizedQuery)) continue
-                val rendering = renderings[entry.quote] ?: resolve(entry.quote, script).also {
+                val rendering = renderings[entry.quote] ?: resolve.preview(entry.quote, script).also {
                     renderings[entry.quote] = it
                 }
                 add(QuoteListItemUiModel(entry.quote, rendering.glyphOutput, rendering))
