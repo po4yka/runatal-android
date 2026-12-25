@@ -324,7 +324,7 @@ private fun ReferencesScriptSelector(
                     if (isSelected) {
                         RunicText(
                             text = tab.selectorRune,
-                            script = RunicScript.valueOf(tab.scriptKey.uppercase()),
+                            script = RunicScript.fromKey(tab.scriptKey) ?: RunicScript.DEFAULT,
                             fontSize = MaterialTheme.typography.labelLarge.fontSize,
                             style = MaterialTheme.typography.labelLarge,
                             color = contentColor
@@ -467,7 +467,7 @@ private fun RuneCell(rune: RuneReference, onClick: () -> Unit) {
         ) {
             RunicText(
                 text = rune.character,
-                script = RunicScript.valueOf(rune.script.uppercase()),
+                script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT,
                 fontSize = MaterialTheme.typography.titleLarge.fontSize,
                 overrideLineHeight = MaterialTheme.typography.titleLarge.lineHeight,
                 style = MaterialTheme.typography.titleLarge,

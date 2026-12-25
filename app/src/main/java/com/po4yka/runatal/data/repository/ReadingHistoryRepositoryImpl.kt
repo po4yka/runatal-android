@@ -33,7 +33,8 @@ internal class ReadingHistoryRepositoryImpl @Inject constructor(
         reads, library ->
         val byId = library.associateBy { it.id }
         reads.mapNotNull { read ->
-            byId[read.quoteId]?.let { QuoteReading(it, RunicScript.valueOf(read.script), read.readAt) }
+            val script = RunicScript.fromKey(read.script) ?: return@mapNotNull null
+            byId[read.quoteId]?.let { QuoteReading(it, script, read.readAt) }
         }
     }
 

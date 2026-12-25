@@ -54,11 +54,10 @@ internal fun SavedRunesScreen(
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            RunicText(rune.character, script = when (rune.script) {
-                                "younger_futhark" -> RunicScript.YOUNGER_FUTHARK
-                                "cirth" -> RunicScript.CIRTH
-                                else -> RunicScript.ELDER_FUTHARK
-                            })
+                            RunicText(
+                                rune.character,
+                                script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT
+                            )
                             Text(rune.name, style = MaterialTheme.typography.titleMedium)
                             Text(rune.meaning)
                         }

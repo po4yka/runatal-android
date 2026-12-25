@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.references
 
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -66,9 +67,7 @@ fun RuneDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(viewModel) {
-        viewModel.bookmarkMessages.collect { snackbar.showSnackbar(it) }
-    }
+    CollectWhileResumed(viewModel.bookmarkMessages) { snackbar.showSnackbar(it) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -234,7 +233,7 @@ private fun RuneHeroCard(rune: RuneReference) {
         ) {
             RunicText(
                 text = rune.character,
-                script = RunicScript.valueOf(rune.script.uppercase()),
+                script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT,
                 fontSize = MaterialTheme.typography.displayMedium.fontSize,
                 overrideLineHeight = MaterialTheme.typography.displayMedium.lineHeight,
                 style = MaterialTheme.typography.displayMedium,
