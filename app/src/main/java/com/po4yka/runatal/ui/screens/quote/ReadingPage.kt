@@ -101,7 +101,9 @@ internal fun ReadingPage(
         if (!study && showOriginal && rendering.wordBreakdown.isNotEmpty()) WordToggle(false, onWords)
         HorizontalDivider()
         ReadingActions(content.quote.isFavorite, onSave, onShare, onAnother)
-        if (onReturnToday != null) TextButton(onClick = onReturnToday) { Text(stringResource(R.string.ui_return_today)) }
+        if (onReturnToday != null) {
+            TextButton(onClick = onReturnToday) { Text(stringResource(R.string.ui_return_today)) }
+        }
     }
 }
 
