@@ -5,7 +5,10 @@ import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
 import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.model.QuoteShareContent
 import com.po4yka.runatal.domain.model.RunicScript
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import androidx.core.content.FileProvider
+import com.po4yka.runatal.BuildConfig
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
 import io.mockk.every
@@ -19,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import android.app.Application
@@ -33,6 +37,15 @@ class QuoteShareManagerTest {
 
     private val context = RuntimeEnvironment.getApplication()
     private val shareDir = File(context.cacheDir, "shared_quotes")
+
+    @Before
+    fun attachShareProvider() {
+        // Robolectric changes the cache directory per test. Attach the real provider to refresh its path roots.
+        val info = context.packageManager.resolveContentProvider(
+            "${BuildConfig.APPLICATION_ID}.fileprovider", PackageManager.GET_META_DATA
+        )
+        FileProvider().attachInfo(context, requireNotNull(info))
+    }
 
     @After
     fun tearDown() {
