@@ -40,7 +40,7 @@ The following brand details are pre-filled for Runatal. Confirm them and collect
 
 ### Ask the User
 
-1. **App screenshots** -- "Where are your app screenshots? (PNG files from Pixel emulator, use 6.1" Pixel 8 simulator)"
+1. **App screenshots** -- "Where are your app screenshots? (PNG files from an Android emulator, for example Pixel 8)"
 2. **App icon** -- "Where is your app icon PNG?"
 3. **Number of slides** -- "How many screenshots do you want? (Google Play allows up to 8)"
 4. **Tablet screenshots** -- "Do you have tablet screenshots (7" or 10")? We can generate tablet-size listings too."
@@ -73,6 +73,8 @@ which bun && echo "use bun" || which pnpm && echo "use pnpm" || which yarn && ec
 ```
 
 ### Scaffold (if no existing Next.js project)
+
+Create the generator outside the Android repository. Make a new empty directory, for example `../runatal-store-assets`, change to it, and run the command there.
 
 ```bash
 # With bun:

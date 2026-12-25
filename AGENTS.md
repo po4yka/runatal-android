@@ -1,154 +1,119 @@
-# [runatal-android] AI Agent Guidelines
+# Runatal: agent guide
 
-Cross-tool agent configuration for the Runatal Android project. This file follows the [AGENTS.md](https://agents.md/) open standard and complements the Claude Code-specific `CLAUDE.md`.
+Runatal is a single-module Android app (`:app`, Kotlin, Jetpack Compose, namespace `com.po4yka.runatal`).
+It shows quotes in three runic scripts: Elder Futhark, Younger Futhark and Cirth.
 
-## Project Summary
+This file is the source of truth for all coding agents. `CLAUDE.md` imports it.
+Versions are in `gradle/libs.versions.toml`, `app/build.gradle.kts` and `gradle/wrapper/gradle-wrapper.properties`.
+JDK 21 runs Gradle. The bytecode target is Java 17.
 
-Single-module Android app (Kotlin + Jetpack Compose) that transliterates quotes into runic scripts. Clean Architecture + MVVM. Namespace: `com.po4yka.runatal`.
-
-## Build and Test Commands
+## Commands
 
 ```bash
-# Build
-./gradlew assembleDebug
-
-# Test
-./gradlew testDebugUnitTest
-./gradlew test --tests "com.po4yka.runatal.domain.transliteration.ElderFutharkTransliteratorTest"
-
-# Static analysis (zero tolerance -- must report 0 issues)
-./gradlew detekt
-
-# Lint
-./gradlew lintDebug
-
-# Coverage
-./gradlew testDebugUnitTest jacocoProjectCoverageReport
-# Report: app/build/reports/jacoco/projectCoverage/html/index.html
-
-# Coverage gate
-./gradlew jacocoTransliterationCoverageVerification
-
-# Full check pipeline (mirrors CI)
-./gradlew check
+./gradlew detekt                          # Style rules; zero issues allowed
+./gradlew lintDebug                       # Android lint
+./gradlew testDebugUnitTest --tests "*ElderFutharkTransliteratorTest"   # One test class
+./gradlew testDebugUnitTest               # All JVM unit tests
+./gradlew jacocoTransliterationCoverageVerification   # Transliteration coverage gate
+./gradlew jacocoTranslationCoverageVerification       # Translation coverage gate
+./gradlew testDebugUnitTest jacocoProjectCoverageReport   # Project coverage report
+./gradlew assembleDebug                   # Debug APK
 ```
 
-## Code Style Guidelines
+- `--tests` works on `testDebugUnitTest`. The `test` task is an aggregate and does not accept it.
+- If `build-gate` is installed, start each Gradle build or test with it: `build-gate -- ./gradlew ...`. Several agents share the machine.
+- Use four Gradle workers or fewer. `gradle.properties` sets this limit.
 
-### Language and Formatting
-- **Kotlin** exclusively (no Java source files)
-- 4-space indentation, 120-character line limit
-- Detekt with `maxIssues = 0` enforces all style rules -- run `./gradlew detekt` before committing
-- Follow [Kotlin Coding Conventions](https://kotlinlang.org/docs/coding-conventions.html)
+## Verify a change
 
-### Naming
-| Element | Convention | Example |
-|---------|-----------|---------|
-| Classes | PascalCase | `QuoteViewModel` |
-| Functions | camelCase | `loadQuoteOfTheDay()` |
-| Composables | PascalCase | `QuoteScreen()` |
-| Constants | UPPER_SNAKE_CASE | `MAX_QUOTE_LENGTH` |
-| Test functions | Backtick descriptive | `` `transliterate f to FEHU`() `` |
+1. Run `detekt` first, because it is fast.
+2. Run the test classes that cover the changed code. Run each check one time; repeat it only after a related change.
+3. Run the coverage gate of the area if you change `domain/transliteration` or the translation feature.
+4. Do more checks for a Room migration or a change to stored glyphs (see "Data that outlives the code").
+5. Leave the full suite, the APK build and the emulator tests to CI (`.github/workflows/ci.yml`). In the report, name the checks that you ran and the checks that you left to CI.
 
-### Architecture Constraints
-- **Clean Architecture layers**: `ui/` (presentation) -> `domain/` (business logic) <- `data/` (persistence)
-- Domain layer must not depend on Android framework classes
-- All data access through Repository interfaces (defined in `data/repository/`)
-- UI state represented as `sealed class`/`sealed interface` with exhaustive `when` branches
-- ViewModels expose `StateFlow<UiState>`; Compose screens collect via `collectAsStateWithLifecycle()`
+An instrumented test that is skipped makes the CI emulator job fail.
 
-### Dependency Injection
-- Hilt for all DI; constructor injection only (no field injection)
-- Existing modules: `DatabaseModule`, `RepositoryModule`, `DataStoreModule`, `WorkManagerModule`, `UtilModule`
-- New repositories: add binding to `RepositoryModule`; new DAOs: add provider to `DatabaseModule`
+## Where things are
 
-## Testing Instructions
+Paths are relative to `app/src/main/java/com/po4yka/runatal/`.
 
-### Frameworks
-- **JUnit 4** test runner
-- **MockK** for mocking (Kotlin-native, use `mockk<T>()`, `every { }`, `coEvery { }`)
-- **Turbine** for Flow testing (`flow.test { awaitItem(); cancelAndIgnoreRemainingEvents() }`)
-- **Truth** for assertions (`assertThat(actual).isEqualTo(expected)`)
-- **Robolectric** for tests requiring Android context
+| Path | Content |
+|------|---------|
+| `domain/transliteration/` | Letter-to-rune mapping. `TransliterationFactory` selects the script |
+| `domain/translation/` | Historical translation engines. They are a different feature, but they render through the same rune tables |
+| `domain/usecase/` | Use cases for screens, the widget and quote editing |
+| `domain/repository/` | Interfaces for quotes, reading history and translation |
+| `data/repository/` | All implementations, and the interfaces for archive, quote packs and rune references |
+| `data/seed/` | Kotlin seed objects for quotes, packs and rune references |
+| `data/local/migration/` | Migrations that change data |
+| `notification/`, `worker/` | Notifications, and periodic and one-time WorkManager jobs |
+| `app/src/main/translationSeed/translation/` (from the repository root) | Curated translation JSON |
 
-### Test Organization
-```
-app/src/test/          # Unit tests (run on JVM)
-app/src/androidTest/   # Instrumented tests (run on device/emulator)
-```
+Before you change translation code or data, read `docs/translation/IMPLEMENTED_ARCHITECTURE.md`.
 
-### Coverage Requirements
-- Project-wide coverage is reported via `jacocoProjectCoverageReport` and merges Android test coverage when it exists
-- 90% line coverage is enforced for `domain/transliteration` via `jacocoTransliterationCoverageVerification`
-- Repository and ViewModel coverage targets remain 90% and 80% respectively, tracked through the project report
-- Excludes: generated code (Hilt, Room), test files, BuildConfig
+## Architecture
 
-### Writing Tests
-- One test class per production class, same package structure
-- Use `@Before` for common setup; prefer focused test methods
-- For coroutine tests: use `runTest` from `kotlinx-coroutines-test`
-- For ViewModel tests: set `Dispatchers.setMain(UnconfinedTestDispatcher())` in `@Before`
+- The layers are `ui/` -> `domain/` <- `data/`. Domain code has no Android or `data/` imports.
+- Room is the source of truth for content, and DataStore is the store for preferences. The UI gets data through a ViewModel and a repository or use case.
+- A new ViewModel exposes one `StateFlow<XxxUiState>`. Use a sealed type for exclusive states (loading, success, error). Use a data class for forms, lists and filters. Keep the existing state shape of a screen that you change.
+- Screens collect state with `collectAsStateWithLifecycle()`. Composables keep only temporary UI state in `remember`.
+- Konsist tests in `app/src/test/.../architecture/` enforce the ViewModel rules: no public mutable streams, no lambda parameters in public functions, and no Android UI, Compose or `ui.*` imports.
+- The app is offline: it has no `INTERNET` permission, network client or WebView. Add one only if the task asks for it.
+- Navigation 3 uses `@Serializable` route objects that implement `NavKey` (`ui/navigation/Routes.kt`). Do not add Navigation 2 APIs (`NavHost`, `NavController`) or string routes.
 
-## Security Considerations
+### Dependency injection
 
-- No API keys or secrets in source code; sensitive values go in `local.properties` (git-ignored)
-- ProGuard/R8 enabled for release builds with minification and resource shrinking
-- Room database is local-only; no network data transmission
-- No WebView usage; no dynamic code loading
+- Use constructor injection. Field injection is only for Android framework classes such as `RunatalApplication`.
+- Code that Hilt cannot construct uses an entry point: `WidgetEntryPoint` or `QuoteShareManagerEntryPoint`.
+- Inject dispatchers with `@DefaultDispatcher`, `@IoDispatcher` or `@MainDispatcher`.
+- Add a binding to the existing module for its area. Add a new module only for a new area, and give the reason.
+- Start coroutines in `viewModelScope` or an injected scope, not in `GlobalScope`, so that work is cancelled with its owner.
 
-## Commit and PR Guidelines
+## Data that outlives the code
 
-### Commits
-- [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `ci`
-- Subject line under 72 characters, imperative mood
-- Example: `feat(quotes): add archive functionality for user quotes`
+- **Room 3 schema change:** imports are `androidx.room3.*`. Increase the version in `RunatalDatabase`. Add `MIGRATION_N_M` with `suspend fun migrate(connection: SQLiteConnection)`. Add it to `addMigrations()` in `DatabaseModule`. Commit the new JSON in `app/schemas/`. Add a migration test. There is no destructive fallback, so a missing migration makes the app crash after an update.
+- **Transliteration change:** quotes store their rendered glyphs. After a mapping change, old rows show as "Custom stored glyphs" and lose the word breakdown. Add a migration that repairs only the rows that equal the old derived output. The translation engines use the same tables, so also increase their engine version. `data/local/migration/` has examples.
+- **Translation data change:** edit the JSON in `translationSeed/translation/`, not the generated copy in `build/`. Each row needs a unique, stable `id`. `preBuild` also fails for an unknown `sourceId` and for a strict lexicon row without citations. Read `docs/translation/CURATION_POLICY.md` first.
+- **Translation engine change:** stored records keep `engineVersion` and `datasetVersion`. Decide if the change needs a new engine version.
+- **Preferences:** use the DataStore from `DataStoreModule`. A second instance for the same file throws `IllegalStateException`. Do not add SharedPreferences.
 
-### Branches
-- `feature/description`, `fix/description`, `refactor/description`, `docs/description`
-- Branch from `main`, PR back to `main`
+## Other pitfalls
 
-### Pull Requests
-- Must pass CI: dependency check, detekt, lint, unit tests, build
-- Coverage must not decrease on changed files (70% overall, 80% changed files)
-- Fill out PR template; link related issues
+- `BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE` is true in debug and false in release. Check both paths when you change translation.
+- Glance widgets use `androidx.glance` composables and `GlanceModifier`. From Compose, use only the runtime and value types (`Color`, `Dp`, `sp`).
+- The manifest removes the automatic WorkManager initializer. `RunatalApplication` supplies the configuration for `@HiltWorker` classes.
 
-## CI/CD Pipeline
+## Code style
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on push to main/develop and PRs:
-1. **Dependency Check** -- security review of dependencies
-2. **Lint** -- detekt + Android lint (reports uploaded as artifacts)
-3. **Unit Tests** -- JUnit tests + JaCoCo coverage + Codecov upload
-4. **Build** -- assembleDebug (gated on lint + test passing)
-5. **Instrumented Tests** -- Espresso on Android 17 (API 37) emulator (PR, main push, and manual runs; Ubuntu runner)
+- `detekt.yml` holds the style rules. Detekt scans only `src/main`, so keep the same style in tests.
+- `LongParameterList` reports at 8 function parameters and at 7 constructor parameters. It ignores `@Composable` functions, data classes and default parameters.
+- Fix the cause of a detekt issue. If `@Suppress` is necessary, add a comment with the reason.
 
-## File Structure Reference
+## Tests
 
-```
-app/src/main/java/com/po4yka/runatal/
-  data/
-    local/          # Room: RunatalDatabase, DAOs, entities
-    preferences/    # DataStore: UserPreferencesManager
-    repository/     # Repository interfaces and implementations
-    seed/           # JSON seed data for initial DB population
-  domain/
-    model/          # Quote, RunicScript, QuotePack, RuneReference
-    transliteration/  # ElderFuthark/YoungerFuthark/Cirth transliterators + factory
-  di/               # Hilt modules
-  ui/
-    screens/        # Screen composables + ViewModels (quote/, settings/, etc.)
-    components/     # Reusable composables (RunicText, SegmentedControl, etc.)
-    navigation/     # Navigation 3 type-safe route definitions + NavGraph
-    theme/          # Material 3 Color, Theme, Typography
-    widget/         # Glance home screen widget
-  worker/           # WorkManager periodic tasks
-  util/             # ShareManager, extensions
-```
+- Names use backticks: `` `transliterate f to FEHU`() ``. Assertions use Truth, mocks use MockK and Flow tests use Turbine.
+- Put a test in the same package as its class.
+- ViewModel tests use `Dispatchers.setMain(StandardTestDispatcher())` in `@Before` and `Dispatchers.resetMain()` in `@After`. Advance the scheduler explicitly.
+- Robolectric tests use `@Config(application = Application::class)`. If they start `RunatalApplication`, it seeds data and schedules work. Database tests also use `sdk = [34]` and `@SQLiteMode(SQLiteMode.Mode.NATIVE)`.
+- The two coverage gates count JVM tests only. Their thresholds are in `app/build.gradle.kts`. All other coverage is reported and does not block CI.
 
-## Common Pitfalls
+## Git
 
-- Room schema changes require a migration in `RunatalDatabase`; export schema is enabled
-- Glance widgets use their own Compose runtime (`androidx.glance.`) -- do not mix with regular Compose imports
-- Navigation 3 uses route objects, not string routes; check `ui/navigation/` for patterns
-- Detekt `LongParameterList` threshold is 8 for functions (ignores `@Composable` and default params)
-- DataStore must be singleton-scoped; multiple instances cause `CorruptionException`
+- Branch from `main` and open pull requests to `main`. Prefixes: `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `chore/`.
+- Use Conventional Commits, for example `feat(quotes): add archive for user quotes`. Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `ci`, `build`.
+- Keep the subject under 72 characters and in the imperative. Fill in the pull request template.
+- Keep secrets in `local.properties`, which git ignores.
+
+## Task guides
+
+Read the matching guide before you start the task. Each guide is `.claude/skills/<name>/SKILL.md`, with a link in `.agents/skills/`.
+
+| Task | Guide |
+|------|-------|
+| Gradle, coverage or CI failure | `android-build` |
+| New screen, ViewModel or route | `compose-screen` |
+| Compose UI, animation, accessibility or widget | `compose-ui` |
+| Table, column, entity or DAO | `room-migration` |
+| Rune mapping or new script | `runic-transliterator` |
+| Google Play images | `play-store-screenshots` |

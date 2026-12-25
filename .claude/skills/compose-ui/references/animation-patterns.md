@@ -1,53 +1,56 @@
 # Animation Patterns
 
-5 reusable animation patterns from the Runatal codebase. Each includes a reduced-motion fallback.
+These patterns come from the Runatal code. Each one has a reduced-motion path.
+The named files are the source of truth; read them before you copy a pattern.
+
+All examples start with these lines:
+
+```kotlin
+val reducedMotion = LocalReduceMotion.current
+val motion = RunicExpressiveTheme.motion
+```
 
 ## 1. Color Transition
 
-From `SegmentedControl.kt` -- animate between two colors on state change.
+From `SegmentedControl.kt`: change the content color with the selection.
 
 ```kotlin
-val reducedMotion = LocalReduceMotion.current
-val motion = RunicExpressiveTheme.motion
-val animDuration = motion.duration(reducedMotion, motion.shortDurationMillis)
-
-val backgroundColor by animateColorAsState(
+val contentColor by animateColorAsState(
     targetValue = if (isSelected) {
-        MaterialTheme.colorScheme.secondaryContainer
+        MaterialTheme.colorScheme.onSecondaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.onSurfaceVariant
     },
-    animationSpec = tween(durationMillis = animDuration),
-    label = "segmentBackground"
+    animationSpec = tween(
+        durationMillis = motion.duration(reducedMotion, motion.shortDurationMillis)
+    ),
+    label = "segmentContent"
 )
 ```
 
-Reduced motion: `motion.duration()` returns 0, so the snap is instant.
+Reduced motion: `motion.duration()` returns 0, so the color changes immediately.
 
-## 2. Enter Animation
+## 2. Enter and Exit
 
-From `QuoteScreen.kt` -- fade + slide for card entrance.
+From `QuoteScreen.kt`: fade and slide with `AnimatedVisibility`.
 
 ```kotlin
-val reducedMotion = LocalReduceMotion.current
-val motion = RunicExpressiveTheme.motion
-
 AnimatedVisibility(
-    visible = cardVisible,
+    visible = visible,
     enter = if (reducedMotion) {
         EnterTransition.None
     } else {
         fadeIn(
             animationSpec = tween(
-                durationMillis = motion.duration(reducedMotion, motion.mediumDurationMillis),
+                durationMillis = motion.shortDurationMillis,
                 easing = motion.standardEasing
             )
         ) + slideInVertically(
             animationSpec = tween(
-                durationMillis = motion.duration(reducedMotion, motion.mediumDurationMillis),
+                durationMillis = motion.shortDurationMillis,
                 easing = motion.emphasizedEasing
             ),
-            initialOffsetY = { it / 6 }
+            initialOffsetY = { -it / 2 }
         )
     }
 ) {
@@ -55,105 +58,48 @@ AnimatedVisibility(
 }
 ```
 
-Key: use `EnterTransition.None` when `reducedMotion` is true.
+Reduced motion: use `EnterTransition.None`, and `ExitTransition.None` for `exit`.
 
-## 3. Character Reveal (Staggered)
+## 3. Line Reveal (Staggered)
 
-From `QuoteScreen.kt:HeroRunicText` -- per-character fade-in with stagger.
+From `HeroRunicText` and `HeroRunicLine` in `QuoteScreen.kt`: show the runic text one line at a time.
 
 ```kotlin
-// Early return for reduced motion -- render all characters instantly
+val lines = remember(text) { splitRunicDisplayLines(text) }
+
 if (reducedMotion) {
-    RunicText(text = text, /* ... */)
+    RunicText(text = text, role = RunicTextRole.QuoteHero, /* ... */)
     return
 }
 
-val words = remember(text) { text.split(" ") }
-
-words.forEachIndexed { wordIndex, word ->
-    key(wordIndex, word, selectedScript) {
-        Row {
-            word.forEachIndexed { index, char ->
-                val alpha = remember(word, char, selectedScript) { Animatable(0f) }
-
-                LaunchedEffect(char, selectedScript) {
-                    val wordStartDelay = wordIndex * word.length * motion.revealStepMillis
-                    val charDelay = index * motion.revealStepMillis + wordStartDelay
-                    alpha.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = motion.longDurationMillis,
-                            delayMillis = charDelay.coerceAtMost(motion.maxRevealDelayMillis),
-                            easing = motion.standardEasing
-                        )
-                    )
-                }
-
-                RunicText(
-                    text = char.toString(),
-                    modifier = Modifier.alpha(alpha.value),
-                    /* ... */
-                )
-            }
-        }
+var revealedLineCount by remember(revealKey, text) { mutableIntStateOf(0) }
+LaunchedEffect(revealKey, text) {
+    revealedLineCount = 0
+    lines.indices.forEach { index ->
+        delay((motion.revealStepMillis * index).toLong())
+        revealedLineCount = index + 1
     }
 }
-```
 
-Key: `coerceAtMost(motion.maxRevealDelayMillis)` caps total delay at 1600ms.
-
-## 4. Alpha Fade
-
-From `QuoteScreen.kt:HeroQuoteCard` -- delayed fade for secondary content.
-
-```kotlin
-val transliterationAlpha by animateFloatAsState(
-    targetValue = 1f,
-    animationSpec = tween(
-        durationMillis = motion.duration(reducedMotion, motion.mediumDurationMillis),
-        delayMillis = motion.delay(reducedMotion, motion.shortDurationMillis),
-        easing = motion.standardEasing
-    ),
-    label = "transliterationAlpha"
-)
-
-Text(
-    text = "\"$latinText\"",
-    modifier = Modifier.alpha(transliterationAlpha)
-)
-```
-
-Reduced motion: both duration and delay become 0, so alpha snaps to 1f instantly.
-
-## 5. Shimmer Skeleton
-
-From `LoadingSkeleton.kt` -- infinite shimmer sweep for loading placeholders.
-
-```kotlin
-val reducedMotion = LocalReduceMotion.current
-if (reducedMotion) {
-    // Flat color, no animation
-    return Brush.linearGradient(listOf(baseColor, baseColor))
+lines.forEachIndexed { index, line ->
+    HeroRunicLine(text = line, visible = index < revealedLineCount, /* ... */)
 }
-
-val transition = rememberInfiniteTransition(label = "shimmer")
-val translateX by transition.animateFloat(
-    initialValue = -400f,
-    targetValue = 400f,
-    animationSpec = infiniteRepeatable(
-        animation = tween(
-            durationMillis = RunicExpressiveTheme.motion.longDurationMillis * 2,  // 1240ms
-            easing = LinearEasing
-        )
-    ),
-    label = "shimmerTranslateX"
-)
-
-Brush.linearGradient(
-    colors = listOf(baseColor, highlightColor, baseColor),
-    start = Offset(translateX, 0f),
-    end = Offset(translateX + 400f, 0f)
-)
 ```
 
-Key: share a single `rememberShimmerBrush()` across sibling skeletons for synchronized animation.
+`HeroRunicLine` animates alpha and vertical offset with `animateFloatAsState`, and applies them in `graphicsLayer`.
+Thus the text does not recompose on each frame.
+
+For a list with many items, limit the total delay as `RunicBottomSheet.kt` does:
+`delayMillis = (order * 35).coerceAtMost(motion.maxRevealDelayMillis)`.
+
+## 4. Shimmer Skeleton
+
+From `LoadingSkeleton.kt`. Call `rememberShimmerBrush()` once and give the brush to all sibling skeletons, so that they move together. Do not write a new shimmer.
+
+```kotlin
+val brush = rememberShimmerBrush()
+SkeletonRect(brush = brush)
+SkeletonTextBlock(brush = brush)
+```
+
+Reduced motion: the function returns a flat color.

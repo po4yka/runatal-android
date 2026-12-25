@@ -84,6 +84,7 @@ fabric.properties
 
 # Claude Code
 .claude/settings.local.json
+.claude/worktrees/
 
 # Ralph orchestration
 .ralph/

@@ -2,36 +2,28 @@
 
 8 common mistakes with before/after fixes specific to the Runatal codebase.
 
-## 1. Unstable List Parameter
+## 1. New List Instance on Each Recomposition
 
 ```kotlin
-// BAD: List<String> is not stable -- causes unnecessary recomposition
-@Composable
-fun QuoteList(items: List<String>) { ... }
+// BAD: a new list instance on each recomposition defeats strong skipping
+QuoteList(items = quotes.map { it.text })
 
-// GOOD: Use ImmutableList from kotlinx.collections.immutable
-@Composable
-fun QuoteList(items: ImmutableList<String>) { ... }
-
-// ALT: Wrap in @Immutable data class if ImmutableList is not available
-@Immutable
-data class QuoteItems(val items: List<String>)
+// GOOD: keep one instance while the input is the same
+val items = remember(quotes) { quotes.map { it.text } }
+QuoteList(items = items)
 ```
+
+The compiler compares unstable parameters by instance, so a plain `List` parameter is correct here.
+The project does not have `kotlinx.collections.immutable`. Ask before you add it.
 
 ## 2. Missing `remember` Keys
 
 ```kotlin
-// BAD: Stale computation when inputs change
-val normalizedText = remember { CirthGlyphCompat.normalizeLegacyPuaGlyphs(text) }
+// BAD: stale when text changes
+val lines = remember { splitRunicDisplayLines(text) }
 
-// GOOD: Recompute when text or script changes (from RunicText.kt)
-val normalizedText = remember(text, script) {
-    if (script == RunicScript.CIRTH) {
-        CirthGlyphCompat.normalizeLegacyPuaGlyphs(text)
-    } else {
-        text
-    }
-}
+// GOOD (from QuoteScreen.kt)
+val lines = remember(text) { splitRunicDisplayLines(text) }
 ```
 
 ## 3. Side Effect in Composition
@@ -99,7 +91,7 @@ IconButton(onClick = onShare) {
     Icon(imageVector = Icons.Default.Share, contentDescription = null)
 }
 
-// GOOD: Descriptive contentDescription (from QuoteScreen.kt)
+// GOOD: Descriptive contentDescription
 IconButton(onClick = onShare) {
     Icon(
         imageVector = Icons.Default.Share,
@@ -107,7 +99,8 @@ IconButton(onClick = onShare) {
     )
 }
 
-// Decorative-only icons (not actionable) may use null contentDescription
+// Use null when the icon is decorative, or when the button has the label,
+// as RunicActionButton(accessibilityLabel = "Share quote") does
 ```
 
 ## 7. Business State in `remember`
@@ -128,7 +121,7 @@ fun QuoteScreen() {
 @Composable
 fun QuoteScreen(viewModel: QuoteViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Only use remember for local UI state like showBottomSheet, cardVisible
+    // Only use remember for local UI state like dialog visibility
 }
 ```
 

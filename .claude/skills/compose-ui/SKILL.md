@@ -1,6 +1,6 @@
 ---
 name: compose-ui
-description: "Guide for writing, refactoring, and reviewing Jetpack Compose UI code in the Runatal app. Use when: (1) building or modifying Compose composables, (2) adding animations, (3) fixing recomposition or performance issues, (4) adding accessibility, (5) working with Glance widgets, (6) reviewing Compose code quality. Triggers on: compose UI, composable, animation, recomposition, accessibility, widget, performance, Modifier."
+description: "Compose UI rules and theme tokens of the Runatal app. Use to write, refactor or review composables, animations, accessibility, recomposition performance, loading skeletons or the Glance widget."
 ---
 
 # Compose UI Guide
@@ -15,7 +15,7 @@ Load on demand when you need detailed lookup tables or extended code examples:
 | File | Content |
 |------|---------|
 | `references/theme-tokens.md` | Full token tables: shapes, elevations, motion, type roles, locals |
-| `references/animation-patterns.md` | 5 animation recipes with reduced-motion fallbacks |
+| `references/animation-patterns.md` | 4 animation patterns with reduced-motion fallbacks |
 | `references/antipatterns.md` | 8 before/after mistake pairs |
 
 ## 1. Writing New Composables
@@ -49,7 +49,7 @@ fun RunicCard(
 - `private` for composables used only within the same file
 - Stateless by default: composables receive state, emit events via callbacks
 - KDoc required for public composables (detekt enforces this)
-- One public composable per file for components; private helpers in same file
+- Group closely related public components in one file, for example `RunicBadges.kt`; keep private helpers in the same file
 
 ### Theme Token Access
 
@@ -63,7 +63,7 @@ fun MyComponent() {
     val reducedMotion = LocalReduceMotion.current  // Boolean
 
     Card(
-        shape = shapes.contentCard,                // NOT RoundedCornerShape(20.dp)
+        shape = shapes.contentCard,                // NOT RoundedCornerShape(16.dp)
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh  // NOT Color(...)
         )
@@ -74,7 +74,7 @@ fun MyComponent() {
 Rules:
 - Always use `RunicExpressiveTheme.shapes.*` -- never hardcode `RoundedCornerShape()`
 - Always use `MaterialTheme.colorScheme.*` -- never use raw `Color()` literals
-- Use `RunicTypeRoles.current.*` for runic/quote text styles
+- Use `RunicTypeRoles.current.*` for runic text styles, and `RunicTypeRoles.supporting(SupportingTextRole.X)` for quote and metadata text
 - Use `MaterialTheme.typography.*` for standard UI text (labels, headers)
 
 ### Modifier Convention
@@ -91,8 +91,8 @@ Rules:
 | Mechanism | Use Case | Example |
 |-----------|----------|---------|
 | `ViewModel` + `StateFlow` | Business logic, data from repository | Quote list, loading state, errors |
-| `remember { mutableStateOf() }` | Transient UI state | `showBottomSheet`, `cardVisible` |
-| `remember(key) { computation }` | Derived/computed values | `normalizedText`, `todayDate` |
+| `remember { mutableStateOf() }` | Transient UI state | `calendarDay` |
+| `remember(key) { computation }` | Derived/computed values | `lines`, `todayDate` |
 | `derivedStateOf` | Expensive derivation from other state | Filtered list from large collection |
 | `rememberSaveable` | UI state surviving config changes | Scroll position, expanded state |
 
@@ -121,8 +121,9 @@ Always use `collectAsStateWithLifecycle()` -- never plain `collectAsState()`.
 
 - Provide keys to `remember`: `remember(text, script) { ... }`
 - Use `key()` in loops: `items.forEachIndexed { i, item -> key(i, item.id) { ... } }`
-- Mark data classes with `@Immutable` or `@Stable` when they hold only vals
-- Prefer `ImmutableList` over `List` for composable parameters
+- Strong skipping is on by default: lambdas are memoized, and unstable parameters are compared by instance. Do not create a new list instance on each recomposition
+- Composables take `List` parameters. The project does not have `kotlinx.collections.immutable`
+- Measure first. Add `@Immutable` or `@Stable` only for a measured problem
 - Keep composable scope small: extract private composables to limit recomposition blast radius
 
 ### Deferred State Reads
@@ -152,7 +153,7 @@ SkeletonTextBlock(brush = brush)
 ## 4. Animation
 
 All animations must use theme motion tokens and support reduced motion.
-See `references/animation-patterns.md` for 5 detailed recipes.
+See `references/animation-patterns.md` for the patterns.
 
 ### Motion Token Usage
 
@@ -171,7 +172,7 @@ val delay = motion.delay(reducedMotion, motion.revealStepMillis)          // 42 
 |----------|-------|-----|
 | `shortDurationMillis` | 220ms | Color transitions, toggles |
 | `mediumDurationMillis` | 420ms | Enter/exit, fade, slide |
-| `longDurationMillis` | 620ms | Character reveal, complex sequences |
+| `longDurationMillis` | 620ms | Long sequences |
 
 ### Easing Selection
 
@@ -206,7 +207,7 @@ animateColorAsState(targetValue = color, label = "cardBackground")
 
 - Read `LocalReduceMotion.current` at the top of any composable with animation
 - Pass through `motion.duration(reducedMotion, base)` -- returns 0 when reduced
-- For complex animations (character reveal), early-return with static rendering
+- For complex animations (line reveal), early-return with static rendering
 
 ### Semantics
 
@@ -259,8 +260,8 @@ When a composable exceeds ~80 lines or has distinct logical sections:
 2. Identify composables recomposing more than expected
 3. Common fixes:
    - Add missing `remember` keys
-   - Extract lambda: `val onClick = remember { { viewModel.doThing() } }`
-   - Use `@Stable`/`@Immutable` on data classes
+   - Keep one list instance between recompositions
+   - Add `@Stable` or `@Immutable` if the measurement shows an unstable parameter
    - Split composable to limit recomposition scope
 
 ### Hoist State
@@ -317,15 +318,16 @@ The widget uses Glance (not regular Compose). See `ui/widget/RunatalWidget.kt`.
 |----------------|--------|
 | `Modifier` | `GlanceModifier` |
 | `MaterialTheme` | Not available -- use `WidgetPalette` |
-| `remember`, `LaunchedEffect` | Not available |
+| `remember`, `LaunchedEffect` | Available in `provideContent`, but not used here: load state in `provideGlance()` first |
 | `animateXAsState` | Not available -- no animation |
 | `Text`, `Icon` | `androidx.glance.text.Text`, `Image` |
 
 ### Glance Rules
 
-- Use `GlanceModifier` exclusively -- never `Modifier`
+- Use `GlanceModifier`, not `Modifier`. From Compose, use only the runtime and value types (`Color`, `Dp`, `sp`)
 - No Material3 components: build from `Column`, `Row`, `Text`, `Image`
-- No `remember` or `mutableStateOf` -- state comes from `provideGlance()`
+- Load widget state in `provideGlance()` through the state loader; do not keep it in `remember`
+- Get dependencies through `WidgetEntryPoint`; the widget cannot use `@Inject`
 - Pre-render runic text to bitmap via `RunicTextRenderer` + `BitmapCache`
 - Use `ColorProvider(Color(intColor))` for colors from `WidgetPalette`
 - Size-responsive: check `WidgetSizeClass` (COMPACT/MEDIUM/EXPANDED)
@@ -333,11 +335,13 @@ The widget uses Glance (not regular Compose). See `ui/widget/RunatalWidget.kt`.
 
 ### Widget Size Classes
 
-| Class | Width | Height | Content |
-|-------|-------|--------|---------|
-| COMPACT | <150 | <120 | Minimal: runic text + action |
-| MEDIUM | 150-250 | 120-180 | + Latin text + context badge |
-| EXPANDED | >250 | >180 | + Author + all badges |
+Only the height selects the class. See `RunatalWidgetMetrics.resolveSizeClass()`.
+
+| Class | Height (dp) | Content |
+|-------|-------------|---------|
+| COMPACT | < 100 | Rune badge, runic text, author |
+| MEDIUM | 100-179 | + "Quote of the Day" header, Latin text (not in rune-only mode) |
+| EXPANDED | >= 180 | + Script chip, divider, more Latin lines |
 
 ## 8. Quick Checklist
 

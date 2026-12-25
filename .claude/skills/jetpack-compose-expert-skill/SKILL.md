@@ -1,21 +1,11 @@
 ---
 name: compose-expert
-description: >
-  Compose and Compose Multiplatform expert skill for UI development across Android, Desktop,
-  iOS, and Web. Guides state management, view composition, animations, navigation, performance,
-  design-to-code workflows, and production crash patterns. Backed by actual source code analysis
-  from both androidx/androidx and JetBrains/compose-multiplatform-core.
-  Use this skill whenever the user mentions Compose, @Composable, remember, LaunchedEffect,
-  Scaffold, NavHost, MaterialTheme, LazyColumn, Modifier, recomposition, Style, styleable,
-  MutableStyleState, Compose Multiplatform, CMP, KMP, commonMain, expect, actual,
-  ComposeUIViewController, Window composable, UIKitView, ComposeViewport, Res.drawable,
-  Res.string, or any Compose API. Also trigger when the user says "Android UI", "Kotlin UI",
-  "compose layout", "compose navigation", "compose animation", "material3", "compose styles",
-  "compose multiplatform", "desktop compose", "iOS compose", "compose web", "design to compose",
-  "build this UI", "implement this design", or asks about modern Kotlin UI development patterns.
-  Even casual mentions like "my compose screen is slow" or "how do I pass data between screens"
-  should trigger this skill.
+description: "General Jetpack Compose reference: runtime internals, deprecated APIs and production crash patterns, with androidx source extracts. Use only when the compose-ui and compose-screen skills do not answer a Compose question."
 ---
+
+> **Runatal rules come first.** Use `compose-ui` for theme tokens and UI rules, and `compose-screen` for screens and navigation.
+> This project uses Navigation 3, so do not use `references/navigation.md` or `navigation-source.md` (Navigation 2).
+> The source extracts are large. Search for a symbol, then read a line range.
 
 # Compose Expert Skill
 
@@ -50,7 +40,7 @@ Read the relevant reference file(s) from `references/` before answering:
 | `LaunchedEffect`, `DisposableEffect`, `SideEffect`, `rememberCoroutineScope` | `references/side-effects.md` |
 | `CompositionLocal`, `LocalContext`, `LocalDensity`, custom locals | `references/composition-locals.md` |
 | `LazyColumn`, `LazyRow`, `LazyGrid`, `Pager`, keys, content types | `references/lists-scrolling.md` |
-| `NavHost`, type-safe routes, deep links, shared element transitions | `references/navigation.md` |
+| Navigation (this project uses Navigation 3) | the `compose-screen` skill and `ui/navigation/` |
 | `animate*AsState`, `AnimatedVisibility`, `Crossfade`, transitions | `references/animation.md` |
 | `MaterialTheme`, `ColorScheme`, dynamic color, `Typography`, shapes | `references/theming-material3.md` |
 | Recomposition skipping, stability, baseline profiles, benchmarking | `references/performance.md` |
@@ -106,8 +96,6 @@ user asks "show me the actual implementation", read the raw source from
 |--------|-----------------|------------------|
 | Runtime | `references/source-code/runtime-source.md` | Composer.kt, Recomposer.kt, State.kt, Effects.kt, CompositionLocal.kt, Remember.kt, SlotTable.kt, Snapshot.kt |
 | UI | `references/source-code/ui-source.md` | AndroidCompositionLocals.android.kt, Modifier.kt, Layout.kt, LayoutNode.kt, ModifierNodeElement.kt, DrawModifier.kt |
-| Foundation | `references/source-code/foundation-source.md` | LazyList.kt, LazyGrid.kt, BasicTextField.kt, Clickable.kt, Scrollable.kt, Pager.kt |
-| Material3 | `references/source-code/material3-source.md` | MaterialTheme.kt, ColorScheme.kt, Button.kt, Scaffold.kt, TextField.kt, NavigationBar.kt |
 | Navigation | `references/source-code/navigation-source.md` | NavHost.kt, ComposeNavigator.kt, NavGraphBuilder.kt, DialogNavigator.kt |
 | CMP | `references/source-code/cmp-source.md` | Window.kt, ComposeUIViewController.kt, UIKitView.kt, ComposeViewport.kt, ResourceReader.kt |
 

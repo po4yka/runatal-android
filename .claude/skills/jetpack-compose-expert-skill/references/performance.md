@@ -82,30 +82,22 @@ fun PersonCard(person: Person) {
 
 ## Strong Skipping Mode (Default)
 
-Android Gradle Plugin 8.0+ and Compose compiler 1.5.0+ enable **strong skipping mode**. This changes how lambdas are treated:
-
-Without strong skipping, every lambda is unstable. With it enabled:
-- Lambdas become stable if all captured variables are stable
-- Fewer unnecessary recompositions
+The Kotlin Compose compiler plugin enables strong skipping by default since Kotlin 2.0.20:
+- Lambdas in composables are memoized with their captures as keys. Unstable captures are compared by instance.
+- Composables with unstable parameters can skip when the instances are the same.
 
 ```kotlin
-// With strong skipping: lambda is stable if count is stable
+// The lambda is memoized with count as the key
 @Composable
 fun Counter(count: Int) {
-    Button(onClick = { println(count) }) {  // Stable lambda
+    Button(onClick = { println(count) }) {  // Same instance while count is the same
         Text("Count: $count")
     }
 }
 ```
 
-Check `build.gradle.kts`:
-```kotlin
-android {
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.0"
-    }
-}
-```
+The Compose compiler comes from the `org.jetbrains.kotlin.plugin.compose` Gradle plugin and uses the Kotlin version.
+Do not add `composeOptions` or `kotlinCompilerExtensionVersion`.
 
 ---
 

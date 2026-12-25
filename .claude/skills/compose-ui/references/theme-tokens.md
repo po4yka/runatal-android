@@ -24,30 +24,42 @@ MaterialTheme.colorScheme.surfaceContainerHigh
 // NEVER use raw Color(0xFF...) literals
 ```
 
+The tables below give the purpose of each token. Read the current shape and elevation values in `ui/theme/ExpressiveTokens.kt`.
+
 ## Shape Tokens (`RunicExpressiveTheme.shapes`)
 
-| Token | Value | Use |
-|-------|-------|-----|
-| `heroCard` | `RoundedCornerShape(28.dp)` | Featured/hero cards |
-| `contentCard` | `RoundedCornerShape(20.dp)` | Standard content cards |
-| `collectionCard` | `RoundedCornerShape(16.dp)` | Grid/collection items |
-| `panel` | `RoundedCornerShape(24.dp)` | Side/bottom panels |
-| `bottomSheet` | `RoundedCornerShape(topStart=28.dp, topEnd=28.dp)` | Bottom sheets |
-| `segmentedControl` | `RoundedCornerShape(16.dp)` | Outer segmented control |
-| `segment` | `RoundedCornerShape(12.dp)` | Individual segments, action buttons |
-| `dialog` | `RoundedCornerShape(28.dp)` | Dialogs |
-| `skeleton` | `RoundedCornerShape(12.dp)` | Loading skeleton placeholders |
-| `pill` | `RoundedCornerShape(9.dp)` | Small badges/pills |
+| Token | Use |
+|-------|-----|
+| `heroCard` | Featured cards |
+| `contentCard` | Standard content cards |
+| `collectionCard` | Grid and collection items |
+| `panel` | Side and bottom panels |
+| `bottomSheet` | Bottom sheets (top corners only) |
+| `segmentedControl` | Outer segmented control |
+| `segment` | Individual segments, action buttons |
+| `dialog` | Dialogs |
+| `skeleton` | Loading placeholders |
+| `pill` | Badges and pills (fully rounded) |
 
 ## Elevation Tokens (`RunicExpressiveTheme.elevations`)
 
-| Token | Value | Use |
-|-------|-------|-----|
-| `flat` | `0.dp` | Flat surfaces, backgrounds |
-| `card` | `3.dp` | Standard cards |
-| `raisedCard` | `8.dp` | Emphasized cards |
-| `pressedCard` | `10.dp` | Pressed/active card state |
-| `overlay` | `16.dp` | Dialogs, bottom sheets |
+| Token | Use |
+|-------|-----|
+| `flat` | Flat surfaces, backgrounds |
+| `card` | Standard cards |
+| `raisedCard` | Emphasized cards |
+| `pressedCard` | Pressed or active card |
+| `overlay` | Dialogs, bottom sheets |
+
+## Layout Tokens
+
+| Group | Content |
+|-------|---------|
+| `RunicExpressiveTheme.spacing` | Gaps and padding, from `micro` to `spacious` |
+| `RunicExpressiveTheme.strokes` | Border widths |
+| `RunicExpressiveTheme.controls` | Control sizes, for example `minimumTouchTarget` |
+| `RunicExpressiveTheme.icons` | Icon sizes |
+| `RunicExpressiveTheme.topBars` | Top bar sizes |
 
 ## Motion Tokens (`RunicExpressiveTheme.motion`)
 
@@ -55,8 +67,8 @@ MaterialTheme.colorScheme.surfaceContainerHigh
 |-------|-------|-----|
 | `shortDurationMillis` | `220` | Quick transitions (color, toggle) |
 | `mediumDurationMillis` | `420` | Enter/exit, fades, slides |
-| `longDurationMillis` | `620` | Character reveal, shimmer base |
-| `revealStepMillis` | `42` | Per-character stagger delay |
+| `longDurationMillis` | `620` | Long sequences, shimmer base |
+| `revealStepMillis` | `42` | Stagger delay for each line |
 | `maxRevealDelayMillis` | `1600` | Cap on total reveal delay |
 | `emphasizedEasing` | `FastOutSlowInEasing` | Enter animations, emphasis |
 | `standardEasing` | `LinearOutSlowInEasing` | Standard transitions |
@@ -76,12 +88,13 @@ motion.delay(reducedMotion, motion.revealStepMillis)
 | `runicHero` | `displayMedium` (Bold) | Hero card runic text |
 | `runicCard` | `headlineSmall` (SemiBold) | Card runic text |
 | `runicCollection` | `titleLarge` (SemiBold) | Collection/grid runic text |
-| `latinQuote` | `bodyLarge` (letterSpacing 0.45sp) | Latin quote body text |
-| `quoteMeta` | `labelLarge` (letterSpacing 0.2sp) | Author name, metadata |
 
-Type roles adjust per theme pack (stone/parchment/night_ink).
+For other text, use `RunicTypeRoles.supporting(SupportingTextRole.X)`. For runic text, give `RunicText` a `role = RunicTextRole.X`.
+The theme pack does not change the typography.
 
-## Runic Script Font Sizing
+## Default Runic Metrics (`RunicTextRole.Default`)
+
+Other roles have their own metrics; see `runicMetricsForRole()` in `Type.kt`. Select a role instead of a manual size.
 
 | Script | Base Size | Letter Spacing | Line Height |
 |--------|-----------|---------------|-------------|
@@ -89,15 +102,15 @@ Type roles adjust per theme pack (stone/parchment/night_ink).
 | `YOUNGER_FUTHARK` | 31.sp | 0.15.sp | 42.sp |
 | `CIRTH` | 35.sp | 0.25.sp | 46.sp |
 
-All values scaled by `LocalRunicFontScale.current`.
+`RunicText` multiplies the font size and the line height by `LocalRunicFontScale.current`. It does not scale the letter spacing.
 
 ## CompositionLocals
 
 | Local | Type | Default | Source |
 |-------|------|---------|--------|
-| `LocalReduceMotion` | `Boolean` | `false` | `Theme.kt:249` |
-| `LocalRunicFontScale` | `Float` | `1.0f` | `Theme.kt:248` |
-| `LocalRunicExpressiveType` | `RunicExpressiveTypography` | stone pack | `Type.kt:254` |
-| `LocalRunicShapeTokens` | `RunicShapeTokens` | defaults | `ExpressiveTokens.kt:97` |
-| `LocalRunicElevationTokens` | `RunicElevationTokens` | defaults | `ExpressiveTokens.kt:98` |
-| `LocalRunicMotionTokens` | `RunicMotionTokens` | defaults | `ExpressiveTokens.kt:99` |
+| `LocalReduceMotion` | `Boolean` | `false` | `Theme.kt` |
+| `LocalRunicFontScale` | `Float` | `1.0f` | `Theme.kt` |
+| `LocalRunicExpressiveType` | `RunicExpressiveTypography` | stone pack | `Type.kt` |
+| `LocalRunicShapeTokens` | `RunicShapeTokens` | defaults | `ExpressiveTokens.kt` |
+| `LocalRunicElevationTokens` | `RunicElevationTokens` | defaults | `ExpressiveTokens.kt` |
+| `LocalRunicMotionTokens` | `RunicMotionTokens` | defaults | `ExpressiveTokens.kt` |

@@ -1,73 +1,71 @@
 ---
 name: runic-transliterator
-description: "Guide for working with the runic transliteration engine in the Runatal app. Use when: (1) adding a new runic script, (2) modifying character mappings, (3) fixing transliteration bugs, (4) understanding the transliteration architecture, or (5) adding rune-related features. Triggers on: transliterate, rune, runic, futhark, cirth, character mapping, script."
+description: "Runic transliteration engine of the Runatal app: Elder Futhark, Younger Futhark and Cirth. Use to change a rune mapping, correct a transliteration bug, add a script, or work with stored glyphs and word breakdowns."
 ---
 
 # Runic Transliteration Engine
 
+Transliteration maps letters to runes. The historical translation engines in `domain/translation/` are a different feature, but they render through the same tables. A mapping change thus also changes translation output.
+
 ## Architecture
 
 ```
-RunicTransliterator (interface)
-  +-- ElderFutharkTransliterator   (2nd-8th century, Unicode U+16A0-U+16FF)
-  +-- YoungerFutharkTransliterator (9th-11th century Viking Age)
-  +-- CirthTransliterator          (Tolkien's Angerthas, PUA U+E000+)
+RunicTransliterator (interface: scriptName, transliterate)
+  +-- ElderFutharkTransliterator    owns its tables
+  +-- YoungerFutharkTransliterator  delegates to YoungerFutharkAlphabet
+  +-- CirthTransliterator           delegates to CirthAlphabet (private-use code points)
 
 TransliterationFactory (@Singleton)
-  - create(script: RunicScript): RunicTransliterator
-  - transliterate(text: String, script: RunicScript): String
+  - create(script)
+  - transliterate(text, script, youngerVariant = DEFAULT): String
+  - transliterateWordByWord(text, script, youngerVariant = DEFAULT): TransliterationBreakdown
 ```
 
-## File Locations
+`YoungerFutharkVariant` is `LONG_BRANCH` or `SHORT_TWIG`.
+
+## File locations
+
+Paths are relative to `app/src/main/java/com/po4yka/runatal/`.
 
 | What | Path |
 |------|------|
-| Interface | `domain/transliteration/RunicTransliterator.kt` |
-| Elder Futhark | `domain/transliteration/ElderFutharkTransliterator.kt` |
-| Younger Futhark | `domain/transliteration/YoungerFutharkTransliterator.kt` |
-| Cirth | `domain/transliteration/CirthTransliterator.kt` |
-| Cirth compat | `domain/transliteration/CirthGlyphCompat.kt` |
-| Factory | `domain/transliteration/TransliterationFactory.kt` |
+| Interface, transliterators, factory | `domain/transliteration/` |
+| Elder Futhark tables | `domain/transliteration/ElderFutharkTransliterator.kt` (`runicMap`, `digraphMap`) |
+| Younger Futhark tables | `domain/transliteration/YoungerFutharkAlphabet.kt` (`longBranch`, `shortTwig`, `aliases`) |
+| Cirth tables | `domain/transliteration/CirthAlphabet.kt` (`letters`, `sequences`) |
 | Script enum | `domain/model/RunicScript.kt` |
-| Tests | `test/.../domain/transliteration/` |
-| Rune mappings doc | `docs/translation/RUNES_MAPPING.md` |
+| Stored renderings of a saved quote | `domain/usecase/addeditquote/EditableQuoteUseCases.kt` |
+| Glyphs that the app and widget show | `domain/usecase/quote/ResolveQuoteRenderingUseCase.kt` |
+| Data repairs after a mapping change | `data/local/migration/` |
+| Cirth font notes (from the repository root) | `docs/fonts/CIRTH_FONT.md` |
 
-All source paths relative to `app/src/main/java/com/po4yka/runatal/`.
+## Change a mapping
 
-## How Transliteration Works
+1. Edit the table that owns the mapping. `shortTwig` depends on the key order of `longBranch`, so change the two together.
+2. Add test cases for the changed letters and for each sequence that contains them.
+3. Repair the stored data. Quotes store their rendered glyphs. When a stored value differs from the new output, `ResolveQuoteRenderingUseCase` treats it as custom and the word breakdown is empty. Add a migration that updates only the rows that equal the old derived output, so that glyphs edited by the user stay. Use the `room-migration` skill, and see `ElderFutharkSequenceMigration` for an example.
+4. Increase the `engineVersion` of each affected engine in `HistoricalTranslationEngines.kt`. If you do not, cached translation records keep the old glyphs.
+5. Run the tests of the script, the translation tests and both coverage gates:
 
-1. Input: Latin text string
-2. Check digraphs first (multi-character mappings like "th", "ng")
-3. Map remaining single characters to Unicode rune codepoints
-4. Preserve punctuation and spaces
-5. Case-insensitive (lowercase before mapping)
-6. Output: Unicode string of rune characters
+```bash
+./gradlew testDebugUnitTest --tests "*ElderFutharkTransliteratorTest"
+./gradlew testDebugUnitTest --tests "*.domain.translation.*" --tests "*.data.translation.*"
+./gradlew jacocoTransliterationCoverageVerification jacocoTranslationCoverageVerification
+```
 
-## Adding a New Script
+## Add a script
 
-1. Add enum value to `RunicScript` in `domain/model/RunicScript.kt`
-2. Create `NewScriptTransliterator` implementing `RunicTransliterator`
-   - Define `charMap: Map<String, String>` for single chars
-   - Define `digraphMap: Map<String, String>` for multi-char sequences
-   - Implement `transliterate(text: String): String`
-3. Add `@Inject constructor()` for Hilt injection
-4. Update `TransliterationFactory`:
-   - Add constructor parameter
-   - Add `when` branch in `create()`
-5. Write unit tests with backtick names: `` `transliterate x to RUNE_NAME`() ``
-6. Update `QuoteEntity` if pre-computed transliterations are stored
-7. Update seed data if needed
+1. Add the enum value to `RunicScript`.
+2. Create `NewScriptTransliterator @Inject constructor()`. Override `scriptName` and `transliterate(text)`. Put large glyph tables in a `NewScriptAlphabet` object.
+3. Add the constructor parameter and the `when` branch to `TransliterationFactory`. Also update the direct constructor calls in `data/seed/QuoteSeedData.kt` and `ui/screens/onboarding/OnboardingScreen.kt`.
+4. Run `rg -i cirth app/src/main` and add the new script where necessary: display names, stored text, type metrics, translation engines, use cases and screens. The References feature uses its own `ScriptTab` enum and string keys (`ReferencesViewModel`, `RuneDetailScreen`, `RuneReferenceSeedData`), so the compiler does not find a missing branch there.
+5. A stored rendering needs a new `QuoteEntity` column. Use the `room-migration` skill.
+6. Make sure that a bundled font has the glyphs.
+7. Write the unit tests.
 
-## Modifying Character Mappings
+## Test pattern
 
-1. Edit the relevant transliterator's `charMap` or `digraphMap`
-2. Run existing tests: `./gradlew test --tests "ElderFutharkTransliteratorTest"`
-3. Add new test cases for changed mappings
-4. Check `docs/translation/RUNES_MAPPING.md` for reference
-
-## Testing Pattern
-
-Transliterators are pure functions -- no mocking needed:
+Transliterators are pure functions, so tests need no mocks:
 
 ```kotlin
 class NewScriptTransliteratorTest {
@@ -75,25 +73,9 @@ class NewScriptTransliteratorTest {
 
     @Test
     fun `transliterate a to RUNE_NAME`() {
-        assertThat(transliterator.transliterate("a")).isEqualTo("\uXXXX")
-    }
-
-    @Test
-    fun `preserve spaces and punctuation`() {
-        val result = transliterator.transliterate("hello world")
-        assertThat(result).contains(" ")
-    }
-
-    @Test
-    fun `handle empty string`() {
-        assertThat(transliterator.transliterate("")).isEmpty()
+        assertThat(transliterator.transliterate("a")).isEqualTo("\u16A8")
     }
 }
 ```
 
-## Integration Points
-
-- **QuoteRepository**: Calls `TransliterationFactory.transliterate()` when saving quotes
-- **TranslationScreen**: Live transliteration as user types
-- **Widget**: Displays pre-computed runic text
-- **Seed data**: Pre-populated quotes include all three transliterations
+Also test sequences before single letters, mixed case, punctuation, spaces and an empty string.

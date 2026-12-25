@@ -244,36 +244,24 @@ class Config(val title: String, val color: Color)
 
 ## Strong Skipping Mode
 
-In Compose 1.6+, strong skipping mode applies stricter recomposition logic.
+The Kotlin Compose compiler plugin enables strong skipping by default since Kotlin 2.0.20. No configuration is necessary.
 
-**What changed:**
-- Composables skip recomposition if *all* parameters have unchanged identity and value
-- Unannotated parameter types are treated as unstable (always recompose)
-- `@Stable` and `@Immutable` annotations are now critical for performance
-- Lambda parameters always cause recomposition (they're new instances)
-
-**Enable strong skipping:**
-```gradle
-composeOptions {
-    kotlinCompilerExtensionVersion = "1.5.4+"  // enables by default
-}
-```
+- Composables with unstable parameters can skip. Unstable parameters are compared by instance (`===`), and stable ones by `equals`.
+- Lambdas in composables are memoized with their captures as keys.
+- `@Stable` and `@Immutable` change the comparison to `equals`. Add them for a measured problem.
 
 **Practical impact:**
 ```kotlin
-// ❌ These create new instances, always recompose child
+// ❌ Config is unstable and is a new instance each time, so the child recomposes
 @Composable
 fun Parent() {
-    Child(title = buildString { append("Title") })
-    Child(config = Config(...))  // Unstable type
+    Child(config = Config(...))
 }
 
-// ✅ Cache instances
+// ✅ Keep one instance
 @Composable
 fun Parent() {
-    val title = remember { "Title" }
     val config = remember { Config(...) }
-    Child(title = title)
     Child(config = config)
 }
 ```

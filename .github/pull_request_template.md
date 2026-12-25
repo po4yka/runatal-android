@@ -76,7 +76,6 @@ Closes #<!-- issue number -->
 - [ ] I have updated the documentation accordingly
 - [ ] I have updated the README if needed
 - [ ] I have added KDoc comments for new public APIs
-- [ ] I have updated the changelog (if applicable)
 
 ### Dependencies
 - [ ] I have not added new dependencies without discussing with maintainers

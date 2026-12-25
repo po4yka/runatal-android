@@ -1,68 +1,70 @@
 ---
 name: room-migration
-description: "Guide for creating safe Room database migrations in the Runatal app. Use when: (1) adding/modifying database tables or columns, (2) creating new entities, (3) writing migration code, (4) updating the database version, (5) adding new DAOs. Triggers on: migration, database change, new table, new column, Room entity, schema change, DAO."
+description: "Room 3 schema and data migrations for the Runatal app. Use to add or change a table, column, index, entity or DAO, to increase the database version, and to repair stored data."
 ---
 
 # Room Migration
 
-## Migration Checklist
+The project uses Room 3. All Room imports are `androidx.room3.*`, not `androidx.room.*`. Migrations use `SQLiteConnection`, not `SupportSQLiteDatabase`.
 
-1. Create/modify the entity in `data/local/entity/`
-2. Add DAO interface in `data/local/dao/` (if new entity)
-3. Write migration SQL in `RunatalDatabase.companion`
-4. Bump database version in `@Database(version = N+1)`
-5. Register entity in `@Database(entities = [...])`
-6. Register migration in `DatabaseModule.addMigrations(...)`
-7. Expose DAO via abstract function in `RunatalDatabase`
-8. Provide DAO in `DatabaseModule`
-9. Export schema: `./gradlew kspDebugKotlin`
-10. Verify: `./gradlew testDebugUnitTest`
+## Checklist
 
-## Current State
+`N` is the current version, and `M` is `N + 1`. Read the current version in the `@Database` annotation in `RunatalDatabase.kt`.
 
-- **Database version**: 4
-- **Database file**: `runic_quotes.db`
-- **Schema export**: `app/schemas/` (JSON, checked into git)
-- **Entities**: QuoteEntity, QuotePackEntity, PackQuoteEntity, ArchivedQuoteEntity, RuneReferenceEntity
+1. Create or change the entity in `data/local/entity/`.
+2. For a new table, add a DAO in `data/local/dao/`, add the entity to `@Database(entities = [...])`, add an abstract DAO function to `RunatalDatabase`, and provide the DAO in `DatabaseModule`.
+3. Declare `MIGRATION_N_M` in the `RunatalDatabase` companion. Put schema-only SQL there. Put logic that changes data in an object in `data/local/migration/`, and call its `migrate(connection)`.
+4. Increase `version` in `@Database`.
+5. Add the migration to `addMigrations(...)` in `DatabaseModule`. Room does not find it by itself.
+6. Export the schema with `./gradlew kspDebugKotlin`, and commit the new JSON in `app/schemas/`.
+7. Add a `MigrationTestHelper` case to `RunatalDatabaseMigrationTest` in `app/src/androidTest/.../data/local/`. If the migration changes data, also add a JVM `*MigrationTest` in `app/src/test/.../data/local/`.
+8. Run the JVM migration tests. The CI emulator job runs the instrumented test.
 
-## File Locations
+The work is complete when the exported schema agrees with the entities, and a test migrates from version `N` with existing rows and checks those rows.
+
+## File locations
+
+Paths are relative to `app/src/main/java/com/po4yka/runatal/`.
 
 | What | Path |
 |------|------|
-| Database class | `data/local/RunatalDatabase.kt` |
-| Entities | `data/local/entity/*.kt` |
-| DAOs | `data/local/dao/*.kt` |
-| DI module | `di/DatabaseModule.kt` |
-| Schemas | `app/schemas/` |
+| Database class, version, entity list | `data/local/RunatalDatabase.kt` |
+| Entities | `data/local/entity/` |
+| DAOs | `data/local/dao/` |
+| Migrations that change data | `data/local/migration/` |
+| Registration and DAO providers | `di/DatabaseModule.kt` |
+| Exported schemas (from the repository root) | `app/schemas/` |
 
-All source paths relative to `app/src/main/java/com/po4yka/runatal/`.
-
-## Migration Pattern
-
-Follow existing style in `RunatalDatabase.companion`:
+## Migration template
 
 ```kotlin
-val MIGRATION_N_N1 = object : Migration(N, N + 1) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        // ALTER TABLE for column additions
-        db.execSQL("ALTER TABLE table_name ADD COLUMN colName TYPE NOT NULL DEFAULT value")
-        // CREATE TABLE for new tables
-        db.execSQL("""CREATE TABLE IF NOT EXISTS `new_table` (
-            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-            `name` TEXT NOT NULL
-        )""".trimIndent())
-        // CREATE INDEX for query performance
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_table_col` ON `table_name` (`col`)")
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
+
+val MIGRATION_N_M = object : Migration(N, M) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE table_name ADD COLUMN colName INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_table_name_colName` ON `table_name` (`colName`)"
+        )
     }
 }
 ```
 
-## Entity Pattern
+The SQL must give the same schema as the entity: names, types, nullability, defaults and indices. To compare, use the `createSql` values in the exported JSON.
+
+## Entity template
 
 ```kotlin
+import androidx.room3.Entity
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+
+/** Brief description of the row. */
 @Entity(
     tableName = "table_name",
-    indices = [Index(value = ["columnName"])]
+    indices = [Index(value = ["name"])]
 )
 data class NewEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -71,19 +73,17 @@ data class NewEntity(
 )
 ```
 
-For foreign keys, use `foreignKeys` parameter with `onDelete = ForeignKey.CASCADE`.
+## DAO provider template
 
-## Registration Steps
+```kotlin
+/** Provides the [NewEntityDao]. */
+@Provides
+@Singleton
+fun provideNewEntityDao(database: RunatalDatabase): NewEntityDao = database.newEntityDao()
+```
 
-In `RunatalDatabase.kt`:
-- Add entity to `@Database(entities = [..., NewEntity::class])`
-- Add `abstract fun newEntityDao(): NewEntityDao`
-- Add migration to companion object
+## Keep user data
 
-In `DatabaseModule.kt`:
-- Add migration: `.addMigrations(..., RunatalDatabase.MIGRATION_N_N1)`
-- Add DAO provider: `@Provides @Singleton fun provideNewEntityDao(db): NewEntityDao = db.newEntityDao()`
+Write an explicit migration for each version step. `fallbackToDestructiveMigration()` deletes the quotes of the user, so this project does not use it.
 
-## Destructive Migrations
-
-Never use `fallbackToDestructiveMigration()`. Always write explicit migrations to preserve user data. SQLite only supports `ALTER TABLE ADD COLUMN` -- for column removal or type changes, recreate the table with a temp copy.
+To change a column type or a constraint, make a new table, copy the rows, drop the old table and rename the new one.

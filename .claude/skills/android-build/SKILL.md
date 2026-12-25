@@ -1,76 +1,78 @@
 ---
 name: android-build
-description: "Project-specific build, test, lint, and CI commands for the Runatal Android app. Use when: (1) building the app, (2) running tests (unit or instrumented), (3) running static analysis (Detekt/Lint), (4) checking coverage, (5) debugging CI failures, or (6) any Gradle task. Triggers on: build, compile, test, lint, detekt, coverage, APK, CI, Gradle."
+description: "Build, test, lint, coverage and CI commands for the Runatal Android app. Use for any Gradle task, for an APK or AAB, for unit or instrumented tests, for Detekt, lint or JaCoCo, and to debug a CI failure."
 ---
 
 # Android Build
 
-## Quick Reference
+## Commands
 
 ```bash
 # Build
 ./gradlew assembleDebug              # Debug APK
-./gradlew assembleRelease             # Release APK (needs signing)
-./gradlew bundleRelease               # AAB for Play Store
+./gradlew assembleRelease            # Release APK (needs signing)
+./gradlew bundleRelease              # AAB for Google Play
 
 # Test
-./gradlew testDebugUnitTest           # All unit tests
-./gradlew test --tests "ClassName"    # Single test class
-./gradlew connectedDebugAndroidTest   # Instrumented tests (emulator required)
+./gradlew testDebugUnitTest --tests "*ClassName"   # One test class
+./gradlew testDebugUnitTest          # All JVM unit tests
+./gradlew connectedDebugAndroidTest  # Instrumented tests (needs an emulator)
 
 # Coverage
-./gradlew testDebugUnitTest jacocoTestReport   # Tests + HTML/XML report
-./gradlew jacocoTestCoverageVerification       # Enforce 80% minimum
+./gradlew testDebugUnitTest jacocoProjectCoverageReport   # Project report
+./gradlew jacocoTransliterationCoverageVerification       # Transliteration gate
+./gradlew jacocoTranslationCoverageVerification           # Translation gate
 
-# Static Analysis
-./gradlew detekt                      # Detekt (maxIssues=0, must be clean)
-./gradlew lintDebug                   # Android Lint
+# Static analysis
+./gradlew detekt                     # Zero issues allowed
+./gradlew lintDebug                  # Android lint
 
 # Combined
-./gradlew check                       # All checks (test + lint + detekt)
+./gradlew check                      # Detekt, lint, unit tests and both coverage gates
 ```
 
-## Key Build Facts
+- `check` does not build the APK or run the instrumented tests. CI does both.
+- If `build-gate` is installed, start each heavy command with it: `build-gate -- ./gradlew testDebugUnitTest`.
 
-- **Single module**: `:app` only
-- **SDK**: minSdk 26, targetSdk 37, compileSdk 37.2
-- **JDK**: 21 for Gradle; bytecode target is Java 17
-- **Gradle**: version in `gradle/wrapper/gradle-wrapper.properties`, with configuration cache enabled
-- **Kotlin, Compose, AGP versions**: `gradle/libs.versions.toml`
+## Key build facts
 
-## Detekt Rules
+- **Module**: `:app` only
+- **SDK levels**: `app/build.gradle.kts`
+- **JDK**: 21 runs Gradle (`gradle/gradle-daemon-jvm.properties`); the bytecode target is Java 17
+- **Gradle version**: `gradle/wrapper/gradle-wrapper.properties`; the configuration cache is on
+- **Library and plugin versions**: `gradle/libs.versions.toml`
 
-Detekt runs with `maxIssues = 0` -- any issue fails the build. Key thresholds:
-- MaxLineLength: 120 (excludes imports/package)
-- LongMethod: 100 lines (excludes `@Composable`)
-- LongParameterList: 8 params (ignores defaults and Composables)
-- TooManyFunctions: 15 (excludes DAOs/repositories)
-- KDoc required for public classes/functions (excludes tests, UI screens)
+## Detekt rules
 
-Use `@Suppress("RuleName")` only with a justification comment.
+`detekt.yml` is the source of truth. These thresholds cause most failures:
+
+- `MaxLineLength`: 120 (imports and packages are excluded)
+- `LongMethod`: 100 lines. Files `*Screen.kt` and `*Widget.kt` in `ui/` are excluded; other composables are not
+- `LongParameterList`: 8 for functions, 7 for constructors. Default parameters, data classes and `@Composable` functions are ignored
+- `TooManyFunctions`: 15 for each file, class or interface, 11 for each object or enum. `dao/` and `repository/` are excluded
+- KDoc is necessary for public classes and functions, except in tests and `*Screen.kt`
+
+If `@Suppress("RuleName")` is necessary, add a comment with the reason.
 
 ## Coverage
 
-JaCoCo targets:
-- 80% minimum (enforced by `jacocoTestCoverageVerification`)
-- 90% target for business logic (transliterators, repositories)
-- Reports: `app/build/reports/jacoco/jacocoTestReport/html/index.html`
+Two line-coverage gates run in `check` and in CI. Both count JVM unit tests only. Their thresholds are in `app/build.gradle.kts`.
 
-Included: transliterators, repositories, ViewModels.
-Excluded: generated code, Hilt classes, UI screens, Compose.
+- `jacocoTransliterationCoverageVerification`: `domain/transliteration`
+- `jacocoTranslationCoverageVerification`: the translation engines, repository, dataset provider, backfill worker and `TranslationViewModel`
 
-## CI Pipeline (`.github/workflows/ci.yml`)
+`jacocoProjectCoverageReport` only reports. Its output is `app/build/reports/jacoco/projectCoverage/html/index.html`.
 
-5 jobs in order:
-1. **dependency-check** - Gradle dependency review
-2. **static-analysis** - Detekt + Android Lint
-3. **unit-tests** - Tests + coverage upload to Codecov
-4. **build-apk** - `assembleDebug` (depends on 1-3)
-5. **instrumented-tests** - Connected tests on emulator (PR-only, macOS runner)
+## CI (`.github/workflows/ci.yml`)
+
+- `dependency-check`, `lint`, `test` and `instrumented-test` start independently. `build` waits for the first three.
+- `test` runs the unit tests and both coverage gates.
+- `instrumented-test` runs on an emulator on Ubuntu for pull requests, `main` and manual runs. It fails if a test is skipped. It also uploads the merged coverage to Codecov.
+- The dependency review only informs. A finding does not fail the job.
 
 ## Troubleshooting
 
-- **KSP errors**: Run `./gradlew clean` then rebuild. Check `libs.versions.toml` KSP version matches Kotlin.
-- **Detekt failures**: Run `./gradlew detekt` locally, fix all issues. Check `detekt.yml` for rule config.
-- **Room schema mismatch**: Export schema with `./gradlew kspDebugKotlin`, check `app/schemas/` for JSON diffs.
-- **Config cache issues**: `./gradlew --no-configuration-cache assembleDebug` to bypass.
+- **KSP error**: read the first `e: [ksp]` message and correct the annotated source. KSP has its own version numbers, so its version does not equal the Kotlin version. Run `clean` only when there is evidence of a stale cache.
+- **Room schema mismatch**: run `./gradlew kspDebugKotlin` and examine the JSON diff in `app/schemas/`.
+- **`preBuild` fails in `validateTranslationCuration`**: a row in `app/src/main/translationSeed/translation/` breaks `docs/translation/CURATION_POLICY.md`.
+- **Configuration cache error**: run the task with `--no-configuration-cache` to find out if the cache is the cause.
