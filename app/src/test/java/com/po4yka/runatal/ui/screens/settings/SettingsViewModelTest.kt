@@ -647,23 +647,32 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `notification toggles and onboarding completion update preferences`() = runTest {
+    fun `notification toggles update preferences`() = runTest {
         viewModel.userPreferences.test {
             awaitItem()
 
             viewModel.updateDailyQuoteNotifications(false)
             viewModel.updateStreakNotifications(false)
             viewModel.updatePackUpdateNotifications(false)
-            viewModel.completeOnboarding()
             advanceUntilIdle()
 
             val preferences = viewModel.userPreferences.value
             assertThat(preferences.dailyQuoteNotifications).isFalse()
             assertThat(preferences.streakNotifications).isFalse()
             assertThat(preferences.packUpdateNotifications).isFalse()
-            assertThat(preferences.hasCompletedOnboarding).isTrue()
 
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `failed icon write reports an error and retains the committed variant`() = runTest {
+        coEvery { userPreferencesManager.updateAppIconVariant(any()) } throws java.io.IOException("disk")
+        viewModel.updateAppIconVariant("dark")
+        advanceUntilIdle()
+        assertThat(viewModel.writeFailed.value).isTrue()
+        assertThat(viewModel.userPreferences.value.appIconVariant).isEqualTo("storm_slate")
+        viewModel.dismissWriteError()
+        assertThat(viewModel.writeFailed.value).isFalse()
     }
 }

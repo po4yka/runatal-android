@@ -289,14 +289,13 @@ private fun navEntryProvider(
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) = entryProvider<NavKey> {
-    OnboardingEntries(backStack, selectedScript, onSelectOnboardingStyle, onCompleteOnboarding)
+    OnboardingEntries(selectedScript, onSelectOnboardingStyle, onCompleteOnboarding)
     TopLevelEntries(backStack)
     DetailEntries(backStack)
 }
 
 @Composable
 private fun EntryProviderScope<NavKey>.OnboardingEntries(
-    backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
@@ -305,10 +304,7 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
         OnboardingScreen(
             selectedScript = selectedScript,
             onChooseStyle = onSelectOnboardingStyle,
-            onComplete = {
-                onCompleteOnboarding()
-                switchTopLevelRoute(backStack, QuoteRoute)
-            }
+            onComplete = onCompleteOnboarding
         )
     }
 }

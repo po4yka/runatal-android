@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.SlowMotionVideo
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +60,6 @@ import com.po4yka.runatal.ui.components.SettingSection
 import com.po4yka.runatal.ui.components.selectionStateDescription
 import com.po4yka.runatal.ui.components.toggleStateDescription
 import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
-import com.po4yka.runatal.util.AppIconManager
 import com.po4yka.runatal.util.AppIconVariant
 import com.po4yka.runatal.util.rememberHapticFeedback
 
@@ -74,8 +74,16 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val preferences by viewModel.userPreferences.collectAsStateWithLifecycle()
+    val writeFailed by viewModel.writeFailed.collectAsStateWithLifecycle()
+    if (writeFailed) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissWriteError,
+            title = { Text("Cannot save settings") },
+            text = { Text("Your previous settings are still in use. Please try again.") },
+            confirmButton = { TextButton(onClick = viewModel::dismissWriteError) { Text("OK") } }
+        )
+    }
     val haptics = rememberHapticFeedback()
-    val context = LocalContext.current
     val spacing = RunicExpressiveTheme.spacing
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -211,7 +219,6 @@ fun SettingsScreen(
                         onClick = {
                             haptics.lightToggle()
                             viewModel.updateAppIconVariant(variant.persistedValue)
-                            AppIconManager.apply(context, variant)
                         }
                     )
                 }

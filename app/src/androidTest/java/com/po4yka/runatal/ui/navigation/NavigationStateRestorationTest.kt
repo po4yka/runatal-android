@@ -11,7 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
-import com.po4yka.runatal.ui.screens.settings.SettingsViewModel
+import com.po4yka.runatal.ui.AppViewModel
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,8 +54,8 @@ class NavigationStateRestorationTest {
         composeRule.waitUntil(10_000) {
             var preferencesLoaded = false
             composeRule.activityRule.scenario.onActivity { activity ->
-                preferencesLoaded = ViewModelProvider(activity)[SettingsViewModel::class.java]
-                    .onboardingCompleted.value == true
+                preferencesLoaded = ViewModelProvider(activity)[AppViewModel::class.java]
+                    .uiState.value.preferences?.hasCompletedOnboarding == true
             }
             preferencesLoaded && composeRule.onAllNodes(settingsHeading).fetchSemanticsNodes().isNotEmpty()
         }
