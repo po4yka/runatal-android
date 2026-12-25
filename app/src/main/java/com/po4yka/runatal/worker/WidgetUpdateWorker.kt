@@ -5,11 +5,13 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.po4yka.runatal.RunatalApplication
 import com.po4yka.runatal.ui.widget.DefaultWidgetRefreshRunner
 import com.po4yka.runatal.ui.widget.WidgetRefreshRunner
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 /**
  * WorkManager worker that updates the widget daily.
@@ -23,18 +25,27 @@ class WidgetUpdateWorker @AssistedInject constructor(
 
     private var refreshRunner: WidgetRefreshRunner = DefaultWidgetRefreshRunner
 
+    private var reschedule: suspend (Context) -> Unit = { context ->
+        RunatalApplication.widgetSyncManager(context).reschedule(context)
+    }
+
     internal constructor(
         appContext: Context,
         workerParams: WorkerParameters,
-        refreshRunner: WidgetRefreshRunner
+        refreshRunner: WidgetRefreshRunner,
+        reschedule: suspend (Context) -> Unit
     ) : this(appContext, workerParams) {
         this.refreshRunner = refreshRunner
+        this.reschedule = reschedule
     }
 
     override suspend fun doWork(): Result {
         return try {
             refreshRunner.refreshAll(applicationContext)
+            reschedule(applicationContext)
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IOException) {
             Log.e(TAG, "IO error updating widget, attempt $runAttemptCount", e)
             // Retry on failure

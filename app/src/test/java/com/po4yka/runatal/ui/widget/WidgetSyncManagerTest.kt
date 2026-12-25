@@ -7,7 +7,6 @@ import com.po4yka.runatal.data.preferences.UserPreferences
 import io.mockk.every
 import io.mockk.mockk
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,7 +123,7 @@ class WidgetSyncManagerTest {
         advanceUntilIdle()
 
         assertThat(scheduler.enqueuedIntervalHours).isEqualTo(24L)
-        assertThat(scheduler.initialDelay).isEqualTo(Duration.ofHours(13).plusMinutes(44).plusSeconds(30))
+        assertThat(scheduler.next).isEqualTo(Instant.parse("2026-03-12T00:00:00Z"))
     }
 
     @Test
@@ -142,7 +141,7 @@ class WidgetSyncManagerTest {
         advanceUntilIdle()
 
         assertThat(scheduler.enqueuedIntervalHours).isEqualTo(6L)
-        assertThat(scheduler.initialDelay).isEqualTo(Duration.ofHours(1).plusMinutes(44).plusSeconds(30))
+        assertThat(scheduler.next).isEqualTo(Instant.parse("2026-03-11T12:00:00Z"))
     }
 
     @Test
@@ -175,7 +174,38 @@ class WidgetSyncManagerTest {
 
         assertThat(refreshRunner.refreshAllCalls).isEqualTo(1)
         assertThat(scheduler.enqueuedIntervalHours).isEqualTo(12L)
-        assertThat(scheduler.initialDelay).isEqualTo(Duration.ofMinutes(10))
+        assertThat(scheduler.next).isEqualTo(Instant.parse("2026-03-12T00:00:00Z"))
+    }
+
+    @Test
+    fun `rescheduling at different hours always targets the same absolute midnight`() = scope.runTest {
+        val scheduler = RecordingScheduler()
+        for (hour in listOf(10, 18)) {
+            val manager = WidgetSyncManager(
+                this, RecordingRefreshRunner(), scheduler, FixedModeReader(WidgetUpdateMode.DAILY),
+                fixedClock("2026-03-11T${hour}:00:00Z")
+            )
+            manager.reschedule(context)
+            assertThat(scheduler.next).isEqualTo(Instant.parse("2026-03-12T00:00:00Z"))
+        }
+    }
+
+    @Test
+    fun `worker realigns the next run across both daylight saving transitions and a new zone`() = scope.runTest {
+        val scheduler = RecordingScheduler()
+        val cases = listOf(
+            Triple("2026-03-08T05:00:00Z", "America/New_York", "2026-03-09T04:00:00Z"),
+            Triple("2026-11-01T04:00:00Z", "America/New_York", "2026-11-02T05:00:00Z"),
+            Triple("2026-11-01T04:00:00Z", "Asia/Tokyo", "2026-11-01T15:00:00Z")
+        )
+        cases.forEach { (instant, zone, target) ->
+            val manager = WidgetSyncManager(
+                this, RecordingRefreshRunner(), scheduler, FixedModeReader(WidgetUpdateMode.DAILY),
+                Clock.fixed(Instant.parse(instant), ZoneId.of(zone))
+            )
+            manager.reschedule(context)
+            assertThat(scheduler.next).isEqualTo(Instant.parse(target))
+        }
     }
 
     private fun fixedClock(instant: String): Clock {
@@ -194,12 +224,12 @@ class WidgetSyncManagerTest {
 
     private class RecordingScheduler : WidgetWorkScheduler {
         var enqueuedIntervalHours: Long? = null
-        var initialDelay: Duration? = null
+        var next: Instant? = null
         var cancelCalls = 0
 
-        override fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, initialDelay: Duration) {
+        override suspend fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, next: Instant) {
             enqueuedIntervalHours = intervalHours
-            this.initialDelay = initialDelay
+            this.next = next
         }
 
         override fun cancel(context: Context) {

@@ -28,13 +28,15 @@ class RunatalWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
         when (intent.action) {
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_DATE_CHANGED -> {
+                val pending = goAsync()
                 RunatalApplication.widgetSyncManager(context).refreshAndRescheduleAsync(context, clockChanged = true)
+                    .invokeOnCompletion { pending.finish() }
             }
+            else -> super.onReceive(context, intent)
         }
     }
 }

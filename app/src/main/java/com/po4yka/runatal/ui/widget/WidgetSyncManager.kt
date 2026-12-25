@@ -6,16 +6,17 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.await
 import com.po4yka.runatal.data.preferences.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.Quote
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.worker.WidgetUpdateWorker
 import dagger.hilt.android.EntryPointAccessors
 import java.time.Clock
-import java.time.Duration
+import java.time.Instant
 import java.time.ZonedDateTime
-import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,11 +38,15 @@ class WidgetSyncManager internal constructor(
     private val clock: Clock? = null
 ) {
 
+    private val scheduleMutex = Mutex()
+
     /** Refreshes only after widget-affecting preference writes have been committed. */
     fun observePreferences(context: Context, preferences: Flow<UserPreferences>): Job = scope.launch {
         preferences.map { it.widgetPreferences() }.distinctUntilChanged().collect { persisted ->
             refreshRunner.refreshAll(context.applicationContext)
-            reschedule(context.applicationContext, WidgetUpdateMode.fromPersistedValue(persisted.widgetUpdateMode))
+            scheduleMutex.withLock {
+                schedule(context.applicationContext, WidgetUpdateMode.fromPersistedValue(persisted.widgetUpdateMode))
+            }
         }
     }
 
@@ -77,13 +82,12 @@ class WidgetSyncManager internal constructor(
     }
 
     /** Refreshes all widgets and reschedules the periodic update work. */
-    fun refreshAndRescheduleAsync(context: Context, clockChanged: Boolean = false) {
-        scope.launch {
-            val appContext = context.applicationContext
-            val mode = updateModeReader.read(appContext)
-            if (!clockChanged || mode != WidgetUpdateMode.MANUAL) refreshRunner.refreshAll(appContext)
-            reschedule(appContext, mode)
+    fun refreshAndRescheduleAsync(context: Context, clockChanged: Boolean = false): Job = scope.launch {
+        val appContext = context.applicationContext
+        if (!clockChanged || updateModeReader.read(appContext) != WidgetUpdateMode.MANUAL) {
+            refreshRunner.refreshAll(appContext)
         }
+        reschedule(appContext)
     }
 
     /** Cancels the scheduled periodic widget update work. */
@@ -91,55 +95,22 @@ class WidgetSyncManager internal constructor(
         workScheduler.cancel(context.applicationContext)
     }
 
-    private suspend fun reschedule(context: Context) {
+    /** Recalculate the next local boundary after each run, including daylight saving changes. */
+    internal suspend fun reschedule(context: Context) = scheduleMutex.withLock {
         val appContext = context.applicationContext
-        val updateMode = updateModeReader.read(appContext)
-        reschedule(appContext, updateMode)
+        schedule(appContext, updateModeReader.read(appContext))
     }
 
-    private fun reschedule(context: Context, updateMode: WidgetUpdateMode) {
-        val appContext = context.applicationContext
-
-        if (updateMode == WidgetUpdateMode.MANUAL) {
-            workScheduler.cancel(appContext)
+    private suspend fun schedule(context: Context, updateMode: WidgetUpdateMode) {
+        val intervalHours = updateMode.intervalHours
+        if (intervalHours == null) {
+            workScheduler.cancel(context)
             return
         }
-
-        val intervalHours = updateMode.intervalHours ?: return
-        val initialDelay = computeInitialDelay(updateMode, ZonedDateTime.now(clock ?: Clock.systemDefaultZone()))
-        workScheduler.enqueuePeriodicRefresh(
-            context = appContext,
-            intervalHours = intervalHours.toLong(),
-            initialDelay = initialDelay
-        )
-    }
-
-    private fun computeInitialDelay(
-        updateMode: WidgetUpdateMode,
-        now: ZonedDateTime
-    ): Duration {
-        val next = when (updateMode) {
-            WidgetUpdateMode.DAILY -> {
-                now.toLocalDate()
-                    .plusDays(1)
-                    .atStartOfDay(now.zone)
-            }
-
-            WidgetUpdateMode.EVERY_6_HOURS,
-            WidgetUpdateMode.EVERY_12_HOURS -> {
-                val intervalHours = updateMode.intervalHours ?: 24
-                var candidate = now.truncatedTo(ChronoUnit.HOURS).plusHours(1)
-                while (candidate.hour % intervalHours != 0) {
-                    candidate = candidate.plusHours(1)
-                }
-                candidate
-            }
-
-            WidgetUpdateMode.MANUAL -> now
-        }
-
-        val delay = Duration.between(now, next)
-        return if (delay.isNegative || delay.isZero) Duration.ofMinutes(1) else delay
+        val now = ZonedDateTime.now(clock ?: Clock.systemDefaultZone())
+        val nextHour = (now.hour / intervalHours + 1) * intervalHours
+        val next = now.toLocalDate().atStartOfDay().plusHours(nextHour.toLong()).atZone(now.zone)
+        workScheduler.enqueuePeriodicRefresh(context, intervalHours.toLong(), next.toInstant())
     }
 }
 
@@ -157,13 +128,13 @@ private fun UserPreferences.widgetPreferences() = UserPreferences(
 )
 
 internal interface WidgetWorkScheduler {
-    fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, initialDelay: Duration)
+    suspend fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, next: Instant)
 
     fun cancel(context: Context)
 }
 
 internal object WorkManagerWidgetWorkScheduler : WidgetWorkScheduler {
-    override fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, initialDelay: Duration) {
+    override suspend fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, next: Instant) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .build()
@@ -172,7 +143,7 @@ internal object WorkManagerWidgetWorkScheduler : WidgetWorkScheduler {
             repeatInterval = intervalHours,
             repeatIntervalTimeUnit = TimeUnit.HOURS
         )
-            .setInitialDelay(initialDelay.toMillis(), TimeUnit.MILLISECONDS)
+            .setNextScheduleTimeOverride(next.toEpochMilli())
             .setConstraints(constraints)
             .build()
 
@@ -180,7 +151,7 @@ internal object WorkManagerWidgetWorkScheduler : WidgetWorkScheduler {
             WidgetUpdateWorker.WORK_NAME,
             ExistingPeriodicWorkPolicy.UPDATE,
             workRequest
-        )
+        ).await()
     }
 
     override fun cancel(context: Context) {
