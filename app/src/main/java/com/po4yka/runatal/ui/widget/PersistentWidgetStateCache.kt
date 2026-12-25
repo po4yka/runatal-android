@@ -178,13 +178,13 @@ internal object PersistentWidgetStateCache {
     }.getOrNull()
 
     /** Delete metadata and its bitmap together when the quote leaves the active library. */
-    fun retainQuotes(context: Context, ids: Set<Long>) {
+    fun retainQuotes(context: Context, retain: (Long, String, String) -> Boolean) {
         val directory = cacheRoot(context)
         directory.listFiles { file -> file.extension == METADATA_EXTENSION }?.forEach { file ->
-            val id = runCatching {
-                json.decodeFromString(CacheRecord.serializer(), file.readText()).quoteId
+            val record = runCatching {
+                json.decodeFromString(CacheRecord.serializer(), file.readText())
             }.getOrNull()
-            if (id == null || id !in ids) {
+            if (record == null || !retain(record.quoteId, record.latinText, record.author)) {
                 file.delete()
                 File(directory, "${file.nameWithoutExtension}.$BITMAP_EXTENSION").delete()
             }

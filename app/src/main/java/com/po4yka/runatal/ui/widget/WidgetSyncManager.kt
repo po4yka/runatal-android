@@ -56,11 +56,16 @@ class WidgetSyncManager internal constructor(
         quotes.map { library ->
             library.associateBy({ it.id }, { if (it.isFavorite) it.copy(isFavorite = false) else it })
         }.distinctUntilChanged().collect { current ->
-            // An ID that left the active library cannot carry its old snapshot into a new selection.
-            val retained = previousIds?.intersect(current.keys) ?: current.keys
+            // A tap can select a new row before Room delivers its insertion to this observer.
+            val previous = previousIds
+            fun retain(id: Long, text: String, author: String): Boolean {
+                val quote = current[id] ?: return false
+                if (previous == null || id in previous) return true
+                return quote.textLatin == text && quote.author == author
+            }
             WidgetContentLock.mutex.withLock {
-                WidgetStateCache.retainQuotes(retained)
-                PersistentWidgetStateCache.retainQuotes(context.applicationContext, retained)
+                WidgetStateCache.retainQuotes(::retain)
+                PersistentWidgetStateCache.retainQuotes(context.applicationContext, ::retain)
             }
             previousIds = current.keys
             refreshRunner.refreshAll(context.applicationContext)

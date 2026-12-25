@@ -63,6 +63,34 @@ class WidgetLibraryInvalidationTest {
     }
 
     @Test
+    fun `a tap that selects a new quote before Room finishes notifying the widget keeps its choice`() = runTest {
+        val daily = Quote(1, "Daily", "Author", "ᚠ", null, null)
+        val selected = daily.copy(id = 2L, textLatin = "New quote", author = "New author")
+        val quotes = MutableStateFlow(listOf(daily))
+        val manual = preferences.copy(widgetUpdateMode = "manual")
+        val manager = WidgetSyncManager(backgroundScope, refreshRunner = object : WidgetRefreshRunner {
+            override suspend fun refreshAll(context: Context) = Unit
+            override suspend fun refresh(context: Context, glanceId: GlanceId) = Unit
+        })
+        val observer = manager.observeLibrary(context, quotes)
+        runCurrent()
+        WidgetContentLock.mutex.lock()
+        try {
+            quotes.value = listOf(daily, selected)
+            runCurrent()
+            val state = WidgetState(quoteId = selected.id, latinText = selected.textLatin, author = selected.author)
+            WidgetStateCache.put("widget", date, manual, 300, 151, "test", state)
+            PersistentWidgetStateCache.put(context, "widget", date, manual, 300, 151, "test", state, null)
+        } finally {
+            WidgetContentLock.mutex.unlock()
+        }
+        runCurrent()
+        assertThat(WidgetStateCache.quoteId("widget", null)).isEqualTo(selected.id)
+        assertThat(PersistentWidgetStateCache.quoteId(context, "widget", null)).isEqualTo(selected.id)
+        observer.cancel()
+    }
+
+    @Test
     fun `committed source change invalidates snapshots after an older loader finishes`() = runTest {
         val quotes = MutableStateFlow(emptyList<Quote>())
         var refreshes = 0
