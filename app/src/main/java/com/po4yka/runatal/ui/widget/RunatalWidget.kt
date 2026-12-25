@@ -5,18 +5,23 @@ import android.content.res.Resources
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -53,7 +58,9 @@ import com.po4yka.runatal.util.RunicTextRenderer
 import dagger.hilt.android.EntryPointAccessors
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +75,8 @@ private const val DEFAULT_WIDGET_HEIGHT = 151
 @Suppress("TooManyFunctions")
 class RunatalWidget() : GlanceAppWidget() {
 
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     private var stateLoader: WidgetStateLoader = DefaultWidgetStateLoader()
 
     internal constructor(stateLoader: WidgetStateLoader) : this() {
@@ -75,11 +84,17 @@ class RunatalWidget() : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val changes = WidgetInteractionState.refreshes(id.toString()).map { stateLoader.load(context, id) }
-        val initial = stateLoader.load(context, id)
-
+        val changes = WidgetInteractionState.refreshes(id.toString())
+        val initialSize = GlanceAppWidgetManager(context).getAppWidgetSizes(id).firstOrNull()
+            ?: DpSize(DEFAULT_WIDGET_WIDTH.dp, DEFAULT_WIDGET_HEIGHT.dp)
+        val initial = stateLoader.load(context, id, initialSize)
         provideContent {
-            WidgetContent(changes.collectAsState(initial).value)
+            // An open session can host several sizes. Each layout needs its own bitmap and size class.
+            val size = LocalSize.current
+            key(size) {
+                val states = remember { stateLoader.states(context, id, size, initialSize, changes) }
+                WidgetContent(states.collectAsState(initial).value)
+            }
         }
     }
 
@@ -459,12 +474,22 @@ internal fun widgetAccessibilityDescription(state: WidgetState): String {
 }
 
 internal interface WidgetStateLoader {
-    suspend fun load(context: Context, id: GlanceId): WidgetState
+    suspend fun load(context: Context, id: GlanceId, size: DpSize): WidgetState
 }
+
+internal fun WidgetStateLoader.states(
+    context: Context,
+    id: GlanceId,
+    size: DpSize,
+    initialSize: DpSize,
+    changes: Flow<Long>
+): Flow<WidgetState> = changes.onStart {
+    if (size != initialSize) emit(0L)
+}.map { load(context, id, size) }
 
 internal class DefaultWidgetStateLoader : WidgetStateLoader {
 
-    override suspend fun load(context: Context, id: GlanceId): WidgetState {
+    override suspend fun load(context: Context, id: GlanceId, size: DpSize): WidgetState {
         val entryPoint = EntryPointAccessors.fromApplication(
             context.applicationContext,
             WidgetEntryPoint::class.java
@@ -474,9 +499,8 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
         val ioDispatcher = entryPoint.ioDispatcher()
 
         val widgetKey = id.toString()
-        val widgetSize = GlanceAppWidgetManager(context).getAppWidgetSizes(id).firstOrNull()
-        val widgetWidth = widgetSize?.width?.value?.toInt() ?: DEFAULT_WIDGET_WIDTH
-        val widgetHeight = widgetSize?.height?.value?.toInt() ?: DEFAULT_WIDGET_HEIGHT
+        val widgetWidth = size.width.value.toInt()
+        val widgetHeight = size.height.value.toInt()
         val sizeClass = RunatalWidgetMetrics.resolveSizeClass(widgetHeight)
 
         return withContext(ioDispatcher) {

@@ -1,7 +1,13 @@
 package com.po4yka.runatal.ui.widget
 
+import android.content.Context
 import android.content.res.Resources
 import android.util.DisplayMetrics
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.GlanceId
+import androidx.glance.appwidget.SizeMode
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.WidgetDisplayMode
@@ -11,10 +17,32 @@ import com.po4yka.runatal.domain.repository.QuoteRepository
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class RunatalWidgetTest {
+
+    @Test
+    fun `resizing an open widget loads the new size before any preference refresh`() = runTest {
+        val context = mockk<Context>()
+        val id = mockk<GlanceId>()
+        val changes = MutableSharedFlow<Long>()
+        val loader = object : WidgetStateLoader {
+            override suspend fun load(context: Context, id: GlanceId, size: DpSize) = WidgetState(
+                sizeClass = RunatalWidgetMetrics.resolveSizeClass(size.height.value.toInt())
+            )
+        }
+        assertThat(RunatalWidget(loader).sizeMode).isEqualTo(SizeMode.Exact)
+        val expanded = DpSize(360.dp, 220.dp)
+        val compact = DpSize(250.dp, 72.dp)
+        loader.states(context, id, compact, expanded, changes).test {
+            assertThat(awaitItem().sizeClass).isEqualTo(WidgetSizeClass.COMPACT)
+            changes.emit(1L)
+            assertThat(awaitItem().sizeClass).isEqualTo(WidgetSizeClass.COMPACT)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `manual widgets refresh on tap and recheck the selected source in every display mode`() = runTest {
