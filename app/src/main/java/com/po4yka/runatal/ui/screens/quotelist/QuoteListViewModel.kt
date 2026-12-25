@@ -107,7 +107,7 @@ internal class QuoteListViewModel @Inject constructor(
         fun <T> Flow<T>.recoverLibraryRead() = catch { failure ->
             if (failure is CancellationException || failure !is IllegalStateException) throw failure
             throw IOException("Library state unavailable", failure)
-        }.retryStorageFailures(::reportLoadFailure)
+        }.retryStorageFailures { reportLoadFailure(it) }
 
         val sources = combine(
             quoteRepository.getAllQuotesFlow(),
