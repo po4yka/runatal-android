@@ -34,7 +34,7 @@ internal fun widgetRenderEnvironment(
         preferences.selectedFont, preferences.selectedScript
     )
     return "$palette|${resources.displayMetrics.densityDpi}|" +
-        "${resources.configuration.fontScale}|${preferences.runicFontScale}|$fontResource|source-v1"
+        "${resources.configuration.fontScale}|${preferences.runicFontScale}|$fontResource|source-v2"
 }
 
 private fun isDarkTheme(context: Context, preferences: UserPreferences): Boolean {

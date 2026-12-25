@@ -98,8 +98,21 @@ class RunatalWidgetTest {
         val compactWidth = RunatalWidgetMetrics.maxRunicWidthPx(resources, 300, WidgetSizeClass.COMPACT)
         val minimumWidth = RunatalWidgetMetrics.maxRunicWidthPx(resources, 100, WidgetSizeClass.EXPANDED)
 
-        assertThat(compactWidth).isEqualTo(404)
+        assertThat(compactWidth).isEqualTo(476)
         assertThat(minimumWidth).isEqualTo(240)
+    }
+
+    @Test
+    fun `smallest compact widget reserves a readable line without exceeding its host`() {
+        val resources = mockk<Resources>()
+        every { resources.displayMetrics } returns DisplayMetrics().apply { density = 1f }
+        val width = RunatalWidgetMetrics.maxRunicWidthPx(resources, 250, WidgetSizeClass.COMPACT)
+        assertThat(width).isEqualTo(188)
+        assertThat(width + CompactWidgetMetrics.SIDE_SPACE).isEqualTo(250)
+        val availableHeight = 72 - CompactWidgetMetrics.VERTICAL_SPACE
+        assertThat(CompactWidgetMetrics.BADGE).isAtMost(availableHeight)
+        val captionHeight = availableHeight - CompactWidgetMetrics.RUNES - CompactWidgetMetrics.LINE_GAP
+        assertThat(captionHeight).isAtLeast(24)
     }
 
     @Test

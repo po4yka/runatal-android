@@ -120,11 +120,12 @@ class RunatalWidget() : GlanceAppWidget() {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(widgetColor(state.palette.background))
-                .padding(12.dp)
+                .padding(if (state.sizeClass == WidgetSizeClass.COMPACT) CompactWidgetMetrics.OUTER.dp else 12.dp)
                 .semantics {
                     contentDescription = widgetAccessibilityDescription(state)
                 }
-                .clickable(onClick = primaryAction)
+                .clickable(onClick = primaryAction),
+            contentAlignment = Alignment.Center
         ) {
             when {
                 state.isLoading -> LoadingState(state)
@@ -193,26 +194,27 @@ class RunatalWidget() : GlanceAppWidget() {
             ) {
                 RuneBadge(
                     state = state,
-                    size = 36.dp,
+                    size = CompactWidgetMetrics.BADGE.dp,
                     textSize = 13.sp
                 )
-                Spacer(modifier = GlanceModifier.width(14.dp))
+                Spacer(modifier = GlanceModifier.width(CompactWidgetMetrics.GAP.dp))
                 Column(
-                    modifier = GlanceModifier.width(208.dp),
+                    modifier = GlanceModifier.defaultWeight(),
                     verticalAlignment = Alignment.Top
                 ) {
                     RunicImage(
                         state = state,
-                        height = 18.dp
+                        height = CompactWidgetMetrics.RUNES.dp
                     )
                     if (state.author.isNotEmpty()) {
-                        Spacer(modifier = GlanceModifier.height(3.dp))
+                        Spacer(modifier = GlanceModifier.height(CompactWidgetMetrics.LINE_GAP.dp))
                         Text(
                             text = "— ${state.author}",
                             style = TextStyle(
                                 color = widgetColor(state.palette.onSurfaceVariant),
                                 fontSize = 10.sp
-                            )
+                            ),
+                            maxLines = 1
                         )
                     }
                 }
@@ -430,8 +432,10 @@ class RunatalWidget() : GlanceAppWidget() {
     @Composable
     private fun WidgetCard(
         state: WidgetState,
-        paddingHorizontal: androidx.compose.ui.unit.Dp = 17.dp,
-        paddingVertical: androidx.compose.ui.unit.Dp = 15.dp,
+        paddingHorizontal: androidx.compose.ui.unit.Dp =
+            if (state.sizeClass == WidgetSizeClass.COMPACT) CompactWidgetMetrics.HORIZONTAL.dp else 17.dp,
+        paddingVertical: androidx.compose.ui.unit.Dp =
+            if (state.sizeClass == WidgetSizeClass.COMPACT) CompactWidgetMetrics.VERTICAL.dp else 15.dp,
         content: @Composable () -> Unit
     ) {
         Box(
@@ -439,7 +443,7 @@ class RunatalWidget() : GlanceAppWidget() {
                 .fillMaxWidth()
                 .background(widgetColor(state.palette.outline))
                 .cornerRadius(16.dp)
-                .padding(1.dp)
+                .padding(CARD_BORDER.dp)
         ) {
             Column(
                 modifier = GlanceModifier
@@ -717,6 +721,21 @@ internal fun widgetQuoteContent(
     WidgetQuoteContent(quote.id, quote.textLatin, quote.author, resolved.glyphOutput, resolved.label)
 }
 
+private const val CARD_BORDER = 1
+
+/** Share the available width between the compact layout and the bitmap renderer. */
+internal object CompactWidgetMetrics {
+    const val OUTER = 4
+    const val HORIZONTAL = 8
+    const val VERTICAL = 4
+    const val BADGE = 28
+    const val GAP = 8
+    const val RUNES = 18
+    const val LINE_GAP = 2
+    const val SIDE_SPACE = 2 * (OUTER + CARD_BORDER + HORIZONTAL) + BADGE + GAP
+    const val VERTICAL_SPACE = 2 * (OUTER + CARD_BORDER + VERTICAL)
+}
+
 internal object RunatalWidgetMetrics {
     private const val COMPACT_WIDGET_HEIGHT = 100
     private const val MEDIUM_WIDGET_HEIGHT = 180
@@ -739,7 +758,7 @@ internal object RunatalWidgetMetrics {
     ): Int {
         val density = resources.displayMetrics.density
         val contentWidthDp = when (sizeClass) {
-            WidgetSizeClass.COMPACT -> widgetWidthDp - 98
+            WidgetSizeClass.COMPACT -> widgetWidthDp - CompactWidgetMetrics.SIDE_SPACE
             WidgetSizeClass.MEDIUM -> widgetWidthDp - 70
             WidgetSizeClass.EXPANDED -> widgetWidthDp - 72
         }.coerceAtLeast(120)
