@@ -17,7 +17,8 @@ internal data class SaveTranslationRequest(
     val translationMode: TranslationMode,
     val selectedScript: RunicScript,
     val fidelity: TranslationFidelity,
-    val youngerVariant: YoungerFutharkVariant
+    val youngerVariant: YoungerFutharkVariant,
+    val author: String = ""
 )
 
 internal data class SaveTranslationResult(
@@ -34,6 +35,8 @@ internal class SaveTranslationToLibraryUseCase @Inject constructor(
     suspend operator fun invoke(request: SaveTranslationRequest): SaveTranslationResult {
         val input = QuoteInputPolicy.prepareSourceText(request.inputText)
         check(QuoteInputPolicy.quoteTextError(request.inputText) == null) { "Enter valid source text before saving." }
+        val author = request.author.trim().ifEmpty { DEFAULT_TRANSLATION_AUTHOR }
+        check(QuoteInputPolicy.authorError(author) == null) { "Enter a valid author." }
         val transliterationBundle = buildTransliterationBundleUseCase(input, youngerVariant = request.youngerVariant)
         check(transliterationBundle.errorMessage == null) { "Could not prepare direct renderings." }
         check(transliterationBundle.outputFor(request.selectedScript).isNotBlank()) { "No selected output to save." }
@@ -50,7 +53,7 @@ internal class SaveTranslationToLibraryUseCase @Inject constructor(
         val quote = Quote(
             id = 0L,
             textLatin = input,
-            author = DEFAULT_TRANSLATION_AUTHOR,
+            author = author,
             runicElder = transliterationBundle.outputFor(RunicScript.ELDER_FUTHARK),
             runicYounger = transliterationBundle.outputFor(RunicScript.YOUNGER_FUTHARK),
             runicCirth = transliterationBundle.outputFor(RunicScript.CIRTH),

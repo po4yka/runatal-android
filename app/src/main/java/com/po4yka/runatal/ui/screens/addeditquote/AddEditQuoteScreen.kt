@@ -91,7 +91,7 @@ internal fun AddEditQuoteScreen(
     onNavigateBack: () -> Unit,
     onViewLibrary: () -> Unit,
     onOpenRune: (Long, RuneExample) -> Unit,
-    onOpenTools: (() -> Unit)? = null,
+    onOpenTools: ((String, String) -> Unit)? = null,
     viewModel: AddEditQuoteViewModel = hiltViewModel<AddEditQuoteViewModel, AddEditQuoteViewModel.Factory>(
         creationCallback = { factory -> factory.create(quoteId) }
     )
@@ -188,7 +188,7 @@ private fun EditorContent(
     onUpdateText: (String) -> Unit,
     onUpdateAuthor: (String) -> Unit,
     onUpdateScript: (RunicScript) -> Unit,
-    onOpenTools: (() -> Unit)?,
+    onOpenTools: ((String, String) -> Unit)?,
     onOpenRune: (Long, RuneExample) -> Unit,
     onRequestDelete: () -> Unit
 ) {
@@ -249,7 +249,7 @@ private fun EditorContent(
             )
 
             if (onOpenTools != null) {
-                TextButton(onClick = onOpenTools) { Text("Rune tools") }
+                TextButton(onClick = { onOpenTools(uiState.textLatin, uiState.author) }) { Text("Rune tools") }
             }
 
             if (uiState.isEditing) {

@@ -101,6 +101,7 @@ fun NavGraph(
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) {
+    val draft = rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     val reveal = rememberSaveable { mutableStateOf<QuoteFilter?>(null) }
     var showingPacks by rememberSaveable { mutableStateOf(false) }
     val requiredRoot = startupRoot(backStack.lastOrNull(), hasCompletedOnboarding)
@@ -113,6 +114,9 @@ fun NavGraph(
         return
     }
     val currentRoute = backStack.last()
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != TranslationRoute && currentRoute != TranslationAccuracyRoute) draft.value = null
+    }
     val showBottomBar = currentRoute.isRoot()
     val reducedMotion = LocalReduceMotion.current
     val motion = RunicExpressiveTheme.motion
@@ -170,6 +174,7 @@ fun NavGraph(
                     }
                 },
                 entryProvider = navEntryProvider(
+                    draft = draft,
                     reveal = reveal,
                     showingPacks = showingPacks,
                     onShowPacks = { showingPacks = it },
@@ -265,6 +270,7 @@ private data class TopLevelDestination(
 
 @Composable
 private fun navEntryProvider(
+    draft: MutableState<ArrayList<String>?>,
     reveal: MutableState<QuoteFilter?>,
     showingPacks: Boolean,
     onShowPacks: (Boolean) -> Unit,
@@ -280,8 +286,8 @@ private fun navEntryProvider(
         onShowPacks(false)
         switchTopLevelRoute(backStack, QuoteListRoute)
     }
-    TopLevelEntries(backStack, selectedScript, reveal, showingPacks, onShowPacks, viewLibrary)
-    DetailEntries(backStack, selectedScript, reveal, viewLibrary)
+    TopLevelEntries(backStack, selectedScript, draft, reveal, showingPacks, onShowPacks, viewLibrary)
+    DetailEntries(backStack, selectedScript, draft, reveal, viewLibrary)
 }
 
 @Composable
@@ -303,6 +309,7 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
 private fun EntryProviderScope<NavKey>.TopLevelEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
+    draft: MutableState<ArrayList<String>?>,
     reveal: MutableState<QuoteFilter?>,
     showingPacks: Boolean,
     onShowPacks: (Boolean) -> Unit,
@@ -358,7 +365,10 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
             quoteId = 0,
             onNavigateBack = { switchTopLevelRoute(backStack, QuoteRoute) },
             onViewLibrary = { reveal.value = QuoteFilter.USER_CREATED; viewLibrary() },
-            onOpenTools = { backStack.pushDetail(TranslationRoute) },
+            onOpenTools = { text, author ->
+                draft.value = arrayListOf(text, author)
+                backStack.pushDetail(TranslationRoute)
+            },
             onOpenRune = { id, example -> backStack.pushDetail(RuneDetailRoute(id, example)) }
         )
     }
@@ -383,6 +393,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
 private fun EntryProviderScope<NavKey>.DetailEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
+    draft: MutableState<ArrayList<String>?>,
     reveal: MutableState<QuoteFilter?>,
     viewLibrary: () -> Unit
 ) {
@@ -444,6 +455,8 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
     }
     entry<TranslationRoute> {
         TranslationScreen(
+            draftText = draft.value?.firstOrNull().orEmpty(),
+            draftAuthor = draft.value?.lastOrNull().orEmpty(),
             onOpenRune = { id, example -> backStack.pushDetail(RuneDetailRoute(id, example)) },
             onNavigateBack = { backStack.popDetail(TranslationRoute) },
             onNavigateToAccuracyContext = { backStack.pushDetail(TranslationAccuracyRoute) }

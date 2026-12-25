@@ -46,4 +46,7 @@
     <string name="pack_total">%1$d quotes</string>
     <string name="pack_available">%1$d of %2$d in Library</string>
     <string name="reminder_schedule">Daily quote around %1$02d:00 and streak reminder around %2$02d:00 local time. Android may delay delivery.</string>
+    <string name="use_write_draft">Use draft from Write</string>
+    <string name="tools_author">Author (optional)</string>
+    <string name="tools_author_hint">Leave blank to use Runatal.</string>
 </resources>

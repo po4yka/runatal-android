@@ -292,7 +292,7 @@ internal class TranslationViewModel @Inject constructor(
     /**
      * Saves the current transliteration bundle as a user-created quote.
      */
-    fun saveToLibrary() {
+    fun saveToLibrary(author: String = "") {
         val state = uiState.value
         val currentSelection = TranslationSelection(
             inputText = _inputText.value,
@@ -312,6 +312,7 @@ internal class TranslationViewModel @Inject constructor(
                 val result = withContext(translationDispatcher) {
                     saveTranslationToLibraryUseCase(
                         SaveTranslationRequest(
+                            author = author,
                             inputText = state.inputText,
                             translationMode = state.translationMode,
                             fidelity = state.selectedFidelity,

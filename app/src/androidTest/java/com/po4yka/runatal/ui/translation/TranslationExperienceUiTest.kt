@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.translation
 
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import android.content.ClipboardManager
@@ -245,6 +246,23 @@ class TranslationExperienceUiTest {
         field.assertTextEquals(text)
         field.performTextInputSelection(TextRange(275, 277)).performTextInput("🌙Z")
         field.assertTextEquals("a".repeat(275) + "🌙END")
+    }
+
+    @Test
+    fun writeDraft_isImportedOnlyOnRequest_andRemainsInWrite() {
+        dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("tab_create").performClick()
+        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput("wolf")
+        composeRule.onNodeWithTag("add_edit_author_text").performScrollTo().performTextInput("Poet")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText("Rune tools").performScrollTo().performClick()
+        composeRule.onNodeWithText("Use draft from Write").performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("translation_author").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("translation_author").assertTextContains("Poet")
+        androidx.test.espresso.Espresso.pressBack()
+        composeRule.onNodeWithTag("add_edit_quote_text").assertTextContains("wolf")
     }
 
     private fun openTranslationScreen() {

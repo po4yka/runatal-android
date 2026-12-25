@@ -2,6 +2,14 @@
 
 package com.po4yka.runatal.ui.screens.translation
 
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.res.stringResource
+import com.po4yka.runatal.R
 import com.po4yka.runatal.ui.util.CollectWhileResumed
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -101,6 +109,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun TranslationScreen(
+    draftText: String = "",
+    draftAuthor: String = "",
     onOpenRune: (Long, RuneExample) -> Unit,
     onNavigateBack: () -> Unit = {},
     onNavigateToAccuracyContext: () -> Unit = {},
@@ -111,6 +121,8 @@ internal fun TranslationScreen(
     val uiState = renderedState.forInput(inputText)
     // The ViewModel restores the text. After that, edits start only here, so that a late update cannot undo typing.
     val inputState = remember(viewModel) { TextFieldState(inputText) }
+    var author by rememberSaveable { mutableStateOf("") }
+    val authorError = if (author.isBlank()) null else QuoteInputPolicy.authorError(author.trim())
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -174,6 +186,12 @@ internal fun TranslationScreen(
                 )
             }
 
+            if (draftText.isNotBlank() && inputText.isEmpty() && draftText.length <= QuoteInputPolicy.MAX_QUOTE_LENGTH) {
+                TextButton(onClick = {
+                    inputState.setTextAndPlaceCursorAtEnd(draftText)
+                    if (author.isEmpty()) author = draftAuthor
+                }) { Text(stringResource(R.string.use_write_draft)) }
+            }
             TranslationSectionLabel("English text")
 
             TranslationInputCard(
@@ -212,6 +230,36 @@ internal fun TranslationScreen(
                 unavailableExplanation = uiState.unavailableExplanation
             )
 
+            if (uiState.canSave) {
+                OutlinedTextField(
+                    value = author, onValueChange = { if (it.length <= QuoteInputPolicy.MAX_AUTHOR_LENGTH) author = it },
+                    modifier = Modifier.fillMaxWidth().testTag("translation_author"),
+                    label = { Text(stringResource(R.string.tools_author)) },
+                    placeholder = { Text("Runatal") }, singleLine = true, enabled = !uiState.isSaving,
+                    isError = authorError != null,
+                    supportingText = { Text(authorError ?: stringResource(R.string.tools_author_hint)) }
+                )
+            }
+            TranslationActionRow(
+                hasInput = uiState.inputText.isNotBlank(),
+                isSaving = uiState.isSaving,
+                canSave = uiState.canSave && authorError == null,
+                onCycleScript = viewModel::cycleScript,
+                onFocusInput = {
+                    focusRequester.requestFocus()
+                },
+                onClear = {
+                    focusManager.clearFocus(force = true)
+                    inputState.clearText()
+                    author = ""
+                    viewModel.clearInput()
+                },
+                onSave = {
+                    focusManager.clearFocus(force = true)
+                    viewModel.saveToLibrary(author)
+                }
+            )
+
             if (uiState.translationMode == TranslationMode.TRANSLATE) {
                 HistoricalTranslationMetaSection(
                     normalizedForm = uiState.normalizedForm,
@@ -242,26 +290,6 @@ internal fun TranslationScreen(
                     selectedFont = uiState.selectedFont
                 )
             }
-
-            QuickSaveHint(uiState.canSave)
-            TranslationActionRow(
-                hasInput = uiState.inputText.isNotBlank(),
-                isSaving = uiState.isSaving,
-                canSave = uiState.canSave,
-                onCycleScript = viewModel::cycleScript,
-                onFocusInput = {
-                    focusRequester.requestFocus()
-                },
-                onClear = {
-                    focusManager.clearFocus(force = true)
-                    inputState.clearText()
-                    viewModel.clearInput()
-                },
-                onSave = {
-                    focusManager.clearFocus(force = true)
-                    viewModel.saveToLibrary()
-                }
-            )
 
             AccuracyContextLink(
                 onClick = onNavigateToAccuracyContext
@@ -955,12 +983,4 @@ private fun AccuracyContextLink(onClick: () -> Unit) {
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("Runic transliteration", text))
-}
-
-@Composable
-private fun QuickSaveHint(visible: Boolean) {
-    if (visible) {
-        Text("Saving sets the author to Runatal. You can change it in Library.",
-            style = MaterialTheme.typography.bodyMedium)
-    }
 }

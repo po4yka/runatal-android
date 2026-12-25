@@ -62,6 +62,16 @@ class SaveTranslationToLibraryUseCaseTest {
     }
 
     @Test
+    fun `custom attribution is trimmed before saving and oversized attribution is rejected`() = runTest {
+        val base = request(TranslationMode.TRANSLITERATE)
+        val failure = runCatching { useCase(base.copy(author = "a".repeat(61))) }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(IllegalStateException::class.java)
+        assertNoPersistence()
+        useCase(base.copy(author = "  Writer  "))
+        assertThat(savedQuote.captured.author).isEqualTo("Writer")
+    }
+
+    @Test
     fun `translate saves canonical direct renderings and stores historical results exclusively in cache`() = runTest {
         val cached = slot<List<TranslationResult>>()
         coEvery { translations.saveUserQuoteWithTranslations(capture(savedQuote), capture(cached)) } returns 17L
