@@ -144,7 +144,7 @@ class ArchiveViewModelTest {
         viewModel.snackbarEvent.test {
             viewModel.restoreAllArchivedQuotes()
             advanceUntilIdle()
-            assertThat(awaitItem()).isEqualTo(ArchiveSnackbarEvent.ShowMessage("Failed to restore quotes: disk full"))
+            assertThat(awaitItem()).isEqualTo(ArchiveSnackbarEvent.ShowMessage("Could not restore quotes. Please try again."))
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -155,7 +155,7 @@ class ArchiveViewModelTest {
         every { repository.getRetainedQuotesFlow() } returnsMany listOf(flow { throw IOException("offline") }, retained)
         val failing = ArchiveViewModel(repository)
         advanceUntilIdle()
-        assertThat(failing.uiState.value.errorMessage).isEqualTo("Failed to load archive: offline")
+        assertThat(failing.uiState.value.errorMessage).isEqualTo("Try opening the archive again.")
         failing.retry()
         advanceUntilIdle()
         assertThat(failing.uiState.value.errorMessage).isNull()

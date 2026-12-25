@@ -53,7 +53,7 @@ class ReferencesViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 Log.e(TAG, "Error loading runes", e)
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Failed to load runes: ${e.message}")
+                    it.copy(isLoading = false, errorMessage = "Try reopening this alphabet.")
                 }
             }.collect { runes ->
                 currentRunes = runes
@@ -124,7 +124,7 @@ class ReferencesViewModel @Inject constructor(
         return runes.filter { rune ->
             rune.name.lowercase().contains(normalizedQuery) ||
                 rune.pronunciation.lowercase().contains(normalizedQuery) ||
-                rune.meaning.lowercase().contains(normalizedQuery) ||
+                rune.readingMeaning.lowercase().contains(normalizedQuery) ||
                 rune.character.contains(normalizedQuery)
         }
     }
@@ -151,3 +151,11 @@ data class ReferencesUiState(
     val searchQuery: String = "",
     val errorMessage: String? = null
 )
+
+/** The built-in Cirth catalogue records an encoding label in the meaning field. Keep custom meanings intact. */
+internal val RuneReference.isCirthCatalogueEntry: Boolean
+    get() = script == "cirth" && meaning == "UCSUR glyph identity"
+
+/** Display what the entry represents in this script. */
+internal val RuneReference.readingMeaning: String
+    get() = if (isCirthCatalogueEntry) "Spelling · $pronunciation" else meaning

@@ -43,7 +43,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="@string/widget_preview_runic_text"
-                android:textColor="#232933"
+                android:textColor="#202B28"
                 android:textSize="12sp" />
 
             <TextView
@@ -52,7 +52,7 @@
                 android:layout_marginTop="3dp"
                 android:maxLines="1"
                 android:text="@string/widget_preview_source"
-                android:textColor="#69707A"
+                android:textColor="#575F57"
                 android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>

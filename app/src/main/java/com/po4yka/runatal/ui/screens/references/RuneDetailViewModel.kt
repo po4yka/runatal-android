@@ -69,12 +69,12 @@ class RuneDetailViewModel @AssistedInject constructor(
                 }
             } catch (e: IOException) {
                 Log.e(TAG, "IO error loading rune", e)
-                _uiState.value = RuneDetailUiState.Error("Failed to load rune: ${e.message}")
+                _uiState.value = RuneDetailUiState.Error("Go back to Runes and open this entry again.")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state loading rune", e)
-                _uiState.value = RuneDetailUiState.Error("Invalid state: ${e.message}")
+                _uiState.value = RuneDetailUiState.Error("Go back to Runes and open this entry again.")
             }
         }
     }

@@ -38,7 +38,7 @@ class QuoteLifecycleUiTest {
         val text = "Paused undo ${System.nanoTime()}"
         createQuote(text)
         openActions(text)
-        composeRule.onNodeWithText("Archive Quote").performScrollTo().performClick()
+        composeRule.onNodeWithText("Archive quote").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
         }
@@ -47,8 +47,8 @@ class QuoteLifecycleUiTest {
         composeRule.waitForIdle()
         scenario.moveToState(Lifecycle.State.RESUMED)
         composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText("\"$text\""))
-        composeRule.onNodeWithText("\"$text\"").assertIsDisplayed()
+        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
+        composeRule.onNodeWithText(text).assertIsDisplayed()
     }
 
     @Test
@@ -56,8 +56,8 @@ class QuoteLifecycleUiTest {
         val text = "Lifecycle hidden ${System.nanoTime()}"
         createQuote(text)
         openActions(text)
-        composeRule.onNodeWithText("Hide Quote").performScrollTo().performClick()
-        waitUntilAbsent("\"$text\"")
+        composeRule.onNodeWithText("Hide quote").performScrollTo().performClick()
+        waitUntilAbsent(text)
         restoreFromArchive(text, "Hidden")
     }
 
@@ -66,8 +66,8 @@ class QuoteLifecycleUiTest {
         val text = "Lifecycle archived ${System.nanoTime()}"
         createQuote(text)
         openActions(text)
-        composeRule.onNodeWithText("Archive Quote").performScrollTo().performClick()
-        waitUntilAbsent("\"$text\"")
+        composeRule.onNodeWithText("Archive quote").performScrollTo().performClick()
+        waitUntilAbsent(text)
         restoreFromArchive(text, "Archived")
     }
 
@@ -76,30 +76,29 @@ class QuoteLifecycleUiTest {
         val text = "Lifecycle trash ${System.nanoTime()}"
         createQuote(text)
         openActions(text)
-        composeRule.onNodeWithText("Delete Quote").performScrollTo().performClick()
+        composeRule.onNodeWithText("Delete quote").performScrollTo().performClick()
         composeRule.onNodeWithText("Delete").performClick()
-        waitUntilAbsent("\"$text\"")
+        waitUntilAbsent(text)
         restoreFromArchive(text, "Deleted")
     }
 
     private fun createQuote(text: String) {
         dismissOnboardingIfNeeded(composeRule)
         composeRule.onNodeWithTag("tab_create").performClick()
-        composeRule.onNodeWithText("New custom quote").performClick()
         composeRule.saveNewQuoteAndOpenLibrary(text, "Lifecycle UI")
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNode(hasSetTextAction()).performTextClearance()
-        val custom = hasText("Custom ", substring = true) and
+        val custom = hasText("Mine") and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         composeRule.onNode(custom).performClick()
-        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText("\"$text\""))
-        composeRule.onNodeWithText("\"$text\"").assertIsDisplayed()
+        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
+        composeRule.onNodeWithText(text).assertIsDisplayed()
     }
 
     private fun openActions(text: String) {
-        composeRule.onNodeWithText("\"$text\"").onParent().onChildren()
+        composeRule.onNodeWithText(text).onParent().onChildren()
             .filterToOne(hasContentDescription("More actions")).performClick()
     }
 
@@ -113,8 +112,8 @@ class QuoteLifecycleUiTest {
             .filterToOne(hasContentDescription("Restore quote")).performClick()
         waitUntilAbsent(label)
         composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText("\"$text\""))
-        composeRule.onNodeWithText("\"$text\"").assertIsDisplayed()
+        composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
+        composeRule.onNodeWithText(text).assertIsDisplayed()
     }
 
     private fun waitUntilAbsent(text: String) {

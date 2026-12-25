@@ -3,39 +3,40 @@ package com.po4yka.runatal.ui.screens.quotelist
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.domain.repository.UserPreferencesRepository
-import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.di.DefaultDispatcher
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
-import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
-import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
+import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.UserPreferences
 import com.po4yka.runatal.domain.repository.QuoteRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
+import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
 import com.po4yka.runatal.util.PendingMessages
+import com.po4yka.runatal.util.retryStorageFailures
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import java.io.IOException
-import com.po4yka.runatal.di.DefaultDispatcher
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import com.po4yka.runatal.util.retryStorageFailures
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 /** ViewModel for the Library screen with tab filtering. */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -56,6 +57,7 @@ internal class QuoteListViewModel @Inject constructor(
     private val pendingSearchWrite = MutableStateFlow<SearchWrite?>(null)
     private var lastPersistedSearch: SearchWrite? = null
     private var filterWasChanged = false
+    private var observer: Job? = null
     private val _events = PendingMessages<QuoteListEvent>()
     val events = _events.current
 
@@ -67,10 +69,21 @@ internal class QuoteListViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { persistSearchUpdates() }
-        viewModelScope.launch {
-            restorePersistedFilters()
+        observer = viewModelScope.launch {
+            // Restore filters only on the first load. A retry must keep edits made during the outage.
+            val prefs = userPreferencesManager.userPreferencesFlow.first()
+            if (!filterWasChanged) currentFilter.value = QuoteFilter.fromPersistedValue(prefs.quoteListFilter)
+            if (pendingSearchWrite.value == null) searchQuery.value = prefs.quoteSearchQuery
             observeQuotes()
         }
+    }
+
+    /** Restart the same observation immediately instead of waiting for its automatic retry. */
+    fun retry() {
+        if (!_uiState.value.loadError) return
+        observer?.cancel()
+        _uiState.update { it.copy(isLoading = true, loadError = false) }
+        observer = viewModelScope.launch { observeQuotes() }
     }
 
     private suspend fun observeQuotes() {
@@ -79,7 +92,7 @@ internal class QuoteListViewModel @Inject constructor(
             if (loadFailureReported) return
             loadFailureReported = true
             Log.e(TAG, "Cannot load quotes", failure)
-            _uiState.update { it.copy(isLoading = false) }
+            _uiState.update { it.copy(isLoading = false, loadError = true) }
             _events.add(QuoteListEvent.ShowMessage("Failed to load quotes"))
         }
 
@@ -171,12 +184,12 @@ internal class QuoteListViewModel @Inject constructor(
                 quoteRepository.toggleFavorite(quote.id, !quote.isFavorite)
             } catch (e: IOException) {
                 Log.e(TAG, "IO error toggling favorite", e)
-                _events.add(QuoteListEvent.ShowMessage("Failed to update favorite: ${e.message}"))
+                _events.add(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state toggling favorite", e)
-                _events.add(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
+                _events.add(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
             }
         }
     }
@@ -222,16 +235,10 @@ internal class QuoteListViewModel @Inject constructor(
 
     private fun showLifecycleFailure(exception: Exception) {
         Log.e(TAG, "Quote lifecycle action failed", exception)
-        _events.add(QuoteListEvent.ShowMessage("Failed to update quote: ${exception.message}"))
+        _events.add(QuoteListEvent.ShowMessage("Could not change this quote. Try again."))
     }
 
     private data class SearchWrite(val query: String, val generation: Long)
-
-    private suspend fun restorePersistedFilters() {
-        val prefs = userPreferencesManager.userPreferencesFlow.first()
-        if (!filterWasChanged) currentFilter.value = QuoteFilter.fromPersistedValue(prefs.quoteListFilter)
-        if (pendingSearchWrite.value == null) searchQuery.value = prefs.quoteSearchQuery
-    }
 }
 
 private data class QuoteListSourceState(
@@ -253,6 +260,7 @@ data class QuoteListUiState(
     val selectedScript: RunicScript = RunicScript.ELDER_FUTHARK,
     val selectedFont: String = "noto",
     val isLoading: Boolean = false,
+    val loadError: Boolean = false,
     val filterCounts: Map<QuoteFilter, Int> = emptyMap()
 )
 
@@ -272,14 +280,14 @@ sealed interface QuoteListEvent {
     data class QuoteMoved(val change: QuoteLifecycleChange) : QuoteListEvent
 }
 
-/** Tab filters for the Library screen: All, Favorites, Custom. */
+/** Library tabs keep stable keys for saved filter preferences. */
 enum class QuoteFilter(
     val displayName: String,
     val persistedValue: String
 ) {
     ALL("All", "all"),
-    FAVORITES("Favorites", "favorites"),
-    USER_CREATED("Custom", "user_created");
+    FAVORITES("Saved", "favorites"),
+    USER_CREATED("Mine", "user_created");
 
     /** @suppress */
     companion object {

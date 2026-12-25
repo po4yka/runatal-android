@@ -1,6 +1,7 @@
 package com.po4yka.runatal.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -208,7 +210,7 @@ fun RunicArticleAccentCard(
 }
 
 /**
- * Shared tappable article link card with supporting description.
+ * A link is a single row. Expose one action to accessibility services.
  */
 @Composable
 fun RunicArticleLinkCard(
@@ -216,60 +218,24 @@ fun RunicArticleLinkCard(
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    titleColor: Color = MaterialTheme.colorScheme.secondary,
-    leadingIcon: ImageVector? = null,
-    leadingIconContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    leadingIconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    trailingIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowForward,
-    trailingIconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    trailingIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowForward
 ) {
-    RunicArticleCard(
-        modifier = modifier,
-        onClick = onClick,
-        containerColor = containerColor,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        contentGap = 0.dp
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 56.dp).padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leadingIcon != null) {
-                RunicGlyphBadge(
-                    size = RunicExpressiveTheme.controls.leadingBadgeMedium,
-                    containerColor = leadingIconContainerColor
-                ) {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = leadingIconTint
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+                Text(description, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = titleColor
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                imageVector = trailingIcon,
-                contentDescription = null,
-                tint = trailingIconTint
-            )
+            Icon(trailingIcon, null, tint = MaterialTheme.colorScheme.primary)
         }
+        HorizontalDivider()
     }
 }
 

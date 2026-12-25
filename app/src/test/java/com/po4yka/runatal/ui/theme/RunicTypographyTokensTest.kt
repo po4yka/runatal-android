@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.domain.model.RunicScript
 import org.junit.Test
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 
 class RunicTypographyTokensTest {
@@ -18,8 +18,8 @@ class RunicTypographyTokensTest {
         )
 
         assertThat(spec.style).isEqualTo(RunicTypography.bodyMedium)
-        assertThat(spec.fontSize).isEqualTo(19.sp)
-        assertThat(spec.lineHeight).isEqualTo(34.sp)
+        assertThat(spec.fontSize).isEqualTo(33.sp)
+        assertThat(spec.lineHeight).isEqualTo(45.sp)
         assertThat(spec.letterSpacing).isEqualTo(0.72.sp)
     }
 
@@ -57,15 +57,15 @@ class RunicTypographyTokensTest {
     }
 
     @Test
-    fun `quote transliteration supporting role keeps compact italic metrics`() {
+    fun `quote transliteration supporting role keeps editorial serif metrics`() {
         val style = supportingTextStyleForRole(
             role = SupportingTextRole.QuoteTransliteration,
             typography = RunicTypography
         )
 
-        assertThat(style.fontSize).isEqualTo(13.sp)
-        assertThat(style.lineHeight).isEqualTo(20.sp)
-        assertThat(style.fontStyle).isEqualTo(FontStyle.Italic)
+        assertThat(style.fontSize).isEqualTo(22.sp)
+        assertThat(style.lineHeight).isEqualTo(29.sp)
+        assertThat(style.fontFamily).isEqualTo(FontFamily.Serif)
     }
 
     @Test

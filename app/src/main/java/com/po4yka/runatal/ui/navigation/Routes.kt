@@ -2,6 +2,7 @@ package com.po4yka.runatal.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
+import com.po4yka.runatal.domain.model.RunicScript
 
 /**
  * Type-safe navigation routes for Navigation 3.
@@ -72,13 +73,31 @@ data object ArchiveRoute : NavKey
 @Serializable
 data object ReferencesRoute : NavKey
 
+/** A contextual lookup returns to the calling screen. */
+@Serializable
+data object ReferenceLookupRoute : NavKey
+
 /**
  * Rune detail screen - detailed view of a single rune.
  *
  * @property runeId Rune reference ID to display.
  */
 @Serializable
-data class RuneDetailRoute(val runeId: Long) : NavKey
+data class RuneDetailRoute(val runeId: Long, val example: RuneExample? = null) : NavKey
+
+/** The selected word only. No quote, repository object or full draft is stored in navigation. */
+@Serializable
+data class RuneExample(
+    val source: String,
+    val output: String,
+    val glyphStart: Int,
+    val sourceStart: Int,
+    val sourceLength: Int
+)
+
+/** Opens a saved quote with the script that the reader selected. */
+@Serializable
+data class ReadQuoteRoute(val quoteId: Long, val script: RunicScript) : NavKey
 
 /**
  * Share screen - share a quote with configurable templates.
@@ -86,7 +105,7 @@ data class RuneDetailRoute(val runeId: Long) : NavKey
  * @property quoteId Quote ID to share.
  */
 @Serializable
-data class ShareRoute(val quoteId: Long) : NavKey
+data class ShareRoute(val quoteId: Long, val script: RunicScript? = null) : NavKey
 
 /**
  * Translation screen - transliterate text using rune keyboards.

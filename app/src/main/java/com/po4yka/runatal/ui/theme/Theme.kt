@@ -234,7 +234,7 @@ private fun harmonizeDynamicWithFoundation(dynamic: ColorScheme, foundation: Col
 }
 
 /**
- * Runic Quotes theme using the Runatal foundation palette from Figma.
+ * Shared reading and application theme.
  *
  * @param darkTheme Whether to use dark theme
  * @param dynamicColorEnabled Whether to gently harmonize accent roles with Material You

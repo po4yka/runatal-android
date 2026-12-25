@@ -3,6 +3,8 @@ package com.po4yka.runatal.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.BitmapFactory
+import com.po4yka.runatal.R
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -36,9 +38,17 @@ class QuoteImageGenerator @Inject constructor(
         val canvas = Canvas(bitmap)
         val palette = runicSharePalette(appearance)
         canvas.drawColor(palette.background.toArgb())
-        canvas.drawRoundRect(layout.panel, PANEL_RADIUS, PANEL_RADIUS, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = palette.surface.toArgb()
-        })
+        layout.print?.let { area ->
+            val art = if (appearance == ShareAppearance.LIGHT) R.drawable.lake_day else R.drawable.lake_night
+            val bitmapPrint = BitmapFactory.decodeResource(context.resources, art)
+            canvas.drawBitmap(bitmapPrint, null, area, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        val first = layout.blocks[1]
+        val next = layout.blocks[2]
+        val mid = (first.top + first.layout.height + next.top) / 2
+        val stroke = (next.top - first.top - first.layout.height).coerceIn(0f, RULE_THICKNESS)
+        canvas.drawRect(first.left, mid - stroke / 2, first.left + RULE_WIDTH, mid + stroke / 2,
+            Paint().apply { color = palette.tertiaryText.toArgb() })
         layout.blocks.forEach { block ->
             canvas.withTranslation(block.left, block.top) { block.layout.draw(this) }
         }
@@ -59,7 +69,7 @@ class QuoteImageGenerator @Inject constructor(
         val availableHeight = panel.height() - CONTENT_PADDING * 2
         val specs = textSpecs(content, template, appearance)
         var lower = MIN_SCALE
-        var upper = 1f
+        var upper = if (landscape) 1f else PORTRAIT_MAX_SCALE
         repeat(FIT_ITERATIONS) {
             val candidate = (lower + upper) / 2
             if (totalHeight(layoutBlocks(specs, textWidth, candidate), candidate) <= availableHeight) {
@@ -70,13 +80,23 @@ class QuoteImageGenerator @Inject constructor(
         }
         val blocks = layoutBlocks(specs, textWidth, lower)
         if (totalHeight(blocks, lower) > availableHeight) throw ShareImageOverflowException()
-        var top = panel.top + (panel.height() - totalHeight(blocks, lower)) / 2
-        val positioned = blocks.map { block ->
+        val remaining = panel.height() - totalHeight(blocks, lower)
+        val printHeight = width * PRINT_RATIO
+        val withPrint = template == ShareTemplate.CARD && !content.quote.isUserCreated &&
+            remaining >= printHeight + 2 * CONTENT_PADDING
+        val extra = if (withPrint) printHeight else 0f
+        var top = panel.top + (remaining - extra) / 2
+        var print: RectF? = null
+        val positioned = blocks.mapIndexed { index, block ->
+            if (index == 1 && withPrint) {
+                print = RectF(0f, top, width.toFloat(), top + printHeight)
+                top += printHeight
+            }
             ShareImageBlock(panel.left + CONTENT_PADDING, top, block).also {
                 top += block.height + BLOCK_GAP * lower
             }
         }
-        return ShareImageLayout(width, height, panel, positioned)
+        return ShareImageLayout(width, height, panel, positioned, print)
     }
 
     private fun textSpecs(
@@ -97,7 +117,7 @@ class QuoteImageGenerator @Inject constructor(
             text = "“${content.textLatin}”",
             size = LATIN_SIZE,
             color = palette.secondaryText.toArgb(),
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         )
         val author = ShareTextSpec(
             text = "— ${content.author}",
@@ -123,7 +143,7 @@ class QuoteImageGenerator @Inject constructor(
                 typeface = spec.typeface
             }
             StaticLayout.Builder.obtain(spec.text, 0, spec.text.length, paint, width)
-                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setIncludePad(true)
                 .build()
         }
@@ -134,19 +154,22 @@ class QuoteImageGenerator @Inject constructor(
     private data class ShareTextSpec(val text: String, val size: Float, val color: Int, val typeface: Typeface)
 
     private companion object {
+        const val PORTRAIT_MAX_SCALE = 1.4f
+        const val PRINT_RATIO = 153f / 368f
+        const val RULE_WIDTH = 96f
+        const val RULE_THICKNESS = 5f
         const val PORTRAIT_WIDTH = 1080
         const val PORTRAIT_HEIGHT = 1920
         const val LANDSCAPE_WIDTH = 1600
         const val LANDSCAPE_HEIGHT = 900
-        const val PORTRAIT_MARGIN = 140f
+        const val PORTRAIT_MARGIN = 32f
         const val LANDSCAPE_MARGIN = 90f
         const val CONTENT_PADDING = 60f
-        const val PANEL_RADIUS = 48f
         const val RUNE_SIZE = 60f
         const val SUPPORTING_RUNE_SIZE = 42f
         const val LATIN_SIZE = 48f
         const val AUTHOR_SIZE = 36f
-        const val BRAND_SIZE = 24f
+        const val BRAND_SIZE = 28f
         const val BLOCK_GAP = 40f
         const val MIN_SCALE = 0.1f
         const val FIT_ITERATIONS = 12
@@ -157,7 +180,8 @@ internal data class ShareImageLayout(
     val width: Int,
     val height: Int,
     val panel: RectF,
-    val blocks: List<ShareImageBlock>
+    val blocks: List<ShareImageBlock>,
+    val print: RectF?
 )
 
 internal data class ShareImageBlock(val left: Float, val top: Float, val layout: StaticLayout)

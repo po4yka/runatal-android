@@ -28,7 +28,8 @@ sealed class QuoteUiState {
         val wordByWordEnabled: Boolean,
         val rendering: ResolvedQuoteRendering,
         val wordBreakdown: List<WordTransliterationPair> = emptyList(),
-        val recentQuotes: List<RecentQuoteItem> = emptyList()
+        val recentQuotes: List<RecentQuoteItem> = emptyList(),
+        val random: Boolean = false
     ) : QuoteUiState()
 
     /**

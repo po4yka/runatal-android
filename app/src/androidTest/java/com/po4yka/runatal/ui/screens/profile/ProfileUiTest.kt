@@ -33,17 +33,17 @@ class ProfileUiTest {
             }
         }
         openBothDestinations()
-        composeRule.onNodeWithText("Share Profile").assertDoesNotExist()
+        composeRule.onNodeWithText("Share profile").assertDoesNotExist()
 
         composeRule.runOnIdle { state.value = ProfileUiState(isLoading = false, unavailable = true) }
         composeRule.onNodeWithText("Statistics unavailable. Retrying…").assertExists()
-        composeRule.onNodeWithText("Share Profile").assertDoesNotExist()
-        composeRule.onNodeWithText("Favorites").assertDoesNotExist()
+        composeRule.onNodeWithText("Share profile").assertDoesNotExist()
+        composeRule.onNodeWithText("Saved").assertDoesNotExist()
         openBothDestinations()
 
         composeRule.runOnIdle { state.value = ProfileUiState(isLoading = false, streakDays = 3) }
-        composeRule.onNodeWithText("Favorites").assertExists()
-        composeRule.onNodeWithText("Share Profile").performScrollTo().performClick()
+        composeRule.onNodeWithText("Saved").assertExists()
+        composeRule.onNodeWithText("Share profile").performScrollTo().performClick()
         openBothDestinations()
         composeRule.runOnIdle {
             assertEquals(listOf("history", "runes", "history", "runes", "share", "history", "runes"), actions)
@@ -51,7 +51,7 @@ class ProfileUiTest {
     }
 
     private fun openBothDestinations() {
-        composeRule.onNodeWithText("Streak History").performScrollTo().performClick()
-        composeRule.onNodeWithText("Saved Runes").performScrollTo().performClick()
+        composeRule.onNodeWithText("Reading history").performScrollTo().performClick()
+        composeRule.onNodeWithText("Saved runes").performScrollTo().performClick()
     }
 }

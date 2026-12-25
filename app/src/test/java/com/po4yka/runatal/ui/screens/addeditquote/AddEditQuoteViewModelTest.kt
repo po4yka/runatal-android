@@ -178,7 +178,7 @@ class AddEditQuoteViewModelTest {
             recreated.saveQuote()
             advanceUntilIdle()
             assertThat(awaitItem()).isEqualTo(
-                AddEditQuoteEvent.ShowMessage("Invalid state: Quote changed since editing began")
+                AddEditQuoteEvent.ShowMessage("Could not save. Copy your draft and reopen the quote.")
             )
         }
 
@@ -985,7 +985,7 @@ class AddEditQuoteViewModelTest {
             advanceUntilIdle()
 
             assertThat(awaitItem()).isEqualTo(
-                AddEditQuoteEvent.ShowMessage("Failed to save quote: Database error")
+                AddEditQuoteEvent.ShowMessage("Could not save. Your draft is still here.")
             )
             cancelAndIgnoreRemainingEvents()
         }
@@ -1016,7 +1016,7 @@ class AddEditQuoteViewModelTest {
             advanceUntilIdle()
 
             assertThat(awaitItem()).isEqualTo(
-                AddEditQuoteEvent.ShowMessage("Invalid state: Invalid state")
+                AddEditQuoteEvent.ShowMessage("Could not save. Copy your draft and reopen the quote.")
             )
             cancelAndIgnoreRemainingEvents()
         }
@@ -1041,7 +1041,7 @@ class AddEditQuoteViewModelTest {
             advanceUntilIdle()
 
             assertThat(awaitItem()).isEqualTo(
-                AddEditQuoteEvent.ShowMessage("Failed to delete quote: Database error")
+                AddEditQuoteEvent.ShowMessage("Could not move this quote to trash.")
             )
             cancelAndIgnoreRemainingEvents()
         }

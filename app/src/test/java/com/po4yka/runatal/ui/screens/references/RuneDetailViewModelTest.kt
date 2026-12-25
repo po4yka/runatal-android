@@ -80,7 +80,7 @@ class RuneDetailViewModelTest {
             runeId = 3L
         )
         advanceUntilIdle()
-        assertThat(viewModel.uiState.value).isEqualTo(RuneDetailUiState.Error("Failed to load rune: disk"))
+        assertThat(viewModel.uiState.value).isEqualTo(RuneDetailUiState.Error("Go back to Runes and open this entry again."))
 
         viewModel.retry()
         advanceUntilIdle()

@@ -1,65 +1,72 @@
 package com.po4yka.runatal.ui.screens.references
 
-import com.po4yka.runatal.ui.util.CollectWhileResumed
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import com.po4yka.runatal.ui.components.RunicText
-import com.po4yka.runatal.domain.model.RunicScript
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.domain.model.RuneReference
-import com.po4yka.runatal.ui.components.RunicArticleCard
-import com.po4yka.runatal.ui.components.RunicArticleSectionCard
+import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.displayName
 import com.po4yka.runatal.ui.components.ErrorState
+import com.po4yka.runatal.ui.components.ReadingLabel
+import com.po4yka.runatal.ui.components.RunicText
 import com.po4yka.runatal.ui.components.RunicTopBar
-import com.po4yka.runatal.ui.components.RunicTopBarActionStyle
-import com.po4yka.runatal.ui.components.RunicTopBarIconAction
-import com.po4yka.runatal.ui.theme.LocalReduceMotion
-import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
+import com.po4yka.runatal.ui.navigation.RuneExample
+import com.po4yka.runatal.ui.util.CollectWhileResumed
+import com.po4yka.runatal.util.RunicTextRenderer
 
 @Composable
 fun RuneDetailScreen(
     runeId: Long,
+    example: RuneExample?,
+    onAdjacent: (Long) -> Unit,
     onNavigateBack: () -> Unit = {},
     viewModel: RuneDetailViewModel = hiltViewModel<RuneDetailViewModel, RuneDetailViewModel.Factory>(
         creationCallback = { factory -> factory.create(runeId) }
@@ -78,12 +85,28 @@ fun RuneDetailScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            RuneDetailTopBar(onNavigateBack = onNavigateBack)
+            val detail = uiState as? RuneDetailUiState.Success
+            RunicTopBar(
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                },
+                trailingContent = {
+                    if (detail != null) {
+                        IconButton(onClick = viewModel::toggleBookmark) {
+                            if (detail.isBookmarked) Icon(Icons.Default.Bookmark, "Remove saved rune")
+                            else Icon(Icons.Default.BookmarkBorder, "Save rune")
+                        }
+                    }
+                }
+            ) {
+                Text(detail?.let { formatScriptName(it.rune.script) } ?: "Rune",
+                    style = MaterialTheme.typography.titleLarge)
+            }
 
             when (val state = uiState) {
                 is RuneDetailUiState.Loading -> RuneDetailLoading()
                 is RuneDetailUiState.Error -> ErrorState(
-                    title = "Something Went Wrong",
+                    title = "Cannot open rune",
                     description = state.message,
                     onRetry = viewModel::retry,
                     modifier = Modifier
@@ -92,13 +115,7 @@ fun RuneDetailScreen(
                 )
 
                 is RuneDetailUiState.Success -> {
-                    Button(
-                        onClick = viewModel::toggleBookmark,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-                    ) {
-                        Text(if (state.isBookmarked) "Remove saved rune" else "Save rune")
-                    }
-                    RuneDetailContent(rune = state.rune)
+                    RuneDetailContent(state.rune, example, onAdjacent)
                 }
             }
         }
@@ -106,233 +123,109 @@ fun RuneDetailScreen(
 }
 
 @Composable
-private fun RuneDetailTopBar(onNavigateBack: () -> Unit) {
-    RunicTopBar(
-        navigationIcon = {
-            RunicTopBarIconAction(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Navigate back",
-                onClick = onNavigateBack,
-                style = RunicTopBarActionStyle.Tonal
-            )
-        },
-        titleContent = {
-            Text(
-                text = "Rune Detail",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    )
-}
-
-@Composable
-private fun RuneDetailContent(rune: RuneReference) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            RuneHeroCard(rune = rune)
-        }
-        item {
-            RuneDetailSection(
-                label = "Meaning",
-                text = rune.meaning,
-                emphasis = true
-            )
-        }
-        item {
-            RuneDetailSection(
-                label = "History",
-                text = rune.history
-            )
-        }
-        item {
-            RuneDetailSection(
-                label = "Script",
-                text = scriptContext(rune.script)
-            )
-        }
-        item {
-            RuneDetailFooter()
-        }
-    }
-}
-
-@Composable
-private fun RuneHeroCard(rune: RuneReference) {
-    val reducedMotion = LocalReduceMotion.current
-    val motion = RunicExpressiveTheme.motion
-    var heroVisible by remember(rune.id) { mutableStateOf(reducedMotion) }
-
-    LaunchedEffect(rune.id, reducedMotion) {
-        if (!reducedMotion) {
-            heroVisible = true
-        }
-    }
-
-    val badgeScale by animateFloatAsState(
-        targetValue = if (heroVisible) 1f else 0.68f,
-        animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
-        } else {
-            spring(
-                dampingRatio = 0.8f,
-                stiffness = 560f
-            )
-        },
-        label = "runeHeroBadgeScale"
-    )
-    val badgeOffsetY by animateFloatAsState(
-        targetValue = if (heroVisible) 0f else 34f,
-        animationSpec = tween(
-            durationMillis = motion.duration(reducedMotion, motion.mediumDurationMillis),
-            easing = motion.emphasizedEasing
-        ),
-        label = "runeHeroBadgeOffset"
-    )
-    val detailAlpha by animateFloatAsState(
-        targetValue = if (heroVisible) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = motion.duration(reducedMotion, motion.mediumDurationMillis),
-            delayMillis = motion.delay(reducedMotion, motion.shortDurationMillis / 3),
-            easing = motion.standardEasing
-        ),
-        label = "runeHeroDetailAlpha"
-    )
-    val detailOffsetY by animateFloatAsState(
-        targetValue = if (heroVisible) 0f else 20f,
-        animationSpec = tween(
-            durationMillis = motion.duration(reducedMotion, motion.mediumDurationMillis),
-            delayMillis = motion.delay(reducedMotion, motion.shortDurationMillis / 3),
-            easing = motion.emphasizedEasing
-        ),
-        label = "runeHeroDetailOffset"
-    )
-
-    RunicArticleCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
-        contentGap = 14.dp,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(116.dp)
-                .graphicsLayer {
-                    scaleX = badgeScale
-                    scaleY = badgeScale
-                    translationY = badgeOffsetY
-                }
-                .clip(RunicExpressiveTheme.shapes.heroCard)
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .semantics { contentDescription = "Rune character: ${rune.character}" },
-            contentAlignment = Alignment.Center
-        ) {
-            RunicText(
-                text = rune.character,
-                script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT,
-                fontSize = MaterialTheme.typography.displayMedium.fontSize,
-                overrideLineHeight = MaterialTheme.typography.displayMedium.lineHeight,
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-
-        Column(
-            modifier = Modifier.graphicsLayer {
-                alpha = detailAlpha
-                translationY = detailOffsetY
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = rune.name,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "/${rune.pronunciation}/",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-
-        Row(
-            modifier = Modifier.graphicsLayer {
-                alpha = detailAlpha
-                translationY = detailOffsetY / 2f
-            },
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            RuneMetaChip(text = formatScriptName(rune.script))
-            RuneMetaChip(text = rune.meaning)
-        }
-    }
-}
-
-@Composable
-private fun RuneMetaChip(text: String) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-        )
-    }
-}
-
-@Composable
-private fun RuneDetailSection(
-    label: String,
-    text: String,
-    emphasis: Boolean = false
+private fun RuneDetailContent(
+    rune: RuneReference,
+    example: RuneExample?,
+    onAdjacent: (Long) -> Unit,
+    catalogue: WordStudyViewModel = hiltViewModel()
 ) {
-    RunicArticleSectionCard(
-        label = label,
-        body = text,
-        bodyStyle = if (emphasis) {
-            MaterialTheme.typography.titleMedium
-        } else {
-            MaterialTheme.typography.bodyMedium
+    val references by catalogue.uiState.collectAsStateWithLifecycle()
+    val tab = ScriptTab.entries.first { it.scriptKey == rune.script }
+    val ordered = buildRuneSections(tab, references.references.filter { it.script == rune.script })
+        .flatMap { it.runes }
+    val position = ordered.indexOfFirst { it.id == rune.id }
+    val script = RunicScript.fromKey(rune.script) ?: RunicScript.DEFAULT
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (position >= 0) ReadingLabel("Rune ${position + 1} / ${ordered.size}")
+                ReadingLabel("U+" + rune.character.codePointAt(0).toString(16).uppercase())
+            }
+            RunicText(
+                text = rune.character, script = script, accessibilityText = rune.name,
+                color = MaterialTheme.colorScheme.primary, fontSize = 138.sp, overrideLineHeight = 196.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().drawBehind {
+                    for (i in 1..4) {
+                        val x = size.width * i / 5
+                        val y = size.height * i / 5
+                        drawLine(rule, Offset(x, 0f), Offset(x, size.height))
+                        drawLine(rule, Offset(0f, y), Offset(size.width, y))
+                    }
+                }
+            )
+            HorizontalDivider()
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(rune.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+                if (!rune.isCirthCatalogueEntry) {
+                    Text("/${rune.pronunciation}/", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            if (example != null) RuneInContext(example, script)
+            RuneExplanation(rune)
+            HorizontalDivider()
+            Text(scriptContext(rune.script), style = MaterialTheme.typography.bodyMedium)
+            if (position >= 0) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ordered.getOrNull(position - 1)?.let {
+                        TextButton(onClick = { onAdjacent(it.id) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Previous rune")
+                            Text(it.name)
+                        }
+                    }
+                    ordered.getOrNull(position + 1)?.let {
+                        TextButton(onClick = { onAdjacent(it.id) }) {
+                            Text(it.name)
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next rune")
+                        }
+                    }
+                }
+            }
         }
-    )
+    }
 }
 
 @Composable
-private fun RuneDetailFooter() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+private fun RuneExplanation(rune: RuneReference) {
+    if (rune.isCirthCatalogueEntry && rune.history.startsWith("UCSUR Cirth glyph catalogue:")) {
+        Text("Runatal uses this sign for “${rune.pronunciation}”. In Tolkien’s title-page inscriptions, " +
+            "the same sign can stand for a different sound.")
+        val source = rune.history.substringAfter("https://", "")
+        if (source.isNotBlank()) {
+            ReadingLabel("UCSUR character chart")
+            SelectionContainer { Text("https://$source", style = MaterialTheme.typography.bodyMedium) }
+        }
+    } else {
+        Text(rune.readingMeaning, style = MaterialTheme.typography.headlineSmall)
+        Text(rune.history)
+    }
+}
+
+@Composable
+private fun RuneInContext(example: RuneExample, script: RunicScript) {
+    HorizontalDivider()
+    ReadingLabel("In this word", Modifier.testTag("rune_example"))
+    val accent = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Text(
+            buildAnnotatedString {
+                append(example.output)
+                addStyle(accent, example.glyphStart, example.glyphStart + 1)
+            },
+            modifier = Modifier.clearAndSetSemantics { contentDescription = script.displayName },
+            fontFamily = FontFamily(Font(RunicTextRenderer.getFontResource("noto", script))),
+            fontSize = 26.sp, lineHeight = 38.sp
         )
         Text(
-            text = "\u16A0\u16A2\u16A6\u16A8\u16B1\u16B2",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp)
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            buildAnnotatedString {
+                append(example.source)
+                addStyle(accent, example.sourceStart, example.sourceStart + example.sourceLength)
+            },
+            style = MaterialTheme.typography.titleLarge
         )
     }
 }

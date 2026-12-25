@@ -1,12 +1,10 @@
 package com.po4yka.runatal.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,15 +24,14 @@ fun SettingSection(
     content: @Composable () -> Unit
 ) {
     val spacing = RunicExpressiveTheme.spacing
-    val strokes = RunicExpressiveTheme.strokes
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.compact)
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .padding(start = spacing.tight)
                 .semantics { heading() }
@@ -48,25 +45,7 @@ fun SettingSection(
             )
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RunicExpressiveTheme.shapes.contentCard,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(
-                width = strokes.subtle,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(spacing.tight),
-                verticalArrangement = Arrangement.spacedBy(spacing.tight)
-            ) {
-                content()
-            }
-        }
+        HorizontalDivider()
+        content()
     }
 }

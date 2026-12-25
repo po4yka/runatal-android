@@ -15,11 +15,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.po4yka.runatal.ui.components.RunicArticleCard
 import com.po4yka.runatal.ui.components.RunicArticleDivider
-import com.po4yka.runatal.ui.components.RunicArticleLeadCard
 import com.po4yka.runatal.ui.components.RunicArticleLinkCard
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
@@ -67,8 +67,8 @@ fun TranslationAccuracyScreen(
 @Composable
 private fun AccuracySectionLabel(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
+        text = text, modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -85,7 +85,7 @@ private fun TranslationAccuracyTopBar(onNavigateBack: () -> Unit) {
         },
         titleContent = {
             Text(
-                text = "Accuracy & context",
+                text = "Accuracy & context", modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -95,25 +95,21 @@ private fun TranslationAccuracyTopBar(onNavigateBack: () -> Unit) {
 
 @Composable
 private fun ContextLeadCard() {
-    RunicArticleLeadCard(
-        text = "Transliterate converts modern Latin spelling into runic glyphs. " +
-            "Historical mode, when enabled, uses a limited bundled corpus and reviewed language rules. " +
-            "Check each result's status, notes, and sources to understand what it supports.",
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text = "Transliteration keeps your words and changes their spelling. " +
+            "Historical results depend on the sources available for each word.",
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleLarge
     )
 }
 
 @Composable
 private fun LimitationsCard() {
-    RunicArticleCard(
-        contentGap = 0.dp,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         TranslationLimitation(
             title = "Transliterate follows spelling",
-            body = "Direct output maps letters and selected letter sequences; it does not infer pronunciation " +
-                "or translate meaning. Modern spelling can produce ambiguous or approximate rune choices.",
+            body = "Runatal reads letters and letter groups. It cannot tell how you pronounce a word. " +
+                "Different spellings can produce the same runes.",
             showDivider = true
         )
         TranslationLimitation(
@@ -161,7 +157,7 @@ private fun TranslationLimitation(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
@@ -182,10 +178,7 @@ private fun TranslationLimitation(
 
 @Composable
 private fun HistoricalContextCard() {
-    RunicArticleCard(
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentGap = 12.dp
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = "Elder Futhark was used by Germanic peoples from roughly the 2nd to the 8th century AD. " +
                 "Inscriptions were carved into stone, metal, and bone, usually in terse commemorative forms.",

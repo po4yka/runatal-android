@@ -36,7 +36,7 @@ class ExpressiveTokensTest {
         assertThat(controls.settingItemMinHeight).isEqualTo(57.dp)
         assertThat(controls.leadingBadgeLarge).isEqualTo(40.dp)
         assertThat(icons.standard).isEqualTo(18.dp)
-        assertThat(icons.selectedAppIcon).isEqualTo(23.dp)
+        assertThat(icons.inline).isEqualTo(16.dp)
         assertThat(topBars.horizontalPadding).isEqualTo(12.dp)
         assertThat(topBars.verticalPadding).isEqualTo(6.dp)
         assertThat(topBars.titleSideClearance).isEqualTo(56.dp)

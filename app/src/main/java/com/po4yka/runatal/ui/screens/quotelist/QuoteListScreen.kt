@@ -1,40 +1,33 @@
 package com.po4yka.runatal.ui.screens.quotelist
 
-import com.po4yka.runatal.ui.util.CollectWhileResumed
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,28 +45,37 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
+import com.po4yka.runatal.R
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
+import com.po4yka.runatal.domain.model.ResolvedQuoteRendering
+import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.displayName
+import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.ui.components.BottomSheetAction
 import com.po4yka.runatal.ui.components.BottomSheetQuotePreview
 import com.po4yka.runatal.ui.components.ConfirmationDialog
+import com.po4yka.runatal.ui.components.DialogQuotePreview
 import com.po4yka.runatal.ui.components.EmptyState
+import com.po4yka.runatal.ui.components.ErrorState
+import com.po4yka.runatal.ui.components.ReadingTabs
 import com.po4yka.runatal.ui.components.RunicBottomSheet
 import com.po4yka.runatal.ui.components.RunicSearchField
-import com.po4yka.runatal.ui.components.SegmentedControl
 import com.po4yka.runatal.ui.components.SkeletonCard
 import com.po4yka.runatal.ui.components.rememberShimmerBrush
-import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
+import com.po4yka.runatal.ui.screens.packs.PacksScreen
+import com.po4yka.runatal.ui.screens.packs.PacksViewModel
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import com.po4yka.runatal.ui.util.rememberQuoteShareManager
 import com.po4yka.runatal.util.rememberHapticFeedback
 import kotlinx.coroutines.launch
@@ -81,16 +83,26 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QuoteListScreen(
+    onRead: (Long, RunicScript) -> Unit,
     onNavigateToAddQuote: () -> Unit,
     onNavigateToEditQuote: (Long) -> Unit,
     onNavigateToShare: (Long) -> Unit = {},
     onNavigateToArchive: () -> Unit = {},
-    onNavigateToPacks: () -> Unit = {},
+    showingPacks: Boolean,
+    onShowPacks: (Boolean) -> Unit,
+    onOpenPack: (Long) -> Unit,
     viewModel: QuoteListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptics = rememberHapticFeedback()
+    val packs: PacksViewModel? = if (showingPacks) hiltViewModel<PacksViewModel>() else null
+    val focus = LocalFocusManager.current
+    BackHandler(showingPacks) { onShowPacks(false) }
+    BackHandler(!showingPacks && uiState.searchQuery.isNotEmpty()) {
+        focus.clearFocus()
+        viewModel.updateSearchQuery("")
+    }
     val coroutineScope = rememberCoroutineScope()
     val quoteShareManager = rememberQuoteShareManager()
     var deleteCandidate by remember { mutableStateOf<Quote?>(null) }
@@ -116,19 +128,6 @@ internal fun QuoteListScreen(
         }
     }
 
-    val filterSegments = remember { QuoteFilter.entries.map { it.displayName } }
-    val filterIcons = remember {
-        listOf(
-            Icons.AutoMirrored.Filled.MenuBook,
-            Icons.Default.Favorite,
-            Icons.Default.Edit
-        )
-    }
-    val filterCounts = QuoteFilter.entries.map { uiState.filterCounts[it] ?: 0 }
-    val selectedFilterIndex = remember(uiState.currentFilter) {
-        QuoteFilter.entries.indexOf(uiState.currentFilter)
-    }
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -138,43 +137,24 @@ internal fun QuoteListScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            LibraryHeader(
-                onNavigateToPacks = {
-                    haptics.lightToggle()
-                    onNavigateToPacks()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Library", Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.displaySmall)
+                IconButton(onClick = onNavigateToArchive) { Icon(Icons.Default.Archive, "Open archive") }
+            }
+
+            LibrarySearch(packs, uiState.searchQuery, viewModel::updateSearchQuery)
+            ReadingTabs(
+                items = QuoteFilter.entries + listOf(null),
+                current = uiState.currentFilter.takeUnless { showingPacks },
+                onSelect = { filter ->
+                    focus.clearFocus()
+                    onShowPacks(filter == null)
+                    if (filter != null) viewModel.setFilter(filter)
                 },
-                onNavigateToArchive = {
-                    haptics.lightToggle()
-                    onNavigateToArchive()
-                }
-            )
-
-            SegmentedControl(
-                segments = filterSegments,
-                selectedIndex = selectedFilterIndex,
-                onSegmentSelected = { index ->
-                    haptics.lightToggle()
-                    viewModel.setFilter(QuoteFilter.entries[index])
-                },
-                leadingIcons = filterIcons,
-                counts = filterCounts
-            )
-
-            RunicSearchField(
-                query = uiState.searchQuery,
-                onQueryChange = viewModel::updateSearchQuery,
-                modifier = Modifier.fillMaxWidth(),
-                placeholderText = "Search quotes or authors",
-                leadingContentDescription = "Search quotes",
-                shape = RunicExpressiveTheme.shapes.segmentedControl
-            )
-
-            Text(
-                text = "${uiState.quoteItems.size} quotes",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                label = { it?.displayName ?: "Packs" }
             )
 
             Box(
@@ -182,43 +162,8 @@ internal fun QuoteListScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                when {
-                    uiState.isLoading -> LibraryLoadingSkeleton()
-
-                    uiState.quoteItems.isEmpty() -> LibraryEmptyState(
-                        currentFilter = uiState.currentFilter,
-                        onNavigateToAddQuote = {
-                            haptics.mediumAction()
-                            onNavigateToAddQuote()
-                        },
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-
-                    else -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("quote_list_lazy"),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(
-                            items = uiState.quoteItems,
-                            key = { it.quote.id }
-                        ) { quoteItem ->
-                            QuoteListItem(
-                                quote = quoteItem.quote,
-                                renderingLabel = quoteItem.rendering.label,
-                                onToggleFavorite = {
-                                    haptics.lightToggle()
-                                    viewModel.toggleFavorite(quoteItem.quote)
-                                },
-                                onShowActions = {
-                                    haptics.lightToggle()
-                                    bottomSheetQuote = quoteItem
-                                }
-                            )
-                        }
-                    }
+                LibraryResults(uiState, viewModel, packs, onOpenPack, onRead, onNavigateToAddQuote) {
+                    bottomSheetQuote = it
                 }
             }
         }
@@ -227,10 +172,7 @@ internal fun QuoteListScreen(
     bottomSheetQuote?.let { quoteItem ->
         LibraryActionsBottomSheet(
             quote = quoteItem.quote,
-            runicPreviewText = quoteItem.runicPreviewText,
             rendering = quoteItem.rendering,
-            selectedScript = uiState.selectedScript,
-            selectedFont = uiState.selectedFont,
             onDismiss = { bottomSheetQuote = null },
             onToggleFavorite = {
                 haptics.lightToggle()
@@ -297,7 +239,7 @@ internal fun QuoteListScreen(
             onDismiss = { deleteCandidate = null },
             isDestructive = true,
             supportingContent = {
-                DeleteDialogQuotePreview(
+                DialogQuotePreview(
                     text = quote.textLatin,
                     author = quote.author
                 )
@@ -307,44 +249,23 @@ internal fun QuoteListScreen(
 }
 
 @Composable
-private fun LibraryHeader(
-    onNavigateToPacks: () -> Unit,
-    onNavigateToArchive: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = "Library",
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = "Your collection",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+private fun LibrarySearch(packs: PacksViewModel?, query: String, onQueryChange: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    if (packs != null) {
+        val packState by packs.uiState.collectAsStateWithLifecycle()
+        BackHandler(packState.searchQuery.isNotEmpty()) {
+            focus.clearFocus()
+            packs.updateSearchQuery("")
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = onNavigateToPacks) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text("Packs")
-            }
-            FilledTonalIconButton(onClick = onNavigateToArchive) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Open archive"
-                )
-            }
-        }
+        RunicSearchField(
+            query = packState.searchQuery, onQueryChange = packs::updateSearchQuery,
+            placeholderText = "Search packs and quotes", leadingContentDescription = "Search packs"
+        )
+    } else {
+        RunicSearchField(
+            query = query, onQueryChange = onQueryChange,
+            placeholderText = "Search quotes or authors", leadingContentDescription = "Search quotes"
+        )
     }
 }
 
@@ -356,24 +277,26 @@ private fun LibraryEmptyState(
 ) {
     when (currentFilter) {
         QuoteFilter.ALL -> EmptyState(
-            icon = Icons.Default.Star,
+            icon = Icons.Default.Edit,
             title = "No quotes yet",
-            description = "Your library is empty",
+            description = "Add a pack or write your first quote.",
+            primaryActionLabel = "Write a quote",
+            onPrimaryAction = onNavigateToAddQuote,
             modifier = modifier
         )
 
         QuoteFilter.FAVORITES -> EmptyState(
-            icon = Icons.Default.FavoriteBorder,
-            title = "No favorites yet",
-            description = "Mark quotes with the heart icon to save them here",
+            icon = Icons.Default.BookmarkBorder,
+            title = "No saved quotes",
+            description = "Use the bookmark beside a quote to save it here.",
             modifier = modifier
         )
 
         QuoteFilter.USER_CREATED -> EmptyState(
             icon = Icons.Default.Edit,
-            title = "No custom quotes yet",
-            description = "Create your first custom quote and see it rendered in ancient runic scripts.",
-            primaryActionLabel = "Create Quote",
+            title = "No quotes of your own",
+            description = "Write a quote to see it in runes.",
+            primaryActionLabel = "Write a quote",
             onPrimaryAction = onNavigateToAddQuote,
             modifier = modifier
         )
@@ -384,7 +307,7 @@ private fun LibraryEmptyState(
 private fun LibraryLoadingSkeleton() {
     val brush = rememberShimmerBrush()
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(4) {
             SkeletonCard(height = 96.dp, brush = brush)
         }
@@ -394,115 +317,33 @@ private fun LibraryLoadingSkeleton() {
 @Composable
 private fun QuoteListItem(
     quote: Quote,
-    renderingLabel: String,
+    renderingLabel: String?,
+    onRead: () -> Unit,
     onToggleFavorite: () -> Unit,
     onShowActions: () -> Unit
 ) {
-    Card(
-        shape = RunicExpressiveTheme.shapes.contentCard,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 4.dp, height = 62.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (quote.isFavorite) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                        }
-                    )
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "\"${quote.textLatin}\"",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = renderingLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = quote.author,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (quote.isFavorite) {
-                        Text(
-                            text = "Saved",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                    if (quote.isUserCreated) {
-                        Text(
-                            text = "Custom",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (quote.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = if (quote.isFavorite) {
-                        "Remove from favorites"
-                    } else {
-                        "Add to favorites"
-                    },
-                    tint = if (quote.isFavorite) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            IconButton(onClick = onShowActions) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More actions",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+    Row(Modifier.fillMaxWidth().semantics { isTraversalGroup = true },
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(onClick = onRead).padding(vertical = 12.dp)) {
+            Text(quote.textLatin, style = MaterialTheme.typography.titleLarge,
+                maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(quote.author, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            if (renderingLabel != null) Text(renderingLabel, style = MaterialTheme.typography.labelSmall)
         }
+        IconButton(onClick = onToggleFavorite) {
+            if (quote.isFavorite) Icon(Icons.Default.Bookmark, stringResource(R.string.remove_saved_quote))
+            else Icon(Icons.Default.BookmarkBorder, stringResource(R.string.save_quote))
+        }
+        IconButton(onClick = onShowActions) { Icon(Icons.Default.MoreVert, "More actions") }
     }
+    HorizontalDivider()
 }
 
 @Composable
 private fun LibraryActionsBottomSheet(
     quote: Quote,
-    runicPreviewText: String,
     rendering: ResolvedQuoteRendering,
-    selectedScript: com.po4yka.runatal.domain.model.RunicScript,
-    selectedFont: String,
     onDismiss: () -> Unit,
     onToggleFavorite: () -> Unit,
     onShare: () -> Unit,
@@ -516,13 +357,8 @@ private fun LibraryActionsBottomSheet(
     val actions = buildList {
         add(
             BottomSheetAction(
-                icon = if (quote.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                title = if (quote.isFavorite) "Remove from Favorites" else "Add to Favorites",
-                subtitle = if (quote.isFavorite) {
-                    "Remove this quote from your collection"
-                } else {
-                    "Save this quote to your favorites"
-                },
+                icon = if (quote.isFavorite) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                title = if (quote.isFavorite) "Remove bookmark" else "Save quote",
                 onClick = onToggleFavorite
             )
         )
@@ -530,15 +366,13 @@ private fun LibraryActionsBottomSheet(
             BottomSheetAction(
                 icon = Icons.Default.Share,
                 title = "Share",
-                subtitle = "Send or export this quote",
                 onClick = onShare
             )
         )
         add(
             BottomSheetAction(
                 icon = Icons.Outlined.ContentCopy,
-                title = "Copy Text",
-                subtitle = "Copy original Latin text",
+                title = "Copy text",
                 onClick = onCopyText
             )
         )
@@ -546,8 +380,8 @@ private fun LibraryActionsBottomSheet(
             add(
                 BottomSheetAction(
                     icon = Icons.Default.TextFields,
-                    title = "Copy Runes",
-                    subtitle = "Copy ${rendering.label}",
+                    title = "Copy runes",
+                    subtitle = rendering.label,
                     onClick = onCopyRunes
                 )
             )
@@ -555,30 +389,29 @@ private fun LibraryActionsBottomSheet(
 
         add(
             BottomSheetAction(
-                icon = Icons.Default.Archive, title = "Archive Quote",
-                subtitle = "Keep this quote in your archive", onClick = onArchive
+                icon = Icons.Default.Archive, title = "Archive quote",
+                subtitle = "Keep in Archive, outside the daily rotation", onClick = onArchive
             )
         )
         add(
             BottomSheetAction(
-                icon = Icons.Default.VisibilityOff, title = "Hide Quote",
-                subtitle = "Remove from reading until you restore it", onClick = onHide
+                icon = Icons.Default.VisibilityOff, title = "Hide quote",
+                subtitle = "Find it again under Archive → Hidden", onClick = onHide
             )
         )
         if (quote.isUserCreated) {
             add(
                 BottomSheetAction(
                     icon = Icons.Default.Edit,
-                    title = "Edit Quote",
-                    subtitle = "Modify this quote",
+                    title = "Edit quote",
                     onClick = onEdit
                 )
             )
             add(
                 BottomSheetAction(
                     icon = Icons.Default.Delete,
-                    title = "Delete Quote",
-                    subtitle = "Move to trash until you restore or empty trash",
+                    title = "Delete quote",
+                    subtitle = "Move to trash. You can restore it later.",
                     isDestructive = true,
                     onClick = onDelete
                 )
@@ -588,47 +421,81 @@ private fun LibraryActionsBottomSheet(
 
     RunicBottomSheet(
         actions = actions,
-        preview = BottomSheetQuotePreview(
-            runicText = runicPreviewText,
-            latinText = quote.textLatin,
-            author = quote.author,
-            font = selectedFont,
-            script = selectedScript,
-            rendering = rendering
-        ),
+        preview = BottomSheetQuotePreview(quote.textLatin, quote.author),
         onDismiss = onDismiss
     )
 }
 
 @Composable
-private fun DeleteDialogQuotePreview(text: String, author: String) {
-    val colors = MaterialTheme.colorScheme
+private fun LibraryResults(
+    uiState: QuoteListUiState,
+    viewModel: QuoteListViewModel,
+    packs: PacksViewModel?,
+    onOpenPack: (Long) -> Unit,
+    onRead: (Long, RunicScript) -> Unit,
+    onNavigateToAddQuote: () -> Unit,
+    onActions: (QuoteListItemUiModel) -> Unit
+) {
+    val haptics = rememberHapticFeedback()
+    Box(Modifier.fillMaxSize()) {
+        when {
+            packs != null -> PacksScreen(
+                embedded = true, onNavigateToPackDetail = onOpenPack, viewModel = packs
+            )
+            uiState.isLoading -> LibraryLoadingSkeleton()
+            uiState.loadError -> ErrorState(
+                title = "Cannot load the library", description = "Your quotes are still on this device.",
+                onRetry = viewModel::retry
+            )
+            uiState.quoteItems.isEmpty() && uiState.searchQuery.isNotBlank() -> EmptyState(
+                icon = Icons.Default.Search,
+                title = stringResource(R.string.no_matches, uiState.currentFilter.displayName),
+                description = stringResource(R.string.no_results_help),
+                primaryActionLabel = "Clear search",
+                onPrimaryAction = { viewModel.updateSearchQuery("") },
+                secondaryActionLabel = if (uiState.currentFilter != QuoteFilter.ALL) "Search all quotes"
+                else null,
+                onSecondaryAction = { viewModel.setFilter(QuoteFilter.ALL) },
+                modifier = Modifier.fillMaxSize()
+            )
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RunicExpressiveTheme.shapes.contentCard,
-        colors = CardDefaults.cardColors(
-            containerColor = colors.surfaceContainerHighest.copy(alpha = 0.18f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = colors.outlineVariant.copy(alpha = 0.46f)
-        )
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            uiState.quoteItems.isEmpty() -> LibraryEmptyState(
+                currentFilter = uiState.currentFilter,
+                onNavigateToAddQuote = {
+                    haptics.mediumAction()
+                    onNavigateToAddQuote()
+                },
+                modifier = Modifier.fillMaxSize()
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = author,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant
-            )
+
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("quote_list_lazy"),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(
+                    items = uiState.quoteItems,
+                    key = { it.quote.id }
+                ) { quoteItem ->
+                    QuoteListItem(
+                        quote = quoteItem.quote,
+                        onRead = { onRead(quoteItem.quote.id, uiState.selectedScript) },
+                        renderingLabel = quoteItem.rendering.takeIf {
+                            it.mode == TranslationMode.TRANSLATE || it.notes.isNotEmpty()
+                        }?.label,
+                        onToggleFavorite = {
+                            haptics.lightToggle()
+                            viewModel.toggleFavorite(quoteItem.quote)
+                        },
+                        onShowActions = {
+                            haptics.lightToggle()
+                            onActions(quoteItem)
+                        }
+                    )
+                }
+            }
         }
     }
 }

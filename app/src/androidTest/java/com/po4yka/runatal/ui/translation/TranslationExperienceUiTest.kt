@@ -121,10 +121,12 @@ class TranslationExperienceUiTest {
             composeRule.onAllNodesWithText("Elder Futhark unavailable").fetchSemanticsNodes().isNotEmpty()
         }
 
-        assertTrue(
-            composeRule.onAllNodesWithText("Missing attested or reconstructed Elder Futhark pattern.")
-                .fetchSemanticsNodes().isNotEmpty()
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithText("Missing attested or reconstructed Elder Futhark pattern", substring = true)
+                .fetchSemanticsNodes().size
         )
+        composeRule.onNodeWithTag("translation_heuristic_score").assertDoesNotExist()
         assertTrue(composeRule.onAllNodesWithText("Suggested fallback").fetchSemanticsNodes().isNotEmpty())
     }
 
@@ -223,19 +225,22 @@ class TranslationExperienceUiTest {
         composeRule.onNodeWithTag("translation_secondary_action").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("0 / 280").fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("Script").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Next script").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Enter text").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("translation_word_by_word_toggle").fetchSemanticsNodes().isEmpty()
         }
     }
 
     private fun openTranslationScreen() {
         dismissOnboardingIfNeeded(composeRule)
 
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("Translation").performScrollTo().performClick()
+        composeRule.onNodeWithText("Rune tools").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("translation_input_text").fetchSemanticsNodes().isNotEmpty()
         }

@@ -1,36 +1,38 @@
 package com.po4yka.runatal.ui.screens.quote
 
-import com.po4yka.runatal.util.retryStorageFailures
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.po4yka.runatal.domain.model.UserPreferences
-import com.po4yka.runatal.domain.repository.UserPreferencesRepository
-import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
-import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
-import com.po4yka.runatal.domain.repository.QuoteRepository
-import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
+import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
+import com.po4yka.runatal.domain.repository.TranslationRepository
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
-import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
 import com.po4yka.runatal.domain.usecase.quote.BuildQuotePresentationUseCase
 import com.po4yka.runatal.domain.usecase.quote.LoadQuoteSurfaceUseCase
 import com.po4yka.runatal.domain.usecase.quote.QuotePresentation
 import com.po4yka.runatal.domain.usecase.quote.QuoteSurfaceSource
+import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
+import com.po4yka.runatal.util.retryStorageFailures
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
-import javax.inject.Inject
 
 /**
  * ViewModel for the Quote screen.
@@ -69,6 +71,9 @@ internal class QuoteViewModel @Inject constructor(
         )
     )
 
+    private val messages = Channel<String>(Channel.BUFFERED)
+    val bookmarkMessages = messages.receiveAsFlow()
+    private var random = false
     private val _uiState = MutableStateFlow<QuoteUiState>(QuoteUiState.Loading)
     val uiState: StateFlow<QuoteUiState> = _uiState.asStateFlow()
     private val localWordByWordOverride = MutableStateFlow<Boolean?>(null)
@@ -127,18 +132,20 @@ internal class QuoteViewModel @Inject constructor(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IOException) {
-            reportFailure(request, e.message ?: "Failed to refresh quote")
+            reportFailure(request, e)
         } catch (e: android.database.SQLException) {
-            Log.e(TAG, "Cannot read quote", e)
-            reportFailure(request, "Could not read the library")
+            reportFailure(request, e)
         } catch (e: IllegalStateException) {
-            reportFailure(request, e.message ?: "Invalid quote state")
+            reportFailure(request, e)
         }
     }
 
-    private suspend fun reportFailure(request: Selection, message: String) {
+    private suspend fun reportFailure(request: Selection, error: Exception) {
+        Log.e(TAG, "Could not load quote", error)
         currentCoroutineContext().ensureActive()
-        if (request === selection.value) _uiState.value = QuoteUiState.Error(message)
+        if (request === selection.value) {
+            _uiState.value = QuoteUiState.Error("Try again or choose a quote from Library.")
+        }
     }
 
     private suspend fun loadSelection(refresh: Refresh) {
@@ -153,6 +160,7 @@ internal class QuoteViewModel @Inject constructor(
         val loaded = loadQuoteSurfaceUseCase(source, refresh.preferences.selectedScript)
         currentCoroutineContext().ensureActive()
         if (refresh.selection !== selection.value) return
+        random = source == QuoteSurfaceSource.RANDOM
         displayedSelection = refresh.selection
         currentQuote = loaded?.quote
         recentQuoteCandidates = loaded?.recentQuoteCandidates.orEmpty()
@@ -200,10 +208,12 @@ internal class QuoteViewModel @Inject constructor(
                 _uiState.value = latest.copy(quote = updated)
             } catch (e: IOException) {
                 Log.e(TAG, "Could not save favorite", e)
+                messages.send("Could not update the bookmark. Try again.")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid favorite state", e)
+                messages.send("Could not update the bookmark. Try again.")
             }
         }
     }
@@ -317,7 +327,8 @@ internal class QuoteViewModel @Inject constructor(
                 wordByWordEnabled = wordByWordEnabled,
                 wordBreakdown = presentation.wordBreakdown,
                 rendering = presentation.rendering,
-                recentQuotes = updatedRecent
+                recentQuotes = updatedRecent,
+                random = random
             )
         }
     }

@@ -4,26 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="39.7"
-        android:translateY="28"
-        android:scaleX="0.74"
-        android:scaleY="0.74">
-        <path
-            android:pathData="M3.465,3.465V66.819"
-            android:strokeColor="@color/ic_launcher_fg_fjord"
-            android:strokeWidth="6.929"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M3.465,3.465L31.182,19.304L3.465,35.142"
-            android:strokeColor="@color/ic_launcher_fg_fjord"
-            android:strokeWidth="6.929"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M3.465,35.142L35.142,66.819"
-            android:strokeColor="@color/ic_launcher_fg_fjord"
-            android:strokeWidth="6.929"
-            android:strokeLineCap="round" />
-    </group>
+    <path
+        android:pathData="M40,78V30L67,45L40,61M52,54L70,77M50,64V75M50,26V32"
+        android:strokeColor="@color/ic_launcher_fg_fjord"
+        android:strokeWidth="4"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter" />
 </vector>

@@ -60,6 +60,22 @@ class PacksViewModelTest {
     }
 
     @Test
+    fun `pack search finds a line from the published selection and its source`() = runTest {
+        val pack = testPack.copy(id = 1L, name = "Hávamál Selections")
+        allPacksFlow.value = listOf(pack, testPack)
+        val viewModel = PacksViewModel(quotePackRepository)
+        advanceUntilIdle()
+        for (query in listOf("good name", "Havamal, st. 76")) {
+            for (length in 1..query.length) {
+                val typed = query.take(length)
+                viewModel.updateSearchQuery(typed)
+                assertThat(viewModel.uiState.value.searchQuery).isEqualTo(typed)
+            }
+            assertThat(viewModel.uiState.value.packs).containsExactly(pack)
+        }
+    }
+
+    @Test
     fun `toggleLibrary emits message event on io error`() = runTest {
         coEvery { quotePackRepository.toggleLibrary(any()) } throws IOException("disk")
         val viewModel = PacksViewModel(quotePackRepository)
@@ -69,7 +85,7 @@ class PacksViewModelTest {
             viewModel.toggleLibrary(testPack)
             advanceUntilIdle()
 
-            assertThat(awaitItem()).isEqualTo(PacksEvent.ShowMessage("Failed to update pack: disk"))
+            assertThat(awaitItem()).isEqualTo(PacksEvent.ShowMessage("Could not change this pack. Please try again."))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -79,7 +95,7 @@ class PacksViewModelTest {
         coEvery { quotePackRepository.seedIfNeeded() } throws IOException("seed disk") andThen Unit
         val viewModel = PacksViewModel(quotePackRepository)
         advanceUntilIdle()
-        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Failed to load packs: seed disk")
+        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Try reopening Packs to load your collections.")
         assertThat(viewModel.uiState.value.isLoading).isFalse()
         viewModel.retry()
         advanceUntilIdle()
@@ -95,7 +111,7 @@ class PacksViewModelTest {
         val viewModel = PacksViewModel(quotePackRepository)
         advanceUntilIdle()
 
-        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Failed to load packs: offline")
+        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Try reopening Packs to load your collections.")
     }
 
     @Test
@@ -107,7 +123,7 @@ class PacksViewModelTest {
 
         val viewModel = PacksViewModel(quotePackRepository)
         advanceUntilIdle()
-        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Failed to load packs: offline")
+        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Try reopening Packs to load your collections.")
 
         viewModel.retry()
         advanceUntilIdle()

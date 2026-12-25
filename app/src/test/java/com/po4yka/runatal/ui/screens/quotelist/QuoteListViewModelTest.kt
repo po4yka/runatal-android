@@ -132,6 +132,22 @@ class QuoteListViewModelTest {
     }
 
     @Test
+    fun `library load errors have a retry path distinct from an empty search`() = runTest {
+        every { quoteRepository.getAllQuotesFlow() } returns kotlinx.coroutines.flow.flow<List<Quote>> {
+            throw java.io.IOException("Read failed")
+        }
+        viewModel = createViewModel()
+        runCurrent()
+        assertThat(viewModel.uiState.value.loadError).isTrue()
+        assertThat(viewModel.uiState.value.isLoading).isFalse()
+        every { quoteRepository.getAllQuotesFlow() } returns allQuotesFlow
+        viewModel.retry()
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.loadError).isFalse()
+        assertThat(viewModel.uiState.value.quotes).hasSize(testQuotes.size)
+    }
+
+    @Test
     fun `viewModel initializes with loading then emits loaded state`() = runTest {
         viewModel = createViewModel()
 
@@ -205,7 +221,7 @@ class QuoteListViewModelTest {
             advanceUntilIdle()
 
             assertThat(awaitItem()).isEqualTo(
-                QuoteListEvent.ShowMessage("Failed to update favorite: disk")
+                QuoteListEvent.ShowMessage("Could not update the bookmark. Try again.")
             )
             cancelAndIgnoreRemainingEvents()
         }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,10 +34,8 @@ import androidx.compose.foundation.text.input.delete
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,20 +63,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.po4yka.runatal.domain.model.QuoteInputPolicy
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.segmentLabel
-import com.po4yka.runatal.domain.transliteration.WordTransliterationPair
 import com.po4yka.runatal.domain.translation.TranslationFidelity
 import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.translation.TranslationProvenanceEntry
@@ -85,32 +80,28 @@ import com.po4yka.runatal.domain.translation.TranslationResolutionStatus
 import com.po4yka.runatal.domain.translation.TranslationTokenBreakdown
 import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
 import com.po4yka.runatal.domain.translation.label
+import com.po4yka.runatal.domain.transliteration.WordTransliterationPair
+import com.po4yka.runatal.ui.components.ReadingTabs
 import com.po4yka.runatal.ui.components.RunicActionButton
 import com.po4yka.runatal.ui.components.RunicActionButtonStyle
 import com.po4yka.runatal.ui.components.RunicArticleLinkCard
-import com.po4yka.runatal.ui.components.RunicChoiceChip
-import com.po4yka.runatal.ui.components.RunicChoiceGroup
-import com.po4yka.runatal.ui.components.RunicInfoCard
 import com.po4yka.runatal.ui.components.RunicInputCard
 import com.po4yka.runatal.ui.components.RunicText
-import com.po4yka.runatal.ui.components.glyphCountLabel
 import com.po4yka.runatal.ui.components.RunicTopBar
-import com.po4yka.runatal.ui.components.RunicTopBarActionStyle
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
 import com.po4yka.runatal.ui.components.WordByWordBreakdown
 import com.po4yka.runatal.ui.components.WordByWordModeToggleChip
+import com.po4yka.runatal.ui.components.glyphCountLabel
 import com.po4yka.runatal.ui.components.runicActionButtonColors
-import com.po4yka.runatal.ui.components.runicChoiceChipColors
-import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
+import com.po4yka.runatal.ui.navigation.RuneExample
 import com.po4yka.runatal.ui.theme.RunicTextRole
-import com.po4yka.runatal.ui.theme.RunicTypeRoles
-import com.po4yka.runatal.ui.theme.SupportingTextRole
 import com.po4yka.runatal.util.takeUtf16Budget
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun TranslationScreen(
+    onOpenRune: (Long, RuneExample) -> Unit,
     onNavigateBack: () -> Unit = {},
     onNavigateToAccuracyContext: () -> Unit = {},
     viewModel: TranslationViewModel = hiltViewModel()
@@ -151,6 +142,7 @@ internal fun TranslationScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -191,23 +183,21 @@ internal fun TranslationScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
-            TranslationOutputHeader(
-                title = when {
-                    uiState.inputText.isBlank() -> "Runic output"
-                    uiState.translationMode == TranslationMode.TRANSLATE ->
-                        uiState.translationTrackLabel.ifBlank { "${uiState.scriptDisplayName} translation" }
-                    else -> uiState.scriptDisplayName
-                },
-                hasOutput = uiState.transliteratedText.isNotBlank(),
-                wordByWordEnabled = uiState.wordByWordEnabled,
-                onToggleWordByWord = viewModel::toggleWordByWordMode,
-                onCopy = {
-                    copyToClipboard(context, uiState.transliteratedText)
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Copied to clipboard")
+            if (uiState.resolutionStatus != TranslationResolutionStatus.UNAVAILABLE) {
+                TranslationOutputHeader(
+                    title = uiState.outputTitle(),
+                    hasOutput = uiState.transliteratedText.isNotBlank(),
+                    canStudy = uiState.wordBreakdown.isNotEmpty() || uiState.tokenBreakdown.isNotEmpty(),
+                    wordByWordEnabled = uiState.wordByWordEnabled,
+                    onToggleWordByWord = viewModel::toggleWordByWordMode,
+                    onCopy = {
+                        copyToClipboard(context, uiState.transliteratedText)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Copied to clipboard")
+                        }
                     }
-                }
-            )
+                )
+            }
 
             TranslationOutputCard(
                 outputText = uiState.transliteratedText,
@@ -245,12 +235,15 @@ internal fun TranslationScreen(
                 )
             } else if (showTransliterationBreakdown) {
                 TranslationWordByWordSection(
+                    onOpenRune = onOpenRune,
+                    variant = uiState.selectedYoungerVariant,
                     wordPairs = uiState.wordBreakdown,
                     selectedScript = uiState.selectedScript,
                     selectedFont = uiState.selectedFont
                 )
             }
 
+            QuickSaveHint(uiState.canSave)
             TranslationActionRow(
                 hasInput = uiState.inputText.isNotBlank(),
                 isSaving = uiState.isSaving,
@@ -289,18 +282,9 @@ private fun TranslationTopBar(onNavigateBack: () -> Unit) {
                 onClick = onNavigateBack
             )
         },
-        trailingContent = {
-            RunicTopBarIconAction(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                onClick = onNavigateBack,
-                style = RunicTopBarActionStyle.Outlined,
-                shape = RoundedCornerShape(12.dp)
-            )
-        },
         titleContent = {
             Text(
-                text = "Translate",
+                text = "Rune tools",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() }
@@ -314,50 +298,12 @@ private fun TranslationModeSelector(
     selectedMode: TranslationMode,
     onSelectMode: (TranslationMode) -> Unit
 ) {
-    RunicChoiceGroup(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("translation_mode_selector"),
-        expand = true,
-        shape = RoundedCornerShape(12.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        contentPadding = PaddingValues(1.dp)
-    ) {
-        TranslationMode.entries.forEachIndexed { index, mode ->
-            val isSelected = selectedMode == mode
-            RunicChoiceChip(
-                selected = isSelected,
-                onClick = { onSelectMode(mode) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag(
-                        if (mode == TranslationMode.TRANSLITERATE) {
-                            "translation_mode_transliterate"
-                        } else {
-                            "translation_mode_translate"
-                        }
-                    ),
-                shape = when (index) {
-                    0 -> RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp)
-                    TranslationMode.entries.lastIndex -> RoundedCornerShape(topEnd = 11.dp, bottomEnd = 11.dp)
-                    else -> RoundedCornerShape(0.dp)
-                },
-                colors = runicChoiceChipColors(
-                    selected = isSelected,
-                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center
-            ) { contentColor ->
-                Text(
-                    text = if (mode == TranslationMode.TRANSLITERATE) "Transliterate" else "Translate",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = contentColor
-                )
-            }
-        }
-    }
+    ReadingTabs(
+        TranslationMode.entries, selectedMode, onSelectMode,
+        label = { if (it == TranslationMode.TRANSLITERATE) "Transliterate" else "Translate" },
+        modifier = Modifier.testTag("translation_mode_selector"),
+        tag = { "translation_mode_${it.name.lowercase()}" }
+    )
 }
 
 @Composable
@@ -366,58 +312,15 @@ private fun TranslationScriptSelector(
     translationMode: TranslationMode,
     onSelectScript: (RunicScript) -> Unit
 ) {
-    RunicChoiceGroup(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("translation_script_selector"),
-        expand = true,
-        shape = RoundedCornerShape(12.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        contentPadding = PaddingValues(1.dp)
-    ) {
-        RunicScript.entries.forEachIndexed { index, script ->
-            val isSelected = script == selectedScript
-
-            RunicChoiceChip(
-                selected = isSelected,
-                onClick = { onSelectScript(script) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("translation_script_${script.name.lowercase()}"),
-                shape = when (index) {
-                    0 -> RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp)
-                    RunicScript.entries.lastIndex -> RoundedCornerShape(topEnd = 11.dp, bottomEnd = 11.dp)
-                    else -> RoundedCornerShape(0.dp)
-                },
-                colors = runicChoiceChipColors(
-                    selected = isSelected,
-                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center
-            ) { contentColor ->
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = contentColor
-                    )
-                    Spacer(modifier = Modifier.size(4.dp))
-                }
-                Text(
-                    text = if (translationMode == TranslationMode.TRANSLATE && script == RunicScript.CIRTH) {
-                        "Erebor"
-                    } else {
-                        script.segmentLabel
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = contentColor
-                )
-            }
-        }
-    }
+    ReadingTabs(
+        RunicScript.entries, selectedScript, onSelectScript,
+        label = {
+            if (translationMode == TranslationMode.TRANSLATE && it == RunicScript.CIRTH) "Erebor"
+            else it.segmentLabel
+        },
+        modifier = Modifier.testTag("translation_script_selector"),
+        tag = { "translation_script_${it.name.lowercase()}" }
+    )
 }
 
 @Composable
@@ -426,44 +329,12 @@ private fun TranslationFidelitySelector(
     onSelectFidelity: (TranslationFidelity) -> Unit
 ) {
     TranslationSectionLabel("Historical fidelity")
-    RunicChoiceGroup(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("translation_fidelity_selector"),
-        expand = true,
-        shape = RoundedCornerShape(12.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        contentPadding = PaddingValues(1.dp)
-    ) {
-        TranslationFidelity.entries.forEachIndexed { index, fidelity ->
-            val isSelected = selectedFidelity == fidelity
-            RunicChoiceChip(
-                selected = isSelected,
-                onClick = { onSelectFidelity(fidelity) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("translation_fidelity_${fidelity.name.lowercase()}"),
-                shape = when (index) {
-                    0 -> RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp)
-                    TranslationFidelity.entries.lastIndex -> RoundedCornerShape(topEnd = 11.dp, bottomEnd = 11.dp)
-                    else -> RoundedCornerShape(0.dp)
-                },
-                colors = runicChoiceChipColors(
-                    selected = isSelected,
-                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center
-            ) { contentColor ->
-                Text(
-                    text = fidelity.name.lowercase().replaceFirstChar(Char::titlecase),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = contentColor
-                )
-            }
-        }
-    }
+    ReadingTabs(
+        TranslationFidelity.entries, selectedFidelity, onSelectFidelity,
+        label = { it.name.lowercase().replaceFirstChar(Char::titlecase) },
+        modifier = Modifier.testTag("translation_fidelity_selector"),
+        tag = { "translation_fidelity_${it.name.lowercase()}" }
+    )
 }
 
 @Composable
@@ -472,31 +343,12 @@ private fun YoungerVariantSelector(
     onSelectVariant: (YoungerFutharkVariant) -> Unit
 ) {
     TranslationSectionLabel("Younger Futhark variant")
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("translation_variant_selector"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        YoungerFutharkVariant.entries.forEach { variant ->
-            val isSelected = selectedVariant == variant
-            RunicChoiceChip(
-                selected = isSelected,
-                onClick = { onSelectVariant(variant) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("translation_variant_${variant.name.lowercase()}"),
-                shape = RoundedCornerShape(12.dp),
-                colors = runicChoiceChipColors(selected = isSelected)
-            ) { contentColor ->
-                Text(
-                    text = if (variant == YoungerFutharkVariant.LONG_BRANCH) "Long-branch" else "Short-twig",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = contentColor
-                )
-            }
-        }
-    }
+    ReadingTabs(
+        YoungerFutharkVariant.entries, selectedVariant, onSelectVariant,
+        label = { it.label },
+        modifier = Modifier.testTag("translation_variant_selector"),
+        tag = { "translation_variant_${it.name.lowercase()}" }
+    )
 }
 
 @Composable
@@ -531,7 +383,7 @@ private fun TranslationInputCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (text.isBlank()) 126.dp else 104.dp),
+                .heightIn(min = 104.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BasicTextField(
@@ -545,10 +397,8 @@ private fun TranslationInputCard(
                         contentDescription = "English text input"
                         stateDescription = "$characterCount of 280 characters"
                     },
-                textStyle = RunicTypeRoles.supporting(
-                    SupportingTextRole.FormPlaceholderEmphasis
-                ).copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
+                textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 4),
                 decorator = { innerTextField ->
                     Box(
@@ -558,10 +408,8 @@ private fun TranslationInputCard(
                     ) {
                         if (text.isBlank()) {
                             Text(
-                                text = "Enter English text to translate…",
-                                style = RunicTypeRoles.supporting(
-                                    SupportingTextRole.FormPlaceholderEmphasis
-                                ),
+                                text = "Enter English text",
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -580,18 +428,25 @@ private fun TranslationInputCard(
     }
 }
 
+private fun TranslationUiState.outputTitle(): String = when {
+    inputText.isBlank() -> "Runic output"
+    translationMode == TranslationMode.TRANSLATE -> translationTrackLabel.ifBlank { "$scriptDisplayName translation" }
+    else -> scriptDisplayName
+}
+
 @Composable
 private fun TranslationOutputHeader(
     title: String,
     hasOutput: Boolean,
+    canStudy: Boolean,
     wordByWordEnabled: Boolean,
     onToggleWordByWord: () -> Unit,
     onCopy: () -> Unit
 ) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
@@ -599,23 +454,24 @@ private fun TranslationOutputHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WordByWordModeToggleChip(
-                selected = wordByWordEnabled,
-                enabled = hasOutput,
-                onClick = onToggleWordByWord,
-                modifier = Modifier.testTag("translation_word_by_word_toggle")
-            )
+        if (hasOutput) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (canStudy) WordByWordModeToggleChip(
+                    selected = wordByWordEnabled,
+                    enabled = hasOutput,
+                    onClick = onToggleWordByWord,
+                    modifier = Modifier.testTag("translation_word_by_word_toggle")
+                )
 
-            if (hasOutput) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(role = Role.Button, onClick = onCopy)
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -649,16 +505,12 @@ private fun TranslationOutputCard(
     translationTrackLabel: String,
     unavailableExplanation: String?
 ) {
-    RunicInfoCard(
-        modifier = Modifier.testTag("translation_output_card"),
-        containerColor = MaterialTheme.colorScheme.surface,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
-    ) {
+    Column(Modifier.fillMaxWidth().testTag("translation_output_card")) {
         when {
             errorMessage != null -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                    .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
@@ -680,7 +532,7 @@ private fun TranslationOutputCard(
             outputText.isBlank() && resolutionStatus == TranslationResolutionStatus.UNAVAILABLE -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
@@ -697,38 +549,17 @@ private fun TranslationOutputCard(
                 )
             }
 
-            outputText.isBlank() -> Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(316.dp)
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                RunicText(
-                    text = "\u16A0\u16A2\u16A6\u16A8\u16B1\u16B2",
-                    script = RunicScript.ELDER_FUTHARK,
-                    role = RunicTextRole.TranslationPlaceholder,
-                    accessibilityText = "Runic translation placeholder",
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = if (translationMode == TranslationMode.TRANSLATE) {
-                        "Historical layers and runes will appear here"
-                    } else {
-                        "Transliteration will appear here"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
+            outputText.isBlank() -> Text(
+                if (accessibilityText.isBlank()) "Enter a word to see its runes."
+                else "No runes to display.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             else -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                    .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 RunicText(
@@ -785,40 +616,40 @@ private fun HistoricalTranslationMetaSection(
         return
     }
 
-    RunicInfoCard(
-        modifier = Modifier.testTag("translation_meta_section"),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
-    ) {
+    Column(Modifier.fillMaxWidth().testTag("translation_meta_section")) {
+        HorizontalDivider()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TranslationStatusRow(
-                resolutionStatus = resolutionStatus,
-                confidence = confidence,
-                derivationKindLabel = derivationKindLabel
-            )
-            if (confidence != null) {
-                Text(
-                    text = "This heuristic summarizes local evidence and rule coverage. " +
-                        "It is not a measured probability of correctness.",
-                    modifier = Modifier.testTag("translation_score_context"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (resolutionStatus != TranslationResolutionStatus.UNAVAILABLE) {
+                TranslationStatusRow(
+                    resolutionStatus = resolutionStatus,
+                    confidence = confidence,
+                    derivationKindLabel = derivationKindLabel
                 )
+                if (confidence != null) {
+                    Text(
+                        text = "This heuristic summarizes local evidence and rule coverage. " +
+                            "It is not a measured probability of correctness.",
+                        modifier = Modifier.testTag("translation_score_context"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             TranslationLayersSection(
                 normalizedForm = normalizedForm,
                 diplomaticForm = diplomaticForm,
                 unresolvedTokens = unresolvedTokens,
-                fallbackSuggestion = fallbackSuggestion,
-                derivationKindLabel = derivationKindLabel,
-                unavailableExplanation = unavailableExplanation
+                fallbackSuggestion = fallbackSuggestion
             )
-            NotesSection(notes = notes)
+            val additionalNotes = notes.filterNot { note ->
+                note.removeSuffix(" for this phrase.").trimEnd('.') == unavailableExplanation?.trimEnd('.')
+            }
+            NotesSection(notes = additionalNotes)
             ProvenanceSection(provenance = provenance)
         }
     }
@@ -831,12 +662,10 @@ private fun TranslationStatusRow(
     derivationKindLabel: String
 ) {
     if (resolutionStatus != null || derivationKindLabel.isNotBlank()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("translation_status_row"),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().testTag("translation_status_row"),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 resolutionStatus?.let { status ->
@@ -881,17 +710,8 @@ private fun TranslationLayersSection(
     normalizedForm: String,
     diplomaticForm: String,
     unresolvedTokens: List<String>,
-    fallbackSuggestion: String?,
-    derivationKindLabel: String,
-    unavailableExplanation: String?
+    fallbackSuggestion: String?
 ) {
-    if (derivationKindLabel.isNotBlank()) {
-        TranslationLayerRow(
-            title = "Derivation",
-            body = derivationKindLabel
-        )
-    }
-
     if (normalizedForm.isNotBlank()) {
         TranslationLayerRow(
             title = "Normalized form",
@@ -913,13 +733,6 @@ private fun TranslationLayersSection(
         )
     }
 
-    unavailableExplanation?.let { explanation ->
-        TranslationLayerRow(
-            title = "Why unavailable",
-            body = explanation
-        )
-    }
-
     fallbackSuggestion?.let { suggestion ->
         TranslationLayerRow(
             title = "Suggested fallback",
@@ -934,66 +747,34 @@ private fun NotesSection(notes: List<String>) {
         return
     }
 
-    TranslationBulletSection(
-        title = "Notes",
-        items = notes
-    )
+    Column(Modifier.testTag("translation_notes_section"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TranslationSectionLabel("Notes")
+        notes.forEach { note ->
+            Text(note, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable
 private fun ProvenanceSection(provenance: List<TranslationProvenanceEntry>) {
-    if (provenance.isEmpty()) {
-        return
-    }
-
-    TranslationBulletSection(
-        title = "Why this output?",
-        items = provenance.map { entry ->
-            buildString {
-                append(entry.label)
-                append(" — ")
-                append(entry.role)
-                entry.referenceId?.let {
-                    append(" [")
-                    append(it)
-                    append(']')
-                }
-                entry.detail?.let {
-                    append(" (")
-                    append(it)
-                    append(')')
+    if (provenance.isEmpty()) return
+    Column(Modifier.testTag("translation_provenance_section"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider()
+        TranslationSectionLabel("Sources")
+        provenance.forEach { entry ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(entry.label, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    entry.role,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                entry.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                entry.referenceId?.let { id ->
+                    Text("Reference · $id", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-    )
-}
-
-@Composable
-private fun TranslationBulletSection(
-    title: String,
-    items: List<String>
-) {
-    Column(
-        modifier = Modifier.testTag(
-            when (title) {
-                "Why this output?" -> "translation_provenance_section"
-                "Notes" -> "translation_notes_section"
-                else -> "translation_bullet_section"
-            }
-        ),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        items.forEach { item ->
-            Text(
-                text = "\u2022 $item",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
         }
     }
 }
@@ -1021,32 +802,14 @@ private fun TranslationLayerRow(
 private fun TranslationWordByWordSection(
     wordPairs: List<WordTransliterationPair>,
     selectedScript: RunicScript,
-    selectedFont: String
+    selectedFont: String,
+    onOpenRune: (Long, RuneExample) -> Unit,
+    variant: YoungerFutharkVariant
 ) {
-    RunicInfoCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
-        modifier = Modifier.testTag("translation_word_breakdown")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Word by word",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            WordByWordBreakdown(
-                wordPairs = wordPairs,
-                selectedScript = selectedScript,
-                selectedFont = selectedFont,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+    WordByWordBreakdown(
+        wordPairs, selectedScript, selectedFont, onOpenRune,
+        Modifier.fillMaxWidth().testTag("translation_word_breakdown"), variant
+    )
 }
 
 @Composable
@@ -1055,15 +818,12 @@ private fun TranslationTokenBreakdownSection(
     selectedScript: RunicScript,
     selectedFont: String
 ) {
-    RunicInfoCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
-        modifier = Modifier.testTag("translation_token_breakdown")
-    ) {
+    Column(Modifier.fillMaxWidth().testTag("translation_token_breakdown")) {
+        HorizontalDivider()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -1149,9 +909,9 @@ private fun TranslationActionRow(
         }
 
         RunicActionButton(
-            label = if (hasInput) "Clear" else "Script",
+            label = if (hasInput) "Clear" else "Next script",
             modifier = Modifier
-                .weight(0.95f)
+                .weight(1.2f)
                 .testTag("translation_secondary_action"),
             enabled = true,
             onClick = if (hasInput) onClear else onCycleScript,
@@ -1159,9 +919,9 @@ private fun TranslationActionRow(
             textStyle = MaterialTheme.typography.titleMedium
         )
         RunicActionButton(
-            label = if (hasInput) "Save to library" else "Translate",
+            label = if (hasInput) "Save to library" else "Enter text",
             modifier = Modifier
-                .weight(2.05f)
+                .weight(1.8f)
                 .testTag("translation_save_action"),
             enabled = if (hasInput) canSave else true,
             onClick = if (hasInput) onSave else onFocusInput,
@@ -1176,7 +936,7 @@ private fun TranslationActionRow(
 private fun AccuracyContextLink(onClick: () -> Unit) {
     RunicArticleLinkCard(
         title = "Accuracy & context",
-        description = "Modern conventions, limitations, and historical notes",
+        description = "How spelling and historical evidence affect the result",
         onClick = onClick,
         modifier = Modifier.testTag("translation_accuracy_link"),
         titleColor = MaterialTheme.colorScheme.onSurface
@@ -1186,4 +946,12 @@ private fun AccuracyContextLink(onClick: () -> Unit) {
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("Runic transliteration", text))
+}
+
+@Composable
+private fun QuickSaveHint(visible: Boolean) {
+    if (visible) {
+        Text("Saving sets the author to Runatal. You can change it in Library.",
+            style = MaterialTheme.typography.bodyMedium)
+    }
 }

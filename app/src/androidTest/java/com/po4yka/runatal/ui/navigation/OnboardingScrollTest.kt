@@ -19,8 +19,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.ui.screens.onboarding.OnboardingScreen
+import com.po4yka.runatal.ui.screens.onboarding.OnboardingContent
 import com.po4yka.runatal.ui.theme.RunatalTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,27 +32,26 @@ class OnboardingScrollTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun shortWindowShowsTheNextHeadingAfterScrollingToCirth() {
+    fun shortWindowKeepsStartAvailableAfterScrollingToCirth() {
+        var completed = false
         composeRule.setContent {
             RunatalTheme(reducedMotion = true) {
                 var script by remember { mutableStateOf(RunicScript.ELDER_FUTHARK) }
                 Box(Modifier.height(310.dp)) {
-                    OnboardingScreen(
+                    OnboardingContent(
                         selectedScript = script,
                         onChooseStyle = { choice, _ -> script = choice },
-                        onComplete = {}
+                        onComplete = { completed = true },
+                        daily = null
                     )
                 }
             }
         }
 
-        composeRule.onNodeWithTag("onboarding_next_button").performClick()
-        composeRule.onNodeWithText("Choose Your Script").assertIsDisplayed()
+        composeRule.onNodeWithText("Choose a script").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("onboarding_cirth_card").performScrollTo().performClick().assertIsSelected()
-        composeRule.onNodeWithText("Choose Your Script").assertIsNotDisplayed()
-
-        composeRule.onNodeWithTag("onboarding_next_button").performClick()
-        composeRule.onNodeWithText("Your First Rune").assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding_finish_button").assertIsDisplayed()
+        composeRule.onNodeWithText("Choose a script").assertIsNotDisplayed()
+        composeRule.onNodeWithTag("onboarding_finish_button").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertTrue(completed) }
     }
 }

@@ -6,13 +6,11 @@ import androidx.annotation.DrawableRes
 import com.po4yka.runatal.R
 
 /**
- * Launcher icon variants aligned to the Figma icon palette.
+ * Launcher icons and their activity aliases.
  */
-@Suppress("LongParameterList")
 enum class AppIconVariant(
     val persistedValue: String,
     val title: String,
-    val subtitle: String,
     val aliasClassName: String,
     @param:DrawableRes val foregroundDrawableRes: Int,
     @param:ColorRes val backgroundColorRes: Int,
@@ -21,7 +19,6 @@ enum class AppIconVariant(
     STORM_SLATE(
         persistedValue = "storm_slate",
         title = "Storm Slate",
-        subtitle = "Default graphite icon from the main Figma board.",
         aliasClassName = "com.po4yka.runatal.launcher.StormSlateAlias",
         foregroundDrawableRes = R.drawable.ic_launcher_foreground_storm,
         backgroundColorRes = R.color.ic_launcher_bg_storm,
@@ -30,7 +27,6 @@ enum class AppIconVariant(
     DARK(
         persistedValue = "dark",
         title = "Dark",
-        subtitle = "Deeper night surface with the high-contrast rune mark.",
         aliasClassName = "com.po4yka.runatal.launcher.DarkAlias",
         foregroundDrawableRes = R.drawable.ic_launcher_foreground_dark,
         backgroundColorRes = R.color.ic_launcher_bg_dark,
@@ -39,7 +35,6 @@ enum class AppIconVariant(
     FJORD_BLUE(
         persistedValue = "fjord_blue",
         title = "Fjord Blue",
-        subtitle = "Cool blue-toned icon variant from the themed palette.",
         aliasClassName = "com.po4yka.runatal.launcher.FjordBlueAlias",
         foregroundDrawableRes = R.drawable.ic_launcher_foreground_fjord,
         backgroundColorRes = R.color.ic_launcher_bg_fjord,
@@ -48,7 +43,6 @@ enum class AppIconVariant(
     PINE_GREEN(
         persistedValue = "pine_green",
         title = "Pine Green",
-        subtitle = "Muted evergreen icon variant from the themed palette.",
         aliasClassName = "com.po4yka.runatal.launcher.PineGreenAlias",
         foregroundDrawableRes = R.drawable.ic_launcher_foreground_pine,
         backgroundColorRes = R.color.ic_launcher_bg_pine,
@@ -57,7 +51,6 @@ enum class AppIconVariant(
     WARM_STONE(
         persistedValue = "warm_stone",
         title = "Warm Stone",
-        subtitle = "Warm mineral variant with softer neutral contrast.",
         aliasClassName = "com.po4yka.runatal.launcher.WarmStoneAlias",
         foregroundDrawableRes = R.drawable.ic_launcher_foreground_warm,
         backgroundColorRes = R.color.ic_launcher_bg_warm,

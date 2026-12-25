@@ -1,80 +1,62 @@
 package com.po4yka.runatal.ui.screens.packs
 
-import com.po4yka.runatal.ui.util.CollectWhileResumed
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.po4yka.runatal.domain.model.QuotePackContentCatalog
 import com.po4yka.runatal.domain.model.QuotePack
-import com.po4yka.runatal.ui.components.RunicBadge
+import com.po4yka.runatal.domain.model.QuotePackContentCatalog
+import com.po4yka.runatal.ui.components.EmptyState
 import com.po4yka.runatal.ui.components.ErrorState
-import com.po4yka.runatal.ui.components.RunicChoiceChip
-import com.po4yka.runatal.ui.components.RunicGlyphBadge
-import com.po4yka.runatal.ui.components.RunicInfoCard
 import com.po4yka.runatal.ui.components.RunicSearchField
+import com.po4yka.runatal.ui.components.RunicText
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
 import com.po4yka.runatal.ui.components.SkeletonCard
 import com.po4yka.runatal.ui.components.rememberShimmerBrush
-import com.po4yka.runatal.ui.components.runicChoiceChipColors
-import com.po4yka.runatal.ui.theme.LocalReduceMotion
-import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 
 @Composable
 fun PacksScreen(
+    embedded: Boolean = false,
     onNavigateBack: () -> Unit = {},
     onNavigateToPackDetail: (Long) -> Unit = {},
     viewModel: PacksViewModel = hiltViewModel()
@@ -89,7 +71,7 @@ fun PacksScreen(
     }
 
     Scaffold(
-        topBar = { PacksTopBar(onNavigateBack = onNavigateBack) },
+        topBar = { if (!embedded) PacksTopBar(onNavigateBack = onNavigateBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
@@ -101,7 +83,7 @@ fun PacksScreen(
             )
 
             uiState.errorMessage != null -> ErrorState(
-                title = "Something Went Wrong",
+                title = "Cannot load packs",
                 description = uiState.errorMessage ?: "An unexpected error occurred.",
                 onRetry = viewModel::retry,
                 modifier = Modifier
@@ -111,6 +93,7 @@ fun PacksScreen(
             )
 
             else -> PacksContent(
+                embedded = embedded,
                 uiState = uiState,
                 onNavigateToPackDetail = onNavigateToPackDetail,
                 onToggleLibrary = viewModel::toggleLibrary,
@@ -131,12 +114,13 @@ private fun PacksTopBar(onNavigateBack: () -> Unit) {
                 onClick = onNavigateBack
             )
         },
-        titleContent = {}
+        titleContent = { Text("Packs", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
     )
 }
 
 @Composable
 private fun PacksContent(
+    embedded: Boolean,
     uiState: PacksUiState,
     onNavigateToPackDetail: (Long) -> Unit,
     onToggleLibrary: (QuotePack) -> Unit,
@@ -144,26 +128,25 @@ private fun PacksContent(
     modifier: Modifier = Modifier
 ) {
     if (uiState.packs.isEmpty()) {
-        PacksEmptyState(
-            query = uiState.searchQuery,
-            onQueryChange = onQueryChange,
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-        )
+        Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+            if (!embedded) PacksSearchBar(uiState.searchQuery, onQueryChange)
+            val searching = uiState.searchQuery.isNotBlank()
+            EmptyState(
+                Icons.Default.Search, if (searching) "No matching packs" else "No packs available",
+                if (searching) "Try a different title or source." else "You can still write your own quotes.",
+                primaryActionLabel = if (searching) "Clear search" else null,
+                onPrimaryAction = { onQueryChange("") }
+            )
+        }
         return
     }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = if (embedded) 0.dp else 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            PacksHeader()
-        }
-
-        item {
+        if (!embedded) item {
             PacksSearchBar(
                 query = uiState.searchQuery,
                 onQueryChange = onQueryChange
@@ -171,10 +154,7 @@ private fun PacksContent(
         }
 
         item {
-            PacksStats(
-                totalCount = uiState.totalCount,
-                libraryCount = uiState.libraryCount
-            )
+            PacksStats(uiState)
         }
 
         items(uiState.packs, key = { it.id }) { pack ->
@@ -188,35 +168,25 @@ private fun PacksContent(
 }
 
 @Composable
-private fun PacksHeader() {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = "Quote Packs",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = "Curated sets of runic wisdom",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
 private fun PacksSearchBar(query: String, onQueryChange: (String) -> Unit) {
     RunicSearchField(
         query = query,
         onQueryChange = onQueryChange,
-        placeholderText = "Search packs...",
+        placeholderText = "Search packs and quotes",
         leadingContentDescription = "Search packs"
     )
 }
 
 @Composable
-private fun PacksStats(totalCount: Int, libraryCount: Int) {
+private fun PacksStats(state: PacksUiState) {
+    val count = state.packs.size
+    val summary = when {
+        state.searchQuery.isBlank() -> "${state.totalCount} packs available · ${state.libraryCount} in library"
+        count == 1 -> "1 matching pack"
+        else -> "$count matching packs"
+    }
     Text(
-        text = "$totalCount packs available · $libraryCount in library",
+        text = summary,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -228,213 +198,36 @@ private fun PackListCard(
     onClick: () -> Unit,
     onToggleLibrary: () -> Unit
 ) {
-    val reducedMotion = LocalReduceMotion.current
-    val motion = RunicExpressiveTheme.motion
-    val coroutineScope = rememberCoroutineScope()
-    var launchArmed by remember(pack.id) { mutableStateOf(false) }
-    val cardScale by animateFloatAsState(
-        targetValue = if (launchArmed) 0.97f else 1f,
-        animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
-        } else {
-            spring(
-                dampingRatio = 0.82f,
-                stiffness = 640f
-            )
-        },
-        label = "packCardScale"
-    )
-    val badgeScale by animateFloatAsState(
-        targetValue = if (launchArmed) 1.12f else 1f,
-        animationSpec = tween(
-            durationMillis = motion.duration(reducedMotion, motion.shortDurationMillis),
-            easing = motion.emphasizedEasing
-        ),
-        label = "packCardBadgeScale"
-    )
-    val cardOffsetY by animateFloatAsState(
-        targetValue = if (launchArmed) -10f else 0f,
-        animationSpec = tween(
-            durationMillis = motion.duration(reducedMotion, motion.shortDurationMillis),
-            easing = motion.emphasizedEasing
-        ),
-        label = "packCardOffset"
-    )
-    val sourceLabel = QuotePackContentCatalog.sourceLabel(pack)
-
-    RunicInfoCard(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-                translationY = cardOffsetY
-            }
-            .semantics { contentDescription = "Pack: ${pack.name}" },
-        onClick = {
-            if (launchArmed) {
-                return@RunicInfoCard
-            }
-            if (reducedMotion) {
-                onClick()
-            } else {
-                coroutineScope.launch {
-                    launchArmed = true
-                    delay((motion.shortDurationMillis * 0.45f).toLong())
-                    onClick()
-                }
-            }
-        },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 15.dp)
-    ) {
+    val quotes = QuotePackContentCatalog.previewQuotes(pack)
+    val excerpt = quotes.firstOrNull { it.isHighlighted } ?: quotes.firstOrNull()
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            RunicGlyphBadge(
-                size = 42.dp,
-                shape = RoundedCornerShape(14.dp),
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier
-                    .graphicsLayer {
-                        scaleX = badgeScale
-                        scaleY = badgeScale
-                    }
-                    .semantics { contentDescription = "Pack rune: ${pack.coverRune}" }
-            ) {
-                Text(
-                    text = pack.coverRune,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = pack.name,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = pack.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RunicBadge(text = "${pack.quoteCount} quotes")
-                    Text(
-                        text = sourceLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RunicText(pack.coverRune, fontSize = 24.sp, overrideLineHeight = 36.sp,
+                        modifier = Modifier.clearAndSetSemantics { }, color = MaterialTheme.colorScheme.primary)
+                    Text(pack.name, style = MaterialTheme.typography.headlineSmall)
                 }
+                Text(excerpt?.let { "“${it.text}”" } ?: pack.description, style = MaterialTheme.typography.bodyLarge)
+                Text(QuotePackContentCatalog.sourceLabel(pack), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
-            PackLibraryPill(
-                isInLibrary = pack.isInLibrary,
-                onClick = onToggleLibrary
-            )
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-private fun PackLibraryPill(
-    isInLibrary: Boolean,
-    onClick: () -> Unit
-) {
-    RunicChoiceChip(
-        selected = isInLibrary,
-        onClick = onClick,
-        role = Role.Checkbox,
-        shape = RoundedCornerShape(12.dp),
-        colors = runicChoiceChipColors(
-            selected = isInLibrary,
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            unselectedContainerColor = MaterialTheme.colorScheme.surface,
-            selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedBorderColor = Color.Transparent,
-            unselectedBorderColor = MaterialTheme.colorScheme.outlineVariant
-        ),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
-    ) { contentColor ->
-        Icon(
-            imageVector = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = contentColor
-        )
-        Text(
-            text = if (isInLibrary) "Added" else "Add",
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor
-        )
-    }
-}
-
-@Composable
-private fun PacksEmptyState(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        PacksHeader()
-
-        PacksSearchBar(
-            query = query,
-            onQueryChange = onQueryChange
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            Text("${pack.quoteCount} quotes", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onToggleLibrary) {
+                Text(if (pack.isInLibrary) "Remove from library" else "Add to library")
+            }
         }
-
-        Text(
-            text = "No packs found",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Text(
-            text = if (query.isBlank()) {
-                "No packs are available right now."
-            } else {
-                "No packs match \"$query\". Try a different search or browse all packs."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp)
-        )
+        HorizontalDivider()
     }
 }
 

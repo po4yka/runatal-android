@@ -42,11 +42,11 @@ class ReadingSettingsUiTest {
         composeRule.setContent {
             RunatalTheme {
                 val settings = viewModel { SettingsViewModel(repository) }
-                SettingsScreen(viewModel = settings)
+                SettingsScreen(onNavigateBack = {}, viewModel = settings)
             }
         }
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("110% before Large Runes").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("110%").fetchSemanticsNodes().isNotEmpty()
         }
         val slider = composeRule.onNodeWithContentDescription("Rune size")
         slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
@@ -56,8 +56,8 @@ class ReadingSettingsUiTest {
             composeRule.onAllNodesWithText("Cannot save settings").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("OK").performClick()
-        composeRule.onNodeWithText("110% before Large Runes").assertExists()
-        composeRule.onNodeWithText("120% before Large Runes").assertDoesNotExist()
+        composeRule.onNodeWithText("110%").assertExists()
+        composeRule.onNodeWithText("120%").assertDoesNotExist()
         val range = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(1.1f, range.current, 0.001f)
     }

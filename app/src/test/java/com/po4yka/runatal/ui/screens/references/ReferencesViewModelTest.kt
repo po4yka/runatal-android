@@ -62,6 +62,22 @@ class ReferencesViewModelTest {
         ReferencesViewModel(repository).also { viewModels += it }
 
     @Test
+    fun `Cirth search follows the displayed spelling and retains user definitions`() = runTest {
+        val sign = cirth.copy(pronunciation = "p", meaning = "UCSUR glyph identity")
+        val custom = cirth.copy(id = 3L, meaning = "personal note")
+        every { repository.getRunesByScriptFlow("cirth") } returns flowOf(listOf(sign, custom))
+        val model = createViewModel()
+        model.selectTab(ScriptTab.CIRTH)
+        advanceUntilIdle()
+        assertThat(sign.readingMeaning).isEqualTo("Spelling · p")
+        assertThat(custom.readingMeaning).isEqualTo(custom.meaning)
+        model.updateSearchQuery("UCSUR")
+        assertThat(model.uiState.value.runes).isEmpty()
+        model.updateSearchQuery("personal")
+        assertThat(model.uiState.value.runes).containsExactly(custom)
+    }
+
+    @Test
     fun `canonical sections retain sequence and membership after alphabetical loading and filtering`() = runTest {
         val dao = mockk<RuneReferenceDao>()
         val source = RuneReferenceRepositoryImpl(dao)
@@ -87,7 +103,7 @@ class ReferencesViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
         assertThat(viewModel.uiState.value.isLoading).isFalse()
-        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Failed to load runes: disk full")
+        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Try reopening this alphabet.")
         assertThat(viewModel.uiState.value.runes).isEmpty()
         verify(exactly = 0) { repository.getRunesByScriptFlow(any()) }
         viewModel.retry()
@@ -105,7 +121,7 @@ class ReferencesViewModelTest {
             flowOf(listOf(elder))
         val viewModel = createViewModel()
         advanceUntilIdle()
-        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Failed to load runes: not ready")
+        assertThat(viewModel.uiState.value.errorMessage).isEqualTo("Try reopening this alphabet.")
         viewModel.retry()
         advanceUntilIdle()
         assertThat(viewModel.uiState.value.errorMessage).isNull()

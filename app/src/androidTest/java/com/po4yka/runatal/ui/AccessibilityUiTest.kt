@@ -35,11 +35,11 @@ class AccessibilityUiTest {
             composeRule.onAllNodesWithContentDescription("Share quote").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNode(headingNamed("Quote of the Day")).assert(isHeading())
+        composeRule.onNode(headingNamed("Runatal")).assert(isHeading())
         composeRule.onNodeWithTag("quote_word_by_word_toggle").assert(hasDefinedStateDescription())
 
         if (composeRule.onAllNodesWithContentDescription("Save quote").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Saved").assert(hasContentDescriptionValue("Save quote"))
+            composeRule.onNodeWithText("Save").assert(hasContentDescriptionValue("Save quote"))
         } else {
             composeRule.onNodeWithText("Saved").assert(hasContentDescriptionValue("Remove quote from saved"))
         }
@@ -49,16 +49,15 @@ class AccessibilityUiTest {
     fun settingsAndNotifications_exposeSwitchMetadata() {
         dismissOnboardingIfNeeded(composeRule)
 
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodes(headingNamed("Settings")).fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNode(headingNamed("Settings")).assert(isHeading())
-        composeRule.onNodeWithTag("tab_settings")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-        composeRule.onNodeWithTag("tab_today")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        composeRule.onNodeWithTag("tab_today").assertDoesNotExist()
+        composeRule.onNodeWithTag("tab_settings").assertDoesNotExist()
         composeRule.onNodeWithText("Large Runes")
             .assert(hasRole(Role.Switch))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
@@ -70,7 +69,7 @@ class AccessibilityUiTest {
         }
 
         composeRule.onAllNodesWithText("Notifications").assertCountEquals(1).assertAll(isHeading())
-        composeRule.onNodeWithText("Notification requests").assert(isHeading())
+        composeRule.onNodeWithText("Reminders").assert(isHeading())
         composeRule.onNodeWithText("Daily Quote Alert")
             .assert(hasRole(Role.Switch))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
@@ -81,14 +80,15 @@ class AccessibilityUiTest {
     fun translationScreen_exposesLabeledInputAndReadableOutput() {
         dismissOnboardingIfNeeded(composeRule)
 
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
-        composeRule.onNodeWithText("Translation").performScrollTo().performClick()
+        composeRule.onNodeWithText("Rune tools").performScrollTo().performClick()
 
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodes(headingNamed("Translate")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(headingNamed("Rune tools")).fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNode(headingNamed("Translate")).assert(isHeading())
+        composeRule.onNode(headingNamed("Rune tools")).assert(isHeading())
         composeRule.onNodeWithTag("translation_input_text")
             .assert(hasContentDescriptionValue("English text input"))
         composeRule.onNodeWithTag("translation_input_text").performTextInput("rune stone")
@@ -104,13 +104,12 @@ class AccessibilityUiTest {
         dismissOnboardingIfNeeded(composeRule)
 
         composeRule.onNodeWithTag("tab_create").performClick()
-        composeRule.onNodeWithText("New custom quote").performClick()
 
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodes(headingNamed("Create Quote")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(headingNamed("Write")).fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNode(headingNamed("Create Quote")).assert(isHeading())
+        composeRule.onNode(headingNamed("Write")).assert(isHeading())
         composeRule.onNodeWithTag("add_edit_quote_text").assert(hasContentDescriptionValue("Quote"))
         composeRule.onNodeWithTag("add_edit_author_text").assert(hasContentDescriptionValue("Author"))
     }

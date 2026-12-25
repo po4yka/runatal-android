@@ -95,6 +95,21 @@ class TranslationViewModelTest {
     }
 
     @Test
+    fun `a local script does not change Today or follow a later font update`() = runTest {
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.selectScript(RunicScript.CIRTH)
+            advanceUntilIdle()
+            assertThat(preferencesFlow.value.selectedScript).isEqualTo(RunicScript.ELDER_FUTHARK)
+            preferencesFlow.value = preferencesFlow.value.copy(selectedFont = "noto")
+            advanceUntilIdle()
+            assertThat(viewModel.uiState.value.selectedScript).isEqualTo(RunicScript.CIRTH)
+            assertThat(viewModel.uiState.value.selectedFont).isEqualTo("noto")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `disabled translation ignores a restored mode and new requests`() = runTest {
         val handle = SavedStateHandle(mapOf("translation.mode" to TranslationMode.TRANSLATE.name))
         val disabled = TranslationViewModel(
@@ -812,6 +827,7 @@ class TranslationViewModelTest {
     fun `unknown saved enum names keep the draft and use supported defaults`() = runTest {
         val handle = SavedStateHandle(mapOf(
             "translation.input" to "night",
+            "translation.script" to "removed",
             "translation.mode" to "removed",
             "translation.fidelity" to "removed",
             "translation.variant" to "removed"
@@ -831,13 +847,12 @@ class TranslationViewModelTest {
     }
 
     @Test
-    fun `storage failure reports an unsaved script without losing the translation draft`() = runTest {
+    fun `local script selection preserves the draft without writing the global preference`() = runTest {
         coEvery { userPreferencesManager.updateSelectedScript(any()) } throws java.io.IOException("disk")
         viewModel.updateInputText("night")
-        viewModel.events.test {
-            viewModel.selectScript(RunicScript.CIRTH)
-            assertThat(awaitItem()).isEqualTo(TranslationEvent.ShowMessage("Could not save the default script"))
-        }
+        viewModel.selectScript(RunicScript.CIRTH)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { userPreferencesManager.updateSelectedScript(any()) }
         assertThat(viewModel.inputText.value).isEqualTo("night")
     }
 }

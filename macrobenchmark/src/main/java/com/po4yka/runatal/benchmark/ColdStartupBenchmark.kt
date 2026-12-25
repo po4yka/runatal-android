@@ -25,12 +25,10 @@ class ColdStartupBenchmark {
             setupBlock = {
                 if (!initialized) {
                     startActivityAndWait()
-                    val first = onElement { text?.toString() in setOf("Get Started", "Quote of the Day") }
-                    if (first.text == "Get Started") {
+                    val first = onElement { text?.toString() in setOf("Start reading", "Today") }
+                    if (first.text == "Start reading") {
                         first.click()
-                        onElement { text?.toString() == "Continue" }.click()
-                        onElement { text?.toString() == "Enter Runatal" }.click()
-                        onElement { text?.toString() == "Quote of the Day" }
+                        onElement { text?.toString() == "Today" }
                     }
                     initialized = true
                 }
@@ -38,7 +36,7 @@ class ColdStartupBenchmark {
             }
         ) {
             startActivityAndWait()
-            onElement { text?.toString() == "Quote of the Day" }
+            onElement { text?.toString() == "Today" }
         }
     }
 }
