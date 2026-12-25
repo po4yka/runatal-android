@@ -24,6 +24,12 @@ class CirthTransliteratorTest {
         assertThat(transliterator.scriptName).isEqualTo("Cirth (Angerthas)")
     }
 
+    @Test
+    fun `long input preserves digraphs expansions and unmapped characters`() {
+        val output = transliterator.transliterate("ThX😀!".repeat(20_000))
+        assertThat(output).isEqualTo("\uE089\uE091\uE0A1😀!".repeat(20_000))
+    }
+
     // ==================== Individual Cirth Mappings ====================
 
     @Test

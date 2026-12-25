@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.model.Quote
+import com.po4yka.runatal.domain.model.QuoteInputPolicy
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
 import com.po4yka.runatal.domain.usecase.addeditquote.AddEditQuoteEditorInteractors
@@ -16,6 +17,7 @@ import com.po4yka.runatal.domain.usecase.addeditquote.LoadEditableQuoteUseCase
 import com.po4yka.runatal.domain.usecase.addeditquote.QuotePreviewSet
 import com.po4yka.runatal.domain.usecase.addeditquote.SaveEditableQuoteRequest
 import com.po4yka.runatal.domain.usecase.addeditquote.SaveEditableQuoteUseCase
+import com.po4yka.runatal.util.takeUtf16Budget
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -77,8 +79,8 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
 
     private val _uiState = MutableStateFlow(
         AddEditQuoteUiState(
-            textLatin = savedStateHandle[DRAFT_TEXT] ?: "",
-            author = savedStateHandle[DRAFT_AUTHOR] ?: "",
+            textLatin = restoreDraft(DRAFT_TEXT, QuoteInputPolicy.MAX_QUOTE_LENGTH),
+            author = restoreDraft(DRAFT_AUTHOR, QuoteInputPolicy.MAX_AUTHOR_LENGTH),
             showConfirmation = savedStateHandle[SAVED_CONFIRMATION] ?: false
         )
     )
@@ -96,6 +98,7 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
     /** Constants for validation limits. */
     companion object {
         private const val TAG = "AddEditQuoteViewModel"
+        private const val OVERFLOW_UNITS = 2
         private const val DRAFT_TEXT = "editor.text"
         private const val DRAFT_AUTHOR = "editor.author"
         private const val SAVED_QUOTE_ID = "editor.quoteId"
@@ -183,14 +186,23 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
         initializeQuoteIfNeeded(quoteId)
     }
 
+    private fun restoreDraft(key: String, limit: Int): String {
+        val raw = savedStateHandle.get<String>(key) ?: return ""
+        return raw.limitDraft(limit).also { savedStateHandle[key] = it }
+    }
+
+    // Keep a complete overflow character so validation cannot accept a truncated paste.
+    private fun String.limitDraft(limit: Int): String = takeUtf16Budget(limit + OVERFLOW_UNITS)
+
     /**
      * Updates the Latin text and regenerates runic previews.
      */
     fun updateTextLatin(text: String) {
         if (!_uiState.value.isEditable) return
-        savedStateHandle[DRAFT_TEXT] = text
-        _uiState.update { it.copy(textLatin = text) }
-        updateRunicPreviews(text)
+        val bounded = text.limitDraft(QuoteInputPolicy.MAX_QUOTE_LENGTH)
+        savedStateHandle[DRAFT_TEXT] = bounded
+        _uiState.update { it.copy(textLatin = bounded) }
+        updateRunicPreviews(bounded)
         recomputeDerivedState()
     }
 
@@ -199,8 +211,9 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
      */
     fun updateAuthor(author: String) {
         if (!_uiState.value.isEditable) return
-        savedStateHandle[DRAFT_AUTHOR] = author
-        _uiState.update { it.copy(author = author) }
+        val bounded = author.limitDraft(QuoteInputPolicy.MAX_AUTHOR_LENGTH)
+        savedStateHandle[DRAFT_AUTHOR] = bounded
+        _uiState.update { it.copy(author = bounded) }
         recomputeDerivedState()
     }
 

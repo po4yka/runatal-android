@@ -662,6 +662,32 @@ class AddEditQuoteViewModelTest {
         coVerify(exactly = 0) { quoteRepository.saveUserQuote(any()) }
     }
 
+    @Test
+    fun `large pastes and restored drafts remain bounded and invalid until corrected`() = runTest {
+        val suffix = "😀".repeat(100_000)
+        val text = "a".repeat(281)
+        val author = "b".repeat(61)
+        val handle = SavedStateHandle(mapOf("editor.text" to text + suffix, "editor.author" to author + suffix))
+        viewModel = AddEditQuoteViewModel(
+            quoteRepository, userPreferencesManager, transliterationFactory, 0L, handle
+        )
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.textLatin).isEqualTo(text)
+        assertThat(viewModel.uiState.value.author).isEqualTo(author)
+        assertThat(handle.get<String>("editor.text")).isEqualTo(text)
+        assertThat(handle.get<String>("editor.author")).isEqualTo(author)
+
+        viewModel.updateTextLatin(suffix)
+        viewModel.updateAuthor(suffix)
+        assertThat(handle.get<String>("editor.text")).isEqualTo("😀".repeat(141))
+        assertThat(handle.get<String>("editor.author")).isEqualTo("😀".repeat(31))
+        assertThat(viewModel.uiState.value.runicCirthPreview).isEqualTo("😀".repeat(141))
+        assertThat(viewModel.uiState.value.canSave).isFalse()
+        viewModel.updateTextLatin("😀".repeat(140))
+        viewModel.updateAuthor("😀".repeat(30))
+        assertThat(viewModel.uiState.value.canSave).isTrue()
+    }
+
     // ==================== Save Quote Tests - New Quote ====================
 
     @Test

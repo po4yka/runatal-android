@@ -52,20 +52,21 @@ object CirthAlphabet {
 
     /** Transcribes modern Latin spelling into the documented Cirth glyph repertoire. */
     fun transliterate(text: String): String {
-        var remaining = text.lowercase(Locale.ROOT)
+        val source = text.lowercase(Locale.ROOT)
+        var offset = 0
         return buildString {
-            while (remaining.isNotEmpty()) {
-                val sequence = sequences.keys.firstOrNull { remaining.startsWith(it) }
+            while (offset < source.length) {
+                val sequence = sequences.keys.firstOrNull { source.startsWith(it, offset) }
                 if (sequence != null) {
                     append(sequences.getValue(sequence))
-                    remaining = remaining.drop(sequence.length)
+                    offset += sequence.length
                 } else {
-                    val character = remaining.first().toString()
+                    val character = source[offset].toString()
                     append(
                         if (character == "x") letters.getValue("k") + letters.getValue("s")
                         else letters[character] ?: character
                     )
-                    remaining = remaining.drop(1)
+                    offset++
                 }
             }
         }
