@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.profile
 
+import com.po4yka.runatal.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,9 @@ fun ProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val invitation = androidx.compose.ui.res.pluralStringResource(
+        R.plurals.share_streak, state.streakDays, state.streakDays
+    )
     val shareManager = rememberQuoteShareManager()
     ProfileContent(
         state = state,
@@ -52,7 +56,7 @@ fun ProfileScreen(
         onNavigateToSavedRunes = onNavigateToSavedRunes,
         onShare = {
             val shared = shareManager.shareQuoteText(
-                "I read runes with Runatal. Reading streak: ${state.streakDays} days. " +
+                invitation + " " +
                     "https://github.com/po4yka/runatal-android",
                 "Runatal"
             )

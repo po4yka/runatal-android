@@ -63,6 +63,7 @@ android {
             matchingFallbacks += "release"
         }
         debug {
+            isPseudoLocalesEnabled = true
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             enableUnitTestCoverage = true

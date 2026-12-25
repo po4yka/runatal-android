@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import com.po4yka.runatal.R
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -45,13 +47,13 @@ internal fun ReadingSettings(
     ReadingControls(preferences, writeFailed, onFontChange, onSizeChange)
 
     val display = WidgetDisplayMode.fromPersistedValue(preferences.widgetDisplayMode)
-    SettingSection(title = "Widget content") {
+    SettingSection(title = stringResource(R.string.ui_widget_content)) {
         WidgetDisplayMode.entries.forEach { mode ->
             PreferenceChoice(mode.displayName, display == mode, mode.subtitle) { onDisplayChange(mode) }
         }
     }
     val update = WidgetUpdateMode.fromPersistedValue(preferences.widgetUpdateMode)
-    SettingSection(title = "Widget updates") {
+    SettingSection(title = stringResource(R.string.ui_widget_updates)) {
         WidgetUpdateMode.entries.forEach { mode ->
             PreferenceChoice(mode.displayName, update == mode, mode.subtitle) { onUpdateChange(mode) }
         }
@@ -79,7 +81,8 @@ internal fun ReadingControls(
     } else {
         percent
     }
-    SettingSection(title = "Rune size", subtitle = size) {
+    val sizeLabel = stringResource(R.string.rune_size)
+    SettingSection(title = sizeLabel, subtitle = size) {
         CompositionLocalProvider(LocalRunicFontScale provides scale) {
             val word = sample?.split(" ")?.firstOrNull { it.length in 3..8 }
                 ?: sample?.take(6)?.trim()?.ifEmpty { null }
@@ -96,10 +99,11 @@ internal fun ReadingControls(
             onValueChangeFinished = { onSizeChange(scaleState.value) },
             modifier = Modifier
                 .padding(horizontal = RunicExpressiveTheme.spacing.comfortable)
-                .semantics { contentDescription = "Rune size" }
+                .semantics { contentDescription = sizeLabel }
         )
     }
-    SettingSection(title = "Futhark font", subtitle = "Cirth uses its own font.") {
+    SettingSection(title = stringResource(R.string.ui_futhark_font),
+        subtitle = stringResource(R.string.ui_cirth_uses_its_own_font)) {
         futharkFonts.forEach { (key, name) ->
             SettingItem(
                 title = name, selected = preferences.selectedFont == key,

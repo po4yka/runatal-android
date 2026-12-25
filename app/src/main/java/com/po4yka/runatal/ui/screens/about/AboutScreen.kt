@@ -199,6 +199,10 @@ private val LICENSES = listOf(
         description = "Google's design system for Android",
         license = "Apache-2.0"
     ),
+    LicenseEntry(name = "Roboto Flex", description = "Interface text", license = "OFL-1.1"),
+    LicenseEntry(name = "BabelStone Runic", description = "Futhark glyphs", license = "OFL-1.1"),
+    LicenseEntry(name = "BabelStone Runic Ruled", description = "Ruled Futhark glyphs", license = "OFL-1.1"),
+    LicenseEntry(name = "Fairfax HD Cirth", description = "Cirth glyphs", license = "OFL-1.1"),
     LicenseEntry(
         name = "Noto Sans Runic",
         version = "2.002",

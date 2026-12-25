@@ -249,7 +249,9 @@ private fun EditorContent(
             )
 
             if (onOpenTools != null) {
-                TextButton(onClick = { onOpenTools(uiState.textLatin, uiState.author) }) { Text("Rune tools") }
+                TextButton(onClick = { onOpenTools(uiState.textLatin, uiState.author) }) {
+                    Text(stringResource(R.string.ui_rune_tools))
+                }
             }
 
             if (uiState.isEditing) {
@@ -520,7 +522,7 @@ private fun ConfirmationContent(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        ReadingLabel("Saved to your library")
+        ReadingLabel(stringResource(R.string.ui_saved_to_your_library))
         HorizontalDivider()
         if (uiState.selectedPreview.isNotEmpty()) {
             RunicText(uiState.selectedPreview, script = uiState.selectedScript, font = uiState.selectedFont,
@@ -529,7 +531,7 @@ private fun ConfirmationContent(
         Text(uiState.textLatin, style = MaterialTheme.typography.headlineSmall)
         Text(uiState.author, style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onViewInLibrary, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
-            Text("View in Library")
+            Text(stringResource(R.string.ui_view_in_library))
         }
         TextButton(onClick = onCreateAnother) { Text("Write another quote") }
     }

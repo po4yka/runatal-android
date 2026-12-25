@@ -2,6 +2,8 @@
 
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.ui.res.stringResource
+import com.po4yka.runatal.R
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -175,9 +177,7 @@ fun NavGraph(
                 },
                 entryProvider = navEntryProvider(
                     draft = draft,
-                    reveal = reveal,
-                    showingPacks = showingPacks,
-                    onShowPacks = { showingPacks = it },
+                    library = LibraryNavigation(reveal, showingPacks) { showingPacks = it },
                     backStack = backStack,
                     selectedScript = selectedScript,
                     onSelectOnboardingStyle = onSelectOnboardingStyle,
@@ -236,7 +236,8 @@ private fun Destination(
             color = if (active) ink else Color.Transparent
         )
         Icon(item.icon, null, Modifier.size(22.dp), tint = ink)
-        Text(item.label, style = MaterialTheme.typography.labelMedium, color = ink, textAlign = TextAlign.Center)
+        Text(stringResource(item.label),
+            style = MaterialTheme.typography.labelMedium, color = ink, textAlign = TextAlign.Center)
     }
 }
 
@@ -255,30 +256,35 @@ internal fun MutableList<NavKey>.pushDetail(route: NavKey) {
 }
 
 private val destinations = listOf(
-    TopLevelDestination("Today", Icons.AutoMirrored.Filled.MenuBook, QuoteRoute, "tab_today"),
-    TopLevelDestination("Library", Icons.AutoMirrored.Filled.LibraryBooks, QuoteListRoute, "tab_library"),
-    TopLevelDestination("Write", Icons.Default.Edit, CreateRoute, "tab_create"),
-    TopLevelDestination("Runes", Icons.Default.GridView, ReferencesRoute, "tab_runes")
+    TopLevelDestination(R.string.nav_today, Icons.AutoMirrored.Filled.MenuBook, QuoteRoute, "tab_today"),
+    TopLevelDestination(R.string.nav_library, Icons.AutoMirrored.Filled.LibraryBooks, QuoteListRoute, "tab_library"),
+    TopLevelDestination(R.string.nav_write, Icons.Default.Edit, CreateRoute, "tab_create"),
+    TopLevelDestination(R.string.nav_runes, Icons.Default.GridView, ReferencesRoute, "tab_runes")
 )
 
 private data class TopLevelDestination(
-    val label: String,
+    @androidx.annotation.StringRes val label: Int,
     val icon: ImageVector,
     val route: NavKey,
     val testTag: String
 )
 
+private data class LibraryNavigation(
+    val reveal: MutableState<QuoteFilter?>,
+    val showingPacks: Boolean,
+    val onShowPacks: (Boolean) -> Unit
+)
+
 @Composable
 private fun navEntryProvider(
     draft: MutableState<ArrayList<String>?>,
-    reveal: MutableState<QuoteFilter?>,
-    showingPacks: Boolean,
-    onShowPacks: (Boolean) -> Unit,
+    library: LibraryNavigation,
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) = entryProvider<NavKey> {
+    val (reveal, showingPacks, onShowPacks) = library
     OnboardingEntries(selectedScript, onSelectOnboardingStyle, onCompleteOnboarding)
     val viewLibrary = {
         while (backStack.isNotEmpty() && !backStack.last().isRoot()) backStack.removeLastOrNull()
@@ -390,6 +396,28 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
 }
 
 @Composable
+private fun EntryProviderScope<NavKey>.TranslationEntries(
+    backStack: MutableList<NavKey>,
+    draft: MutableState<ArrayList<String>?>
+) {
+    entry<TranslationRoute> {
+        TranslationScreen(
+            draftText = draft.value?.firstOrNull().orEmpty(),
+            draftAuthor = draft.value?.lastOrNull().orEmpty(),
+            onOpenRune = { id, example -> backStack.pushDetail(RuneDetailRoute(id, example)) },
+            onNavigateBack = { backStack.popDetail(TranslationRoute) },
+            onNavigateToAccuracyContext = { backStack.pushDetail(TranslationAccuracyRoute) }
+        )
+    }
+    entry<TranslationAccuracyRoute> {
+        TranslationAccuracyScreen(
+            onNavigateBack = { backStack.popDetail(TranslationAccuracyRoute) },
+            onNavigateToReferences = { backStack.pushDetail(ReferenceLookupRoute) }
+        )
+    }
+}
+
+@Composable
 private fun EntryProviderScope<NavKey>.DetailEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
@@ -453,21 +481,7 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
             onNavigateBack = { backStack.popDetail(route) }
         )
     }
-    entry<TranslationRoute> {
-        TranslationScreen(
-            draftText = draft.value?.firstOrNull().orEmpty(),
-            draftAuthor = draft.value?.lastOrNull().orEmpty(),
-            onOpenRune = { id, example -> backStack.pushDetail(RuneDetailRoute(id, example)) },
-            onNavigateBack = { backStack.popDetail(TranslationRoute) },
-            onNavigateToAccuracyContext = { backStack.pushDetail(TranslationAccuracyRoute) }
-        )
-    }
-    entry<TranslationAccuracyRoute> {
-        TranslationAccuracyScreen(
-            onNavigateBack = { backStack.popDetail(TranslationAccuracyRoute) },
-            onNavigateToReferences = { backStack.pushDetail(ReferenceLookupRoute) }
-        )
-    }
+    TranslationEntries(backStack, draft)
     entry<ReadingHistoryRoute> {
         ReadingHistoryScreen(
             onNavigateBack = { backStack.popDetail(ReadingHistoryRoute) },

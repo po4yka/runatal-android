@@ -127,29 +127,7 @@ internal fun QuoteListScreen(
     var deleteCandidate by remember { mutableStateOf<Quote?>(null) }
     var bottomSheetQuote by remember { mutableStateOf<QuoteListItemUiModel?>(null) }
 
-    CollectWhileResumed(viewModel.events) { event ->
-        when (event) {
-            is QuoteListEvent.ShowMessage -> {
-                snackbarHostState.showSnackbar(event.message)
-                viewModel.snackbarHandled(event)
-            }
-            is QuoteListEvent.QuoteMoved -> {
-                if (!viewModel.canUndo(event.change)) {
-                    viewModel.snackbarHandled(event)
-                    return@CollectWhileResumed
-                }
-                val result = snackbarHostState.showSnackbar(
-                    message = event.change.state.moveMessage(),
-                    actionLabel = "Undo",
-                    duration = SnackbarDuration.Short
-                )
-                if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {
-                    haptics.lightToggle()
-                    viewModel.undoQuoteMove(event.change)
-                }
-            }
-        }
-    }
+    LibraryMessages(viewModel, snackbarHostState)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -163,9 +141,11 @@ internal fun QuoteListScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (!compactSearch) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Library", Modifier.weight(1f).semantics { heading() },
+                Text(stringResource(R.string.nav_library), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.displaySmall)
-                IconButton(onClick = onNavigateToArchive) { Icon(Icons.Default.Archive, "Open archive") }
+                IconButton(onClick = onNavigateToArchive) {
+                    Icon(Icons.Default.Archive, stringResource(R.string.ui_open_archive))
+                }
             }
 
             LibrarySearch(packs, uiState.searchQuery, viewModel::updateSearchQuery)
@@ -274,6 +254,34 @@ internal fun QuoteListScreen(
 }
 
 @Composable
+private fun LibraryMessages(viewModel: QuoteListViewModel, snackbarHostState: SnackbarHostState) {
+    val haptics = rememberHapticFeedback()
+    CollectWhileResumed(viewModel.events) { event ->
+        when (event) {
+            is QuoteListEvent.ShowMessage -> {
+                snackbarHostState.showSnackbar(event.message)
+                viewModel.snackbarHandled(event)
+            }
+            is QuoteListEvent.QuoteMoved -> {
+                if (!viewModel.canUndo(event.change)) {
+                    viewModel.snackbarHandled(event)
+                    return@CollectWhileResumed
+                }
+                val result = snackbarHostState.showSnackbar(
+                    message = event.change.state.moveMessage(),
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short
+                )
+                if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {
+                    haptics.lightToggle()
+                    viewModel.undoQuoteMove(event.change)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LibrarySearch(packs: PacksViewModel?, query: String, onQueryChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
     if (packs != null) {
@@ -284,12 +292,14 @@ private fun LibrarySearch(packs: PacksViewModel?, query: String, onQueryChange: 
         }
         RunicSearchField(
             query = packState.searchQuery, onQueryChange = packs::updateSearchQuery,
-            placeholderText = "Search packs and quotes", leadingContentDescription = "Search packs"
+            placeholderText = stringResource(R.string.ui_search_packs_and_quotes),
+                leadingContentDescription = stringResource(R.string.ui_search_packs)
         )
     } else {
         RunicSearchField(
             query = query, onQueryChange = onQueryChange,
-            placeholderText = "Search quotes or authors", leadingContentDescription = "Search quotes"
+            placeholderText = stringResource(R.string.ui_search_quotes_or_authors),
+                leadingContentDescription = stringResource(R.string.ui_search_quotes)
         )
     }
 }

@@ -104,7 +104,7 @@ fun PackDetailScreen(
                 )
 
                 is PackDetailUiState.Error -> ErrorState(
-                    title = "Cannot open pack",
+                    title = stringResource(R.string.ui_cannot_open_pack),
                     description = state.message,
                     onRetry = viewModel::retry,
                     modifier = Modifier
@@ -164,7 +164,7 @@ private fun PackDetailContent(
 
         item {
             Text(
-                text = "Quotes in this pack",
+                text = stringResource(R.string.ui_quotes_in_this_pack),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -189,7 +189,9 @@ private fun PackHeroCard(
         Text(pack.description)
         Text("$sourceLabel · ${packCountLabel(pack)} · $readTimeLabel", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onToggleLibrary, shape = MaterialTheme.shapes.small) {
-            Text(if (pack.isInLibrary) "Remove from library" else "Add to library")
+            Text(stringResource(
+                if (pack.isInLibrary) R.string.ui_remove_from_library else R.string.ui_add_to_library
+            ))
         }
         HorizontalDivider()
     }

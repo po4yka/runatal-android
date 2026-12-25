@@ -62,9 +62,12 @@ internal fun NotificationSettingsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             RunicTopBar(navigationIcon = {
-                IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to settings") }
+                IconButton(onClick = onNavigateBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back_to_settings))
+                }
             }) {
-                Text("Notifications", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.ui_notifications), Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge)
             }
         }
     ) { paddingValues ->
@@ -85,12 +88,12 @@ internal fun NotificationSettingsScreen(
             state.deliveryNotice?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             if (!state.permissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Button(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                    Text("Allow Notifications")
+                    Text(stringResource(R.string.ui_allow_notifications))
                 }
             }
             SettingItem(
-                title = "Android notification settings",
-                subtitle = "Manage permission and individual notification channels",
+                title = stringResource(R.string.ui_android_notification_settings),
+                subtitle = stringResource(R.string.ui_manage_permission_and_individual_notification_channels),
                 onClick = {
                     settingsUnavailable = try {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -105,12 +108,12 @@ internal fun NotificationSettingsScreen(
             )
 
             if (settingsUnavailable) {
-                Text("Open Settings, then Apps, Runatal, Notifications.")
+                Text(stringResource(R.string.ui_open_settings_then_apps_runatal_notifications))
             }
 
-            SettingSection(title = "Reminders") {
+            SettingSection(title = stringResource(R.string.ui_reminders)) {
                 NotificationToggleItem(
-                    title = "Daily Quote Alert",
+                    title = stringResource(R.string.ui_daily_quote_alert),
                     subtitle = state.reminderText(
                         "Remind me to read today’s quote.", state.dailyQuote, state.dailyAllowed
                     ),
@@ -118,7 +121,7 @@ internal fun NotificationSettingsScreen(
                     onCheckedChange = viewModel::updateDailyQuote
                 )
                 NotificationToggleItem(
-                    title = "Streak Reminders",
+                    title = stringResource(R.string.ui_streak_reminders),
                     subtitle = state.reminderText(
                         "Remind me when my reading streak is at risk.", state.streak, state.streakAllowed
                     ),

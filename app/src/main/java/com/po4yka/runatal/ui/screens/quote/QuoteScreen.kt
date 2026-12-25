@@ -122,12 +122,13 @@ internal fun QuoteScreen(
             QuoteUiState.Loading -> ReadingSkeleton()
             QuoteUiState.Empty -> EmptyState(
                 icon = Icons.AutoMirrored.Filled.MenuBook,
-                title = "No quotes to read",
-                description = "Add a collection or restore a quote from the archive.",
-                primaryActionLabel = "Open Library", onPrimaryAction = onBrowseLibrary
+                title = stringResource(R.string.ui_no_quotes_to_read),
+                description = stringResource(R.string.ui_add_a_collection_or_restore_a_quote_from_the_archive),
+                primaryActionLabel = stringResource(R.string.ui_open_library), onPrimaryAction = onBrowseLibrary
             )
             is QuoteUiState.Error -> ErrorState(
-                title = "Could not load the quote", description = state.message, onRetry = viewModel::refreshQuote
+                title = stringResource(R.string.ui_could_not_load_the_quote),
+                    description = state.message, onRetry = viewModel::refreshQuote
             )
             is QuoteUiState.Success -> key(state.quote.id) {
                 TodayPage(state, calendarDay, viewModel, onNavigateToShare, onOpenRune, onRead, onNavigateToHistory)
@@ -153,7 +154,7 @@ private fun RecentReadings(
     onHistory: () -> Unit
 ) {
     Column(Modifier.padding(horizontal = 22.dp, vertical = 28.dp)) {
-        if (state.recentQuotes.isNotEmpty()) ReadingLabel("Recent quotes")
+        if (state.recentQuotes.isNotEmpty()) ReadingLabel(stringResource(R.string.ui_recent_quotes))
         state.recentQuotes.forEach { item ->
             Column(
                 Modifier.fillMaxWidth().clickable { onRead(item.quote.id, state.selectedScript) }
@@ -170,7 +171,7 @@ private fun RecentReadings(
             }
             HorizontalDivider()
         }
-        TextButton(onClick = onHistory) { Text("View full quote history") }
+        TextButton(onClick = onHistory) { Text(stringResource(R.string.ui_view_full_quote_history)) }
     }
 }
 
@@ -198,17 +199,20 @@ internal fun QuoteReader(
     ReadingFrame(viewModel.bookmarkMessages) {
         RunicTopBar(navigationIcon = {
             IconButton(onClick = { if (studying) words = false else onBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
             }
-        }) { Text("Read", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
+        }) { Text(stringResource(R.string.ui_read), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge) }
         when (val value = state) {
             ShareUiState.Loading -> ReadingSkeleton()
             is ShareUiState.Error -> ErrorState(
-                title = "Cannot open quote", description = value.message, onRetry = viewModel::retry
+                title = stringResource(R.string.ui_cannot_open_quote),
+                    description = value.message, onRetry = viewModel::retry
             )
             is ShareUiState.Success -> Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 ReadingPage(
-                    value.content, "Quote", value.showOriginal, words, { words = !words }, viewModel::selectScript,
+                    value.content, stringResource(R.string.ui_quote), value.showOriginal, words,
+                        { words = !words }, viewModel::selectScript,
                     viewModel::toggleSaved, { onShare(value.content.script) }, onOpenRune
                 )
             }
@@ -246,7 +250,7 @@ private fun TodayPage(
         Column(Modifier.verticalScroll(rememberScrollState())) {
             if (drawPrint && !state.quote.isUserCreated && !state.random) LakeIllustration()
             ReadingPage(
-                content, if (state.random) "Another quote" else today,
+                content, if (state.random) stringResource(R.string.ui_another_quote) else today,
                 state.showTransliteration, state.wordByWordEnabled,
                 viewModel::toggleWordByWordMode, viewModel::updateSelectedScript,
                 viewModel::toggleFavorite, { onNavigateToShare(content.quote.id, content.script) },
