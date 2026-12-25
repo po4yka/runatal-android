@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.widget
 
+import com.po4yka.runatal.util.retryStorageFailures
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -67,7 +68,9 @@ class WidgetSyncManager internal constructor(
     /** Keep active selections. The loader checks each rendered snapshot against the current quote. */
     fun observeLibrary(context: Context, quotes: Flow<List<Quote>>): Job = scope.launch {
         var previousIds: Set<Long>? = null
-        quotes.map { library ->
+        quotes.retryStorageFailures {
+            android.util.Log.w("WidgetSyncManager", "Cannot observe library. Retrying.", it)
+        }.map { library ->
             library.associateBy({ it.id }, { if (it.isFavorite) it.copy(isFavorite = false) else it })
         }.distinctUntilChanged().collect { current ->
             // A tap can select a new row before Room delivers its insertion to this observer.

@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.quote
 
+import com.po4yka.runatal.util.retryStorageFailures
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -85,6 +86,9 @@ internal class QuoteViewModel @Inject constructor(
                 quoteRepository.observeQuoteChanges().onStart { emit(Unit) }
             ) { preferences, wordByWordOverride, _ ->
                 preferences to wordByWordOverride
+            }.retryStorageFailures {
+                Log.w(TAG, "Quote observation interrupted. Retrying.", it)
+                _uiState.value = QuoteUiState.Error("Could not read the library. Retrying…")
             }.collectLatest { (preferences, wordByWordOverride) ->
                 refreshObservedQuote(preferences, wordByWordOverride)
             }
@@ -104,6 +108,9 @@ internal class QuoteViewModel @Inject constructor(
             throw e
         } catch (e: IOException) {
             _uiState.value = QuoteUiState.Error(e.message ?: "Failed to refresh quote")
+        } catch (e: android.database.SQLException) {
+            Log.e(TAG, "Cannot read quote", e)
+            _uiState.value = QuoteUiState.Error("Could not read the library")
         } catch (e: IllegalStateException) {
             _uiState.value = QuoteUiState.Error(e.message ?: "Invalid quote state")
         }
@@ -139,6 +146,9 @@ internal class QuoteViewModel @Inject constructor(
             }
         } catch (e: IOException) {
             _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load quote") }
+        } catch (e: android.database.SQLException) {
+            Log.e(TAG, "Cannot read quote", e)
+            _uiState.value = QuoteUiState.Error("Could not read the library")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IllegalStateException) {
@@ -172,6 +182,9 @@ internal class QuoteViewModel @Inject constructor(
                 }
             } catch (e: IOException) {
                 _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load random quote") }
+            } catch (e: android.database.SQLException) {
+                Log.e(TAG, "Cannot read quote", e)
+                _uiState.value = QuoteUiState.Error("Could not read the library")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
@@ -213,6 +226,8 @@ internal class QuoteViewModel @Inject constructor(
                     if (currentQuote?.id != currentState.quote.id) return@launch
                     currentQuote = currentState.quote.copy(isFavorite = nextFavoriteState)
                     applyPreferencesToCurrentQuote(userPreferencesManager.userPreferencesFlow.first())
+                } catch (e: android.database.SQLException) {
+                    Log.e(TAG, "Could not refresh favorite", e)
                 } catch (_: IOException) {
                     // Error toggling favorite, silently fail - non-critical operation
                 } catch (e: kotlinx.coroutines.CancellationException) {

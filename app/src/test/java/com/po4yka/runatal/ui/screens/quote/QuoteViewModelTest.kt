@@ -101,6 +101,30 @@ class QuoteViewModelTest {
     }
 
     @Test
+    fun `upstream library failure surfaces an error and restores the observation`() = runTest {
+        val fail = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var subscriptions = 0
+        every { quoteRepository.observeQuoteChanges() } returns kotlinx.coroutines.flow.flow {
+            if (++subscriptions == 1) {
+                fail.await()
+                throw IOException("Cannot read quotes")
+            }
+            emit(Unit)
+        }
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        viewModel = createViewModel()
+        runCurrent()
+        val edited = testQuote.copy(textLatin = "New text")
+        coEvery { quoteRepository.getQuoteById(1L) } returns edited
+        fail.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value).isInstanceOf(QuoteUiState.Error::class.java)
+        advanceUntilIdle()
+        assertThat(subscriptions).isEqualTo(2)
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote).isEqualTo(edited)
+    }
+
+    @Test
     fun `viewModel loads quote of the day on initialization`() = runTest {
         coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
 

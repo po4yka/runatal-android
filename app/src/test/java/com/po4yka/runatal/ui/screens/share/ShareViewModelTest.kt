@@ -33,6 +33,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -82,6 +83,30 @@ class ShareViewModelTest {
             )),
             userPreferencesManager = preferences
         )
+    }
+
+    @Test
+    fun `upstream library failure clears prepared content and retries`() = runTest {
+        val fail = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var subscriptions = 0
+        every { quoteRepository.observeQuoteChanges() } returns kotlinx.coroutines.flow.flow {
+            if (++subscriptions == 1) {
+                fail.await()
+                throw IOException("Read failed")
+            }
+            emit(Unit)
+        }
+        coEvery { quoteRepository.getQuoteById(7L) } returns testQuote
+        val viewModel = createViewModel(7L)
+        runCurrent()
+        assertThat(viewModel.uiState.value).isInstanceOf(ShareUiState.Success::class.java)
+        fail.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value).isInstanceOf(ShareUiState.Error::class.java)
+        coEvery { quoteRepository.getQuoteById(7L) } returns null
+        advanceUntilIdle()
+        assertThat(subscriptions).isEqualTo(2)
+        assertThat(viewModel.uiState.value).isEqualTo(ShareUiState.Error("Quote not found"))
     }
 
     @Test

@@ -78,9 +78,9 @@ class RunatalApplication : Application(), Configuration.Provider {
         applicationScope.launch {
             quoteRepository.seedAtStartup()
             if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {
-                quoteRepository.observeQuoteChanges().collect {
-                    scheduleHistoricalTranslationBackfill()
-                }
+                quoteRepository.observeQuoteChanges()
+                    .retryStorageFailures { Log.w(TAG, "Cannot observe quotes for backfill. Retrying.", it) }
+                    .collect { scheduleHistoricalTranslationBackfill() }
             }
         }
         if (BuildConfig.ENABLE_EXPERIMENTAL_TRANSLATE) {

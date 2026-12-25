@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.share
 
+import com.po4yka.runatal.util.retryStorageFailures
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -58,6 +59,8 @@ internal class ShareViewModel @AssistedInject constructor(
         private const val TAG = "ShareViewModel"
     }
 
+    private var loadJob: Job? = null
+
     init {
         if (quoteId > 0L) {
             loadQuote()
@@ -66,8 +69,6 @@ internal class ShareViewModel @AssistedInject constructor(
         }
     }
 
-    private var loadJob: Job? = null
-
     private fun loadQuote() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -75,11 +76,17 @@ internal class ShareViewModel @AssistedInject constructor(
             combine(
                 userPreferencesManager.userPreferencesFlow,
                 quoteRepository.observeQuoteChanges().onStart { emit(Unit) }
-            ) { preferences, _ -> preferences }.collectLatest { preferences ->
+            ) { preferences, _ -> preferences }.retryStorageFailures {
+                Log.w(TAG, "Share observation interrupted. Retrying.", it)
+                _uiState.value = ShareUiState.Error("Could not read the library. Retrying…")
+            }.collectLatest { preferences ->
                 try {
                     val quote = quoteRepository.getQuoteById(quoteId)
                     _uiState.value = if (quote == null) ShareUiState.Error("Quote not found")
                         else ShareUiState.Success(resolveShareQuote(quote, preferences))
+                } catch (e: android.database.SQLException) {
+                    Log.e(TAG, "Cannot read shared quote", e)
+                    _uiState.value = ShareUiState.Error("Could not read the library")
                 } catch (e: IOException) {
                     Log.e(TAG, "IO error loading quote", e)
                     _uiState.value = ShareUiState.Error("Failed to load quote: ${e.message}")
