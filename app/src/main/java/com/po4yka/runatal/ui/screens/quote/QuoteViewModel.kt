@@ -293,6 +293,7 @@ internal class QuoteViewModel @Inject constructor(
             } catch (exception: IOException) {
                 if (pendingScriptRead === scriptRead) pendingScriptRead = null
                 Log.e(TAG, "Failed to save the selected script", exception)
+                messages.send("Could not save your script. Try again.")
             }
         }
     }
@@ -304,6 +305,7 @@ internal class QuoteViewModel @Inject constructor(
                 userPreferencesManager.toggleShowTransliteration()
             } catch (exception: IOException) {
                 Log.e(TAG, "Failed to save transliteration visibility", exception)
+                messages.send("Could not save your reading preference. Try again.")
             }
         }
     }

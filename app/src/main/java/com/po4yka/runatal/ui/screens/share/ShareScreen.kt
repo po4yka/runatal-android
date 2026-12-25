@@ -117,10 +117,14 @@ internal fun ShareScreen(
                 onSelectTemplate = viewModel::selectTemplate,
                 onSelectAppearance = viewModel::selectAppearance,
                 onShareAsText = {
-                    quoteShareManager.shareQuoteText(
-                        latinText = state.content.textLatin,
-                        author = state.content.author
-                    )
+                    if (!quoteShareManager.shareQuoteText(state.content.textLatin, state.content.author)) {
+                        coroutineScope.launch {
+                            val result = snackbarHostState.showSnackbar("Cannot open sharing.", actionLabel = "Copy")
+                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                quoteShareManager.copyQuoteToClipboard(state.content.textLatin, state.content.author)
+                            }
+                        }
+                    }
                 },
                 exporting = exporting,
                 onShareAsImage = share@{

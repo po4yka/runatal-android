@@ -53,6 +53,18 @@ class QuoteShareManagerTest {
     }
 
     @Test
+    fun `missing text share app returns a recoverable failure`() = runTest {
+        val blocked = object : android.content.ContextWrapper(context) {
+            override fun startActivity(intent: android.content.Intent) {
+                throw android.content.ActivityNotFoundException()
+            }
+        }
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val manager = QuoteShareManager(blocked, mockk(), dispatcher, dispatcher, mockk())
+        assertThat(manager.shareQuoteText("Text", "Author")).isFalse()
+    }
+
+    @Test
     fun `overflow produces no preview or export and writes no partial file`() = runTest {
         val imageGenerator = mockk<QuoteImageGenerator>()
         every { imageGenerator.generateQuoteImage(any(), any(), any()) } throws ShareImageOverflowException()

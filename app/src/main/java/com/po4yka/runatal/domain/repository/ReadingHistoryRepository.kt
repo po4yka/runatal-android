@@ -25,5 +25,11 @@ internal suspend fun ReadingHistoryRepository.tryRecordRead(quoteId: Long, scrip
         recordRead(quoteId, script)
         true
     } catch (_: IOException) {
-        false
+        // The unique day, quote and script key also covers a lost acknowledgement.
+        try {
+            recordRead(quoteId, script)
+            true
+        } catch (_: IOException) {
+            false
+        }
     }

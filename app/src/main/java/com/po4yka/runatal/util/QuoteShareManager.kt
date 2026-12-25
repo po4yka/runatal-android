@@ -158,8 +158,8 @@ class QuoteShareManager @Inject constructor(
     /**
      * Shares quote text only (without image).
      */
-    fun shareQuoteText(latinText: String, author: String) {
-        try {
+    fun shareQuoteText(latinText: String, author: String): Boolean {
+        return try {
             val shareText = "$latinText\n— $author"
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -172,10 +172,13 @@ class QuoteShareManager @Inject constructor(
             }
 
             context.startActivity(chooserIntent)
+            true
         } catch (e: ActivityNotFoundException) {
             Log.e(TAG, "No app found to handle text share intent", e)
+            false
         } catch (e: SecurityException) {
             Log.e(TAG, "Security exception sharing text", e)
+            false
         }
     }
 

@@ -43,6 +43,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val shareManager = rememberQuoteShareManager()
     ProfileContent(
         state = state,
@@ -50,11 +51,14 @@ fun ProfileScreen(
         onNavigateToHistory = onNavigateToHistory,
         onNavigateToSavedRunes = onNavigateToSavedRunes,
         onShare = {
-            shareManager.shareQuoteText(
+            val shared = shareManager.shareQuoteText(
                 "I read runes with Runatal. Reading streak: ${state.streakDays} days. " +
                     "https://github.com/po4yka/runatal-android",
                 "Runatal"
             )
+            if (!shared) android.widget.Toast.makeText(
+                context, "Cannot open sharing. Try again.", android.widget.Toast.LENGTH_SHORT
+            ).show()
         }
     )
 }

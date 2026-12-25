@@ -59,6 +59,7 @@ class LoadQuoteSurfaceUseCaseTest {
         coEvery { quotes.quoteOfTheDay() } returns quote
         coEvery { history.recordRead(any(), any()) } throws IOException("full")
         val surface = loader(NoOpTranslationRepository)(QuoteSurfaceSource.DAILY, RunicScript.ELDER_FUTHARK)
+        coVerify(exactly = 2) { history.recordRead(1L, RunicScript.ELDER_FUTHARK) }
         assertThat(surface?.recorded).isFalse()
         assertThat(surface?.presentation?.quote).isEqualTo(quote)
     }

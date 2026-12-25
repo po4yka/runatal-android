@@ -476,6 +476,23 @@ class QuoteViewModelTest {
         coVerify(exactly = 0) { history.recordRead(2L, any()) }
     }
 
+    @Test
+    fun `failed script and visibility writes notify without closing the page`() = runTest {
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        coEvery { userPreferencesManager.updateSelectedScript(any()) } throws java.io.IOException("disk")
+        coEvery { userPreferencesManager.toggleShowTransliteration() } throws java.io.IOException("disk")
+        val vm = createViewModel()
+        advanceUntilIdle()
+        val original = vm.uiState.value
+        vm.bookmarkMessages.test {
+            vm.updateSelectedScript(RunicScript.CIRTH)
+            assertThat(awaitItem()).contains("script")
+            vm.toggleTransliterationVisibility()
+            assertThat(awaitItem()).contains("reading preference")
+            assertThat(vm.uiState.value).isEqualTo(original)
+        }
+    }
+
     private val recent = MutableStateFlow<List<Quote>>(emptyList())
 
     @Test

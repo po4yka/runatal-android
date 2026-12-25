@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.history
 
+import com.po4yka.runatal.util.retryStorageFailures
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.po4yka.runatal.domain.model.QuoteReading
@@ -9,7 +10,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 internal class ReadingHistoryViewModel @Inject constructor(repository: ReadingHistoryRepository) : ViewModel() {
     val uiState: StateFlow<ReadingHistoryUiState> = combine(repository.readings(), repository.stats()) {
         readings, stats -> ReadingHistoryUiState.Ready(readings, stats) as ReadingHistoryUiState
-    }.catch { emit(ReadingHistoryUiState.Error("Unable to load reading history")) }
+    }.retryStorageFailures { emit(ReadingHistoryUiState.Error("Cannot load reading history. Retrying…")) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReadingHistoryUiState.Loading)
 }
 
