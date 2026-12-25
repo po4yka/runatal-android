@@ -39,18 +39,11 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Extract version from tag
+      - name: Validate release version
         id: version
-        run: |
-          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-            echo "VERSION_NAME=${{ inputs.version_name }}" >> $GITHUB_OUTPUT
-            echo "VERSION_TAG=v${{ inputs.version_name }}" >> $GITHUB_OUTPUT
-          else
-            VERSION_TAG=${GITHUB_REF#refs/tags/}
-            VERSION_NAME=${VERSION_TAG#v}
-            echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_OUTPUT
-            echo "VERSION_TAG=$VERSION_TAG" >> $GITHUB_OUTPUT
-          fi
+        env:
+          RELEASE_INPUT: ${{ inputs.version_name }}
+        run: bash .github/scripts/release-version.sh
 
       - name: Run Detekt
         run: ./gradlew detekt
@@ -60,20 +53,21 @@ jobs:
 
       - name: Build release APK
         run: ./gradlew assembleRelease
-        env:
-          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
 
       - name: Build release AAB (App Bundle)
         run: ./gradlew bundleRelease
-        env:
-          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
 
       - name: Install APK signing tools
         run: sdkmanager "build-tools;37.0.0"
 
+      - name: Verify APK manifest version
+        run: |
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test "$(apkanalyzer manifest version-name "$apk")" = "$VERSION_NAME"
+          test "$(apkanalyzer manifest version-code "$apk")" = "$VERSION_CODE"
+
       - name: Sign and verify both release files
         env:
-          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
@@ -82,21 +76,15 @@ jobs:
 
       - name: Generate changelog
         id: changelog
+        if: github.event_name == 'push'
         run: |
-          if [ "${{ github.event_name }}" == "push" ]; then
-            # Get commits since last tag
-            PREVIOUS_TAG=$(git describe --abbrev=0 --tags $(git rev-list --tags --skip=1 --max-count=1) 2>/dev/null || echo "")
-            if [ -z "$PREVIOUS_TAG" ]; then
-              CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges)
-            else
-              CHANGELOG=$(git log $PREVIOUS_TAG..HEAD --pretty=format:"- %s (%h)" --no-merges)
-            fi
-            echo "CHANGELOG<<EOF" >> $GITHUB_OUTPUT
-            echo "$CHANGELOG" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
-          else
-            echo "CHANGELOG=Manual release triggered" >> $GITHUB_OUTPUT
-          fi
+          previous=$(git describe --abbrev=0 --tags --match 'v*.*.*' HEAD^ 2>/dev/null || true)
+          {
+            echo 'CHANGELOG<<EOF'
+            git log --pretty=format:'- %s (%h)' --no-merges "${previous:+$previous..}HEAD"
+            echo
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3.1.1
@@ -122,7 +110,7 @@ jobs:
             - Build date: ${{ github.event.head_commit.timestamp }}
 
             ---
-            **Full Changelog**: https://github.com/${{ github.repository }}/compare/${{ steps.version.outputs.VERSION_TAG }}...HEAD
+            **Full Changelog**: https://github.com/${{ github.repository }}/commits/${{ steps.version.outputs.VERSION_TAG }}
           files: |
             signed/Runatal-${{ steps.version.outputs.VERSION_NAME }}.apk
             signed/Runatal-${{ steps.version.outputs.VERSION_NAME }}.aab

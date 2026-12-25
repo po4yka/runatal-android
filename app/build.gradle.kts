@@ -31,8 +31,8 @@ android {
         applicationId = "com.po4yka.runatal"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = providers.environmentVariable("VERSION_CODE").orElse("1").get().toInt()
+        versionName = providers.environmentVariable("VERSION_NAME").orElse("1.0.0").get()
 
         buildConfigField("String", "COROUTINES_VERSION", "\"${libs.versions.coroutines.get()}\"")
         buildConfigField("String", "ROOM_VERSION", "\"${libs.versions.room.get()}\"")
