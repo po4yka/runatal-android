@@ -25,7 +25,11 @@ import com.po4yka.runatal.di.DefaultDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.mapLatest
+import com.po4yka.runatal.util.retryStorageFailures
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.FlowPreview
@@ -52,6 +56,7 @@ internal class QuoteListViewModel @Inject constructor(
     private val pendingSearchWrite = MutableStateFlow<SearchWrite?>(null)
     private var lastPersistedSearch: SearchWrite? = null
     private var filterWasChanged = false
+    private var loadFailureReported = false
     private val _events = PendingMessages<QuoteListEvent>()
     val events = _events.current
 
@@ -69,49 +74,45 @@ internal class QuoteListViewModel @Inject constructor(
         }
     }
 
-    private fun observeQuotes() {
-        viewModelScope.launch {
-            try {
-                combine(
-                    combine(
-                        quoteRepository.getAllQuotesFlow(),
-                        userPreferencesManager.userPreferencesFlow
-                    ) { allQuotes, prefs ->
-                        QuoteListSourceState(
-                            allQuotes = allQuotes,
-                            preferences = prefs
+    private suspend fun observeQuotes() {
+        fun <T> Flow<T>.recoverLibraryRead() = catch { failure ->
+            if (failure is CancellationException || failure !is IllegalStateException) throw failure
+            throw IOException("Library state unavailable", failure)
+        }.retryStorageFailures(::reportLoadFailure)
+
+        val sources = combine(
+            quoteRepository.getAllQuotesFlow(),
+            userPreferencesManager.userPreferencesFlow
+        ) { quotes, preferences -> QuoteListSourceState(quotes, preferences) }
+        val filters = combine(currentFilter, searchQuery) { filter, query -> QuoteListFilterState(filter, query) }
+
+        combine(sources, filters) { source, filter -> source to filter }
+            .recoverLibraryRead()
+            .flatMapLatest { (source, filter) ->
+                // A different filter, query, or library snapshot cancels an obsolete retry immediately.
+                flow {
+                    val result = withContext(preparationDispatcher) {
+                        preparation.prepare(
+                            source.allQuotes, source.preferences.selectedScript,
+                            source.preferences.selectedFont, filter.currentFilter, filter.searchQuery
                         )
-                    },
-                    combine(currentFilter, searchQuery) { selectedFilter, query ->
-                        QuoteListFilterState(
-                            currentFilter = selectedFilter,
-                            searchQuery = query
-                        )
                     }
-                ) { sourceState, filterState ->
-                    sourceState to filterState
-                }.mapLatest { (source, filter) ->
-                    withContext(preparationDispatcher) {
-                        preparation.prepare(source.allQuotes, source.preferences.selectedScript,
-                            source.preferences.selectedFont, filter.currentFilter, filter.searchQuery)
-                    }
-                }.collect { newState ->
-                    if (newState.currentFilter == currentFilter.value && newState.searchQuery == searchQuery.value) {
-                        _uiState.value = newState
-                    }
+                    emit(result)
+                }.recoverLibraryRead()
+            }.collect { newState ->
+                if (newState.currentFilter == currentFilter.value && newState.searchQuery == searchQuery.value) {
+                    loadFailureReported = false
+                    _uiState.value = newState
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                Log.e(TAG, "IO error loading quotes", e)
-                _uiState.update { it.copy(isLoading = false) }
-                _events.add(QuoteListEvent.ShowMessage("Failed to load quotes: ${e.message}"))
-            } catch (e: IllegalStateException) {
-                Log.e(TAG, "Invalid state loading quotes", e)
-                _uiState.update { it.copy(isLoading = false) }
-                _events.add(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
             }
-        }
+    }
+
+    private fun reportLoadFailure(failure: Throwable) {
+        if (loadFailureReported) return
+        loadFailureReported = true
+        Log.e(TAG, "Cannot load quotes", failure)
+        _uiState.update { it.copy(isLoading = false) }
+        _events.add(QuoteListEvent.ShowMessage("Failed to load quotes"))
     }
 
     /** Acknowledge only after the snackbar returns a result. */

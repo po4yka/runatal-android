@@ -263,6 +263,62 @@ class QuoteListViewModelTest {
     }
 
     @Test
+    fun `failed rendering keeps search and library edits live before the retry delay`() = runTest {
+        val resolver = mockk<ResolveQuoteRenderingUseCase>()
+        val rendered = com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
+            "ᚠ", emptyList(), com.po4yka.runatal.domain.translation.TranslationMode.TRANSLITERATE, "Resolved"
+        )
+        coEvery { resolver(any(), any()) } throws IOException("Cache write failed") andThen rendered
+        viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
+        runCurrent()
+        assertThat(viewModel.uiState.value.isLoading).isFalse()
+        viewModel.updateSearchQuery("wander")
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).containsExactly(testQuotes[1])
+        viewModel.setFilter(QuoteFilter.USER_CREATED)
+        runCurrent()
+        allQuotesFlow.value = testQuotes.dropLast(2)
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).isEmpty()
+        allQuotesFlow.value = testQuotes
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).containsExactly(testQuotes[1])
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+    }
+
+    @Test
+    fun `a failed preparation recovers without another user action`() = runTest {
+        val resolver = mockk<ResolveQuoteRenderingUseCase>()
+        val rendered = com.po4yka.runatal.domain.model.ResolvedQuoteRendering(
+            "ᚠ", emptyList(), com.po4yka.runatal.domain.translation.TranslationMode.TRANSLITERATE, "Resolved"
+        )
+        coEvery { resolver(any(), any()) } throws IOException("Cache write failed") andThen rendered
+        viewModel = QuoteListViewModel(quoteRepository, userPreferencesManager, resolver, testDispatcher)
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).isEmpty()
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertThat(viewModel.uiState.value.quotes).containsExactlyElementsIn(testQuotes).inOrder()
+    }
+
+    @Test
+    fun `upstream read recovery applies filters selected during the failure`() = runTest {
+        var subscriptions = 0
+        every { quoteRepository.getAllQuotesFlow() } returns kotlinx.coroutines.flow.flow {
+            if (++subscriptions == 1) throw IOException("Read failed")
+            emit(testQuotes)
+        }
+        viewModel = createViewModel()
+        runCurrent()
+        viewModel.setFilter(QuoteFilter.FAVORITES)
+        viewModel.updateSearchQuery("Tolkien")
+        advanceUntilIdle()
+        assertThat(subscriptions).isEqualTo(2)
+        assertThat(viewModel.uiState.value.quotes).containsExactly(testQuotes[1])
+        assertThat(viewModel.uiState.value.currentFilter).isEqualTo(QuoteFilter.FAVORITES)
+    }
+
+    @Test
     fun `library preparation runs on its injected background dispatcher`() = runTest {
         val background = StandardTestDispatcher(testDispatcher.scheduler, name = "library-background")
         val resolver = mockk<ResolveQuoteRenderingUseCase>()
