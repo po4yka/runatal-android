@@ -547,17 +547,9 @@ private val ScriptTab.selectorRune: String
         ScriptTab.CIRTH -> "\u2D59"
     }
 
-private fun buildRuneSections(tab: ScriptTab, runes: List<RuneReference>): List<RuneSection> = when (tab) {
-    ScriptTab.ELDER -> listOf(
-        RuneSection("Freyr's Aett", runes.take(8)),
-        RuneSection("Heimdall's Aett", runes.drop(8).take(8)),
-        RuneSection("Tyr's Aett", runes.drop(16))
-    )
-
-    ScriptTab.YOUNGER -> listOf(
-        RuneSection("Early Sequence", runes.take(8)),
-        RuneSection("Later Sequence", runes.drop(8))
-    )
+internal fun buildRuneSections(tab: ScriptTab, runes: List<RuneReference>): List<RuneSection> = when (tab) {
+    ScriptTab.ELDER -> futharkSections(runes, listOf("Freyr's Aett", "Heimdall's Aett", "Tyr's Aett"))
+    ScriptTab.YOUNGER -> futharkSections(runes, listOf("Early Sequence", "Later Sequence"))
 
     ScriptTab.CIRTH -> {
         val vowels = runes.filter { it.pronunciation.lowercase() in setOf("a", "e", "i", "o", "u") }
@@ -569,6 +561,15 @@ private fun buildRuneSections(tab: ScriptTab, runes: List<RuneReference>): List<
     }
 }.filter { it.runes.isNotEmpty() }
 
+private const val RUNES_PER_SECTION = 8
+
+private fun futharkSections(runes: List<RuneReference>, titles: List<String>): List<RuneSection> {
+    val groups = runes.sortedBy { it.sequenceIndex }.groupBy { rune ->
+        rune.sequenceIndex?.let { titles.getOrNull(it / RUNES_PER_SECTION) }
+    }
+    return titles.map { RuneSection(it, groups[it].orEmpty()) } + RuneSection("Other runes", groups[null].orEmpty())
+}
+
 private fun countLabel(count: Int): String = if (count == 1) "1 rune" else "$count runes"
 
 private data class ScriptPresentation(
@@ -576,7 +577,7 @@ private data class ScriptPresentation(
     val description: String
 )
 
-private data class RuneSection(
+internal data class RuneSection(
     val title: String,
     val runes: List<RuneReference>
 )

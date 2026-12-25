@@ -2,7 +2,10 @@ package com.po4yka.runatal.ui.screens.references
 
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
+import com.po4yka.runatal.data.local.dao.RuneReferenceDao
 import com.po4yka.runatal.data.repository.RuneReferenceRepository
+import com.po4yka.runatal.data.repository.RuneReferenceRepositoryImpl
+import com.po4yka.runatal.data.seed.RuneReferenceSeedData
 import com.po4yka.runatal.domain.model.RuneReference
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -18,6 +21,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -56,6 +60,26 @@ class ReferencesViewModelTest {
 
     private fun createViewModel(): ReferencesViewModel =
         ReferencesViewModel(repository).also { viewModels += it }
+
+    @Test
+    fun `canonical sections retain sequence and membership after alphabetical loading and filtering`() = runTest {
+        val dao = mockk<RuneReferenceDao>()
+        val source = RuneReferenceRepositoryImpl(dao)
+        val canonical = RuneReferenceSeedData.getCanonicalReferences()
+        for (tab in listOf(ScriptTab.ELDER, ScriptTab.YOUNGER)) {
+            val rows = canonical.filter { it.script == tab.scriptKey }
+            every { dao.getByScriptFlow(tab.scriptKey) } returns flowOf(rows.sortedBy { it.name })
+            val runes = source.getRunesByScriptFlow(tab.scriptKey).first()
+            val sections = buildRuneSections(tab, runes + elder.copy(script = tab.scriptKey))
+            assertThat(sections.last().title).isEqualTo("Other runes")
+            assertThat(sections.dropLast(1).map { section -> section.runes.map { it.name } })
+                .containsExactlyElementsIn(rows.map { it.name }.chunked(8)).inOrder()
+            val target = if (tab == ScriptTab.ELDER) "Tiwaz" else "Tyr"
+            val filtered = buildRuneSections(tab, runes.filter { it.name == target })
+            val title = if (tab == ScriptTab.ELDER) "Tyr's Aett" else "Later Sequence"
+            assertThat(filtered.single().title).isEqualTo(title)
+        }
+    }
 
     @Test
     fun `initial seed IO failure is visible and retry seeds again before showing the real collection`() = runTest {

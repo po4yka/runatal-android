@@ -10,5 +10,7 @@ data class RuneReference(
     val pronunciation: String,
     val meaning: String,
     val history: String,
-    val script: String
+    val script: String,
+    /** Zero-based position in the canonical Futhark sequence. Custom references have no position. */
+    val sequenceIndex: Int? = null
 )

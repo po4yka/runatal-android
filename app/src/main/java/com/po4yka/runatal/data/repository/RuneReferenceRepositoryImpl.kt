@@ -2,6 +2,7 @@ package com.po4yka.runatal.data.repository
 
 import com.po4yka.runatal.data.local.dao.RuneReferenceDao
 import com.po4yka.runatal.data.local.entity.RuneReferenceEntity
+import com.po4yka.runatal.data.seed.RuneReferenceCanonicalIdentity
 import com.po4yka.runatal.data.seed.RuneReferenceSeedData
 import com.po4yka.runatal.domain.model.RuneReference
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,13 @@ import javax.inject.Singleton
 class RuneReferenceRepositoryImpl @Inject constructor(
     private val runeReferenceDao: RuneReferenceDao
 ) : RuneReferenceRepository {
+
+    private val sequenceByKey = listOf(
+        RuneReferenceSeedData.getElderFutharkRunes(),
+        RuneReferenceSeedData.getYoungerFutharkRunes()
+    ).flatMap { script ->
+        script.mapIndexed { index, rune -> RuneReferenceCanonicalIdentity.key(rune) to index }
+    }.toMap()
 
     override fun getBookmarkedRunesFlow(): Flow<List<RuneReference>> = runeReferenceDao.getBookmarkedFlow()
         .map { rows -> rows.map { it.toDomain() } }
@@ -62,7 +70,8 @@ class RuneReferenceRepositoryImpl @Inject constructor(
         pronunciation = pronunciation,
         meaning = meaning,
         history = history,
-        script = script
+        script = script,
+        sequenceIndex = canonicalKey?.let(sequenceByKey::get)
     )
 
     private fun RuneReference.toEntity() = RuneReferenceEntity(
