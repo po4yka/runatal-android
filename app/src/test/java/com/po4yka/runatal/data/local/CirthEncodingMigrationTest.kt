@@ -41,7 +41,11 @@ class CirthEncodingMigrationTest {
             connection.execSQL("INSERT INTO translation_records VALUES(91,72,'test','CIRTH'," +
                 "'manual-engine','manual \uE088','[]','test','test','manual provenance','manual notes')")
             connection.execSQL("INSERT INTO rune_references VALUES(51,'\uE088','Certh 9','t'," +
-                "'old meaning','old history','cirth')")
+                "'Voiceless dental','Represents the dental stop t, one of the most common Cirth.','cirth')")
+            connection.execSQL("INSERT INTO rune_references VALUES(53,'\uE088','Certh 9','t'," +
+                "'Voiceless dental','My custom history','cirth')")
+            connection.execSQL("INSERT INTO rune_references VALUES(54,'\uE098','Certh 25','kw'," +
+                "'Labialized velar','A labialized velar stop used in Quenya-influenced texts.','cirth')")
             connection.execSQL("INSERT INTO rune_references VALUES(52,'\uE088','My custom rune','custom'," +
                 "'custom meaning','custom history','cirth')")
             connection.execSQL("INSERT INTO quotes VALUES(74,'literal \uE088','Author','literal \uE088',1)")
@@ -96,6 +100,25 @@ class CirthEncodingMigrationTest {
                 assertThat(it.step()).isTrue()
                 assertThat(it.getText(0)).isEqualTo("My custom rune")
             }
+            connection.prepare("SELECT character,name,pronunciation,meaning,history FROM rune_references WHERE id=53")
+                .use {
+                    assertThat(it.step()).isTrue()
+                    assertThat(it.getText(0)).isEqualTo("\uE088")
+                    assertThat(it.getText(1)).isEqualTo("Certh 9")
+                    assertThat(it.getText(2)).isEqualTo("t")
+                    assertThat(it.getText(3)).isEqualTo("Voiceless dental")
+                    assertThat(it.getText(4)).isEqualTo("My custom history")
+                }
+            connection.prepare("SELECT name,pronunciation FROM rune_references WHERE id=54").use {
+                assertThat(it.step()).isTrue()
+                assertThat(it.getText(0)).isEqualTo("Cirth QU")
+                assertThat(it.getText(1)).isEqualTo("qu")
+            }
+            connection.prepare("SELECT COUNT(*) FROM rune_references WHERE character='\uE088' AND name='Cirth D'")
+                .use {
+                    assertThat(it.step()).isTrue()
+                    assertThat(it.getLong(0)).isEqualTo(1L)
+                }
             connection.prepare("PRAGMA foreign_key_check").use { assertThat(it.step()).isFalse() }
         }
     }

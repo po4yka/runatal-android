@@ -22,6 +22,9 @@ internal object CirthEncodingMigration {
     private const val HISTORY_PARAMETER = 5
     private const val REFERENCE_PARAMETER = 6
     private const val LEGACY_GLYPH_PARAMETER = 7
+    private const val LEGACY_SOUND_PARAMETER = 8
+    private const val LEGACY_MEANING_PARAMETER = 9
+    private const val LEGACY_HISTORY_PARAMETER = 10
     private val current = CirthTransliterator()
     private val json = Json
 
@@ -108,34 +111,38 @@ internal object CirthEncodingMigration {
 
     private fun repairReferences(connection: SQLiteConnection) {
         val references = RuneReferenceSeedData.getCirthRunes()
-        legacyReferences.forEach { (name, identity) ->
-            val target = references.firstOrNull { it.pronunciation == identity.second } ?: return@forEach
+        legacyReferences.forEach { legacy ->
+            val sound = if (legacy.pronunciation == "kw") "qu" else legacy.pronunciation
+            val target = references.firstOrNull { it.pronunciation == sound } ?: return@forEach
             connection.prepare(
                 "UPDATE rune_references SET character=?, name=?, pronunciation=?, meaning=?, history=? " +
-                    "WHERE script='cirth' AND name=? AND character=?"
+                    "WHERE script='cirth' AND name=? AND character=? AND pronunciation=? AND meaning=? AND history=?"
             ).use {
                 it.bindText(1, target.character)
                 it.bindText(2, target.name)
                 it.bindText(3, target.pronunciation)
                 it.bindText(4, target.meaning)
                 it.bindText(HISTORY_PARAMETER, target.history)
-                it.bindText(REFERENCE_PARAMETER, name)
-                it.bindText(LEGACY_GLYPH_PARAMETER, identity.first)
+                it.bindText(REFERENCE_PARAMETER, legacy.name)
+                it.bindText(LEGACY_GLYPH_PARAMETER, legacy.character)
+                it.bindText(LEGACY_SOUND_PARAMETER, legacy.pronunciation)
+                it.bindText(LEGACY_MEANING_PARAMETER, legacy.meaning)
+                it.bindText(LEGACY_HISTORY_PARAMETER, legacy.history)
                 it.step()
             }
         }
         references.forEach { target ->
             connection.prepare(
                 "INSERT INTO rune_references (character,name,pronunciation,meaning,history,script) " +
-                    "SELECT ?,?,?,?,?, 'cirth' WHERE NOT EXISTS(" +
-                    "SELECT 1 FROM rune_references WHERE script='cirth' AND character=?)"
+                    "SELECT ?,?,?,?,?, 'cirth' EXCEPT " +
+                    "SELECT character,name,pronunciation,meaning,history,script " +
+                    "FROM rune_references WHERE script='cirth'"
             ).use {
                 it.bindText(1, target.character)
                 it.bindText(2, target.name)
                 it.bindText(3, target.pronunciation)
                 it.bindText(4, target.meaning)
                 it.bindText(HISTORY_PARAMETER, target.history)
-                it.bindText(REFERENCE_PARAMETER, target.character)
                 it.step()
             }
         }
@@ -285,30 +292,63 @@ internal object CirthEncodingMigration {
         "under the mountain" to "\ue0cc\ue0b4\ue089\ue0c9\ue0a0 \ue08a\ue0c9 " +
             "\ue0b0\ue0cb\ue0cc\ue0b4\ue088\ue0ca\ue0c8\ue0b4"
     )
-    private val legacyReferences = mapOf(
-        "Certh 1" to ("\uE080" to "p"),
-        "Certh 2" to ("\uE081" to "b"),
-        "Certh 3" to ("\uE082" to "f"),
-        "Certh 4" to ("\uE083" to "v"),
-        "Certh 9" to ("\uE088" to "t"),
-        "Certh 10" to ("\uE089" to "d"),
-        "Certh 13" to ("\uE08C" to "ch"),
-        "Certh 14" to ("\uE08D" to "j"),
-        "Certh 17" to ("\uE090" to "k"),
-        "Certh 18" to ("\uE091" to "g"),
-        "Certh 25" to ("\uE098" to "qu"),
-        "Certh 29" to ("\uE09C" to "s"),
-        "Certh 33" to ("\uE0A0" to "r"),
-        "Certh 37" to ("\uE0A4" to "ng"),
-        "Certh 41" to ("\uE0A8" to "l"),
-        "Certh 49" to ("\uE0B0" to "m"),
-        "Certh 53" to ("\uE0B4" to "n"),
-        "Certh 57" to ("\uE0B8" to "w"),
-        "Certh 61" to ("\uE0BC" to "y"),
-        "Certh 73" to ("\uE0C8" to "i"),
-        "Certh 74" to ("\uE0C9" to "e"),
-        "Certh 75" to ("\uE0CA" to "a"),
-        "Certh 76" to ("\uE0CB" to "o"),
-        "Certh 77" to ("\uE0CC" to "u")
+    private data class LegacyReference(
+        val character: String,
+        val name: String,
+        val pronunciation: String,
+        val meaning: String,
+        val history: String
+    )
+
+    // Frozen v13 seed from bba2339. A matching name and glyph alone cannot identify a stock description.
+    private val legacyReferences = listOf(
+        LegacyReference("\uE080", "Certh 1", "p", "Voiceless bilabial",
+            "The first Certh, representing the sound p in Tolkien's Angerthas."),
+        LegacyReference("\uE081", "Certh 2", "b", "Voiced bilabial",
+            "Represents the voiced counterpart b in the Angerthas system."),
+        LegacyReference("\uE082", "Certh 3", "f", "Voiceless fricative",
+            "A labiodental fricative rune used for the sound f."),
+        LegacyReference("\uE083", "Certh 4", "v", "Voiced fricative",
+            "The voiced pair of Certh 3, representing the sound v."),
+        LegacyReference("\uE088", "Certh 9", "t", "Voiceless dental",
+            "Represents the dental stop t, one of the most common Cirth."),
+        LegacyReference("\uE089", "Certh 10", "d", "Voiced dental",
+            "The voiced counterpart of Certh 9, used for the sound d."),
+        LegacyReference("\uE08C", "Certh 13", "ch", "Voiceless postalveolar",
+            "Represents the ch sound as in the English word chair."),
+        LegacyReference("\uE08D", "Certh 14", "j", "Voiced postalveolar",
+            "Represents the j sound in the Angerthas Daeron system."),
+        LegacyReference("\uE090", "Certh 17", "k", "Voiceless velar",
+            "One of the velar series representing the hard k sound."),
+        LegacyReference("\uE091", "Certh 18", "g", "Voiced velar",
+            "The voiced velar stop g in the Angerthas system."),
+        LegacyReference("\uE098", "Certh 25", "kw", "Labialized velar",
+            "A labialized velar stop used in Quenya-influenced texts."),
+        LegacyReference("\uE09C", "Certh 29", "s", "Voiceless sibilant",
+            "Represents the sibilant s, widely used across Cirth variants."),
+        LegacyReference("\uE0A0", "Certh 33", "r", "Alveolar trill",
+            "The rhotic consonant r, common in both Sindarin and Quenya."),
+        LegacyReference("\uE0A4", "Certh 37", "ng", "Velar nasal",
+            "Represents the nasal ng sound as in the English word ring."),
+        LegacyReference("\uE0A8", "Certh 41", "l", "Lateral approximant",
+            "The lateral l, frequent in Elvish languages of Middle-earth."),
+        LegacyReference("\uE0B0", "Certh 49", "m", "Bilabial nasal",
+            "Represents the nasal m in the Angerthas system."),
+        LegacyReference("\uE0B4", "Certh 53", "n", "Alveolar nasal",
+            "The alveolar nasal n, one of the basic consonant Cirth."),
+        LegacyReference("\uE0B8", "Certh 57", "w", "Labial-velar",
+            "Represents the semivowel w in Tolkien's writing systems."),
+        LegacyReference("\uE0BC", "Certh 61", "y", "Palatal approximant",
+            "The palatal semivowel y used in Elvish transcription."),
+        LegacyReference("\uE0C8", "Certh 73", "i", "Close front vowel",
+            "Represents the vowel i, part of the Cirth vowel series."),
+        LegacyReference("\uE0C9", "Certh 74", "e", "Mid front vowel",
+            "The mid front vowel e in the Angerthas vowel system."),
+        LegacyReference("\uE0CA", "Certh 75", "a", "Open vowel",
+            "Represents the open vowel a, the most common vowel Certh."),
+        LegacyReference("\uE0CB", "Certh 76", "o", "Mid back vowel",
+            "The mid back rounded vowel o in the Cirth system."),
+        LegacyReference("\uE0CC", "Certh 77", "u", "Close back vowel",
+            "Represents the close back rounded vowel u."),
     )
 }
