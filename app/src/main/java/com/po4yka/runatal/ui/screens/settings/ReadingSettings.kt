@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -38,9 +39,11 @@ internal fun ReadingSettings(
         }
     }
 
-    val scaleState = remember(preferences.fontSize) {
+    // Keep one state: the state stores the drag position, so a new instance would break a drag in progress.
+    val scaleState = remember {
         SliderState(value = preferences.fontSize, steps = 6, trackRange = 0.8f..1.5f)
     }
+    LaunchedEffect(preferences.fontSize) { scaleState.value = preferences.fontSize }
     SettingSection(title = "Rune size", subtitle = "${(scaleState.value * 100).roundToInt()}% before Large Runes") {
         Slider(
             state = scaleState,
