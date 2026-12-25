@@ -12,22 +12,25 @@ class HistoricalTranslationServiceTest {
     private val dataset = bundledTranslationTestData()
     private val service = HistoricalTranslationService(
         TranslationEngineFactory(
-            elderEngine = ElderFutharkTranslationEngine(
-                lexiconStore = dataset,
-                runicCorpusStore = dataset,
-                elderTransliterator = ElderFutharkTransliterator()
-            ),
-            youngerEngine = YoungerFutharkTranslationEngine(
-                lexiconStore = dataset,
-                runicCorpusStore = dataset
-            ),
-            cirthEngine = EreborCirthTranslationEngine(
-                runicCorpusStore = dataset,
-                ereborStore = dataset,
-                cirthTransliterator = CirthTransliterator()
-            )
+            elderEngine = { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+            youngerEngine = { YoungerFutharkTranslationEngine(dataset, dataset) },
+            cirthEngine = { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
         )
     )
+
+    @Test
+    fun `only the requested historical engine is initialized once`() {
+        val created = mutableListOf<RunicScript>()
+        val factory = TranslationEngineFactory(
+            { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()).also { created += it.script } },
+            { YoungerFutharkTranslationEngine(dataset, dataset).also { created += it.script } },
+            { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()).also { created += it.script } }
+        )
+        val translator = HistoricalTranslationService(factory)
+        assertThat(created).isEmpty()
+        repeat(2) { translator.translate("Wolf", RunicScript.YOUNGER_FUTHARK) }
+        assertThat(created).containsExactly(RunicScript.YOUNGER_FUTHARK)
+    }
 
     @Test
     fun `strict younger translation applies cited grammar without a corpus bypass`() {

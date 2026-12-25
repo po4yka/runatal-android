@@ -563,9 +563,9 @@ class AddEditQuoteViewModelTest {
         val dataset = bundledTranslationTestData()
         return HistoricalTranslationService(
             TranslationEngineFactory(
-                ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
-                YoungerFutharkTranslationEngine(dataset, dataset),
-                EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
+                { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+                { YoungerFutharkTranslationEngine(dataset, dataset) },
+                { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
             )
         )
     }

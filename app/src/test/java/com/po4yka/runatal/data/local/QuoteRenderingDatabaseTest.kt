@@ -56,9 +56,10 @@ class QuoteRenderingDatabaseTest {
             .setDriver(AndroidSQLiteDriver()).build()
         val dataset = bundledTranslationTestData()
         val engines = TranslationEngineFactory(
-            ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
-            YoungerFutharkTranslationEngine(dataset, dataset), EreborCirthTranslationEngine(dataset, dataset,
-                CirthTransliterator()))
+            { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+            { YoungerFutharkTranslationEngine(dataset, dataset) },
+            { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
+        )
         translations = TranslationRepositoryImpl(database.quoteDao(), database.translationRecordDao(),
             database.translationBackfillCompletionDao(), HistoricalTranslationService(engines), engines,
             kotlinx.coroutines.Dispatchers.Default)

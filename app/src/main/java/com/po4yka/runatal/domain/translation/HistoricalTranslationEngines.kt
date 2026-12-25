@@ -4,6 +4,7 @@ import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.transliteration.CirthTransliterator
 import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -383,14 +384,19 @@ internal class EreborCirthTranslationEngine @Inject constructor(
 
 @Singleton
 internal class TranslationEngineFactory @Inject constructor(
-    private val elderEngine: ElderFutharkTranslationEngine,
-    private val youngerEngine: YoungerFutharkTranslationEngine,
-    private val cirthEngine: EreborCirthTranslationEngine
+    elderEngine: Provider<ElderFutharkTranslationEngine>,
+    youngerEngine: Provider<YoungerFutharkTranslationEngine>,
+    cirthEngine: Provider<EreborCirthTranslationEngine>
 ) {
+    // Engine constructors read asset manifests. Defer those reads to the first historical request.
+    private val elder by lazy { elderEngine.get() }
+    private val younger by lazy { youngerEngine.get() }
+    private val cirth by lazy { cirthEngine.get() }
+
     fun create(script: RunicScript): TranslationEngine = when (script) {
-        RunicScript.ELDER_FUTHARK -> elderEngine
-        RunicScript.YOUNGER_FUTHARK -> youngerEngine
-        RunicScript.CIRTH -> cirthEngine
+        RunicScript.ELDER_FUTHARK -> elder
+        RunicScript.YOUNGER_FUTHARK -> younger
+        RunicScript.CIRTH -> cirth
     }
 }
 

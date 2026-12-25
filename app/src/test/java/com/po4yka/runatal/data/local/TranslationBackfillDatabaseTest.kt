@@ -56,9 +56,9 @@ class TranslationBackfillDatabaseTest {
             .setDriver(AndroidSQLiteDriver()).build()
         val dataset = bundledTranslationTestData()
         engines = TranslationEngineFactory(
-            ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
-            YoungerFutharkTranslationEngine(dataset, dataset),
-            EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
+            { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+            { YoungerFutharkTranslationEngine(dataset, dataset) },
+            { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
         )
         service = spyk(HistoricalTranslationService(engines))
         repository = TranslationRepositoryImpl(

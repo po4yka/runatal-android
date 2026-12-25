@@ -38,9 +38,9 @@ class PreparedSourcePreviewTest {
     private val historical = BuildHistoricalTranslationBundleUseCase(
         HistoricalTranslationService(
             TranslationEngineFactory(
-                ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()),
-                YoungerFutharkTranslationEngine(dataset, dataset),
-                EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator())
+                { ElderFutharkTranslationEngine(dataset, dataset, ElderFutharkTransliterator()) },
+                { YoungerFutharkTranslationEngine(dataset, dataset) },
+                { EreborCirthTranslationEngine(dataset, dataset, CirthTransliterator()) }
             )
         )
     )
