@@ -1,6 +1,7 @@
 package com.po4yka.runatal.ui.screens.quotelist
 
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -102,7 +103,7 @@ internal fun QuoteListScreen(
     viewModel: QuoteListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var listGeneration by rememberSaveable { mutableStateOf(0) }
+    var listGeneration by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(reveal) {
         if (reveal != null) {
             viewModel.updateSearchQuery("")
@@ -149,7 +150,7 @@ internal fun QuoteListScreen(
             }
 
             LibrarySearch(packs, uiState.searchQuery, viewModel::updateSearchQuery)
-            val context = LocalContext.current
+            val resources = LocalResources.current
             if (!compactSearch) ReadingTabs(
                 items = QuoteFilter.entries + listOf(null),
                 current = uiState.currentFilter.takeUnless { showingPacks },
@@ -158,7 +159,7 @@ internal fun QuoteListScreen(
                     onShowPacks(filter == null)
                     if (filter != null) viewModel.setFilter(filter)
                 },
-                label = { context.getString(it.filterLabel()) }
+                label = { resources.getString(it.filterLabel()) }
             )
 
             Box(
@@ -257,7 +258,7 @@ internal fun QuoteListScreen(
 @Composable
 private fun LibraryMessages(viewModel: QuoteListViewModel, snackbarHostState: SnackbarHostState) {
     val haptics = rememberHapticFeedback()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     CollectWhileResumed(viewModel.events) { event ->
         when (event) {
             is QuoteListEvent.ShowMessage -> {
@@ -270,8 +271,8 @@ private fun LibraryMessages(viewModel: QuoteListViewModel, snackbarHostState: Sn
                     return@CollectWhileResumed
                 }
                 val result = snackbarHostState.showSnackbar(
-                    message = context.getString(event.change.state.moveMessage()),
-                    actionLabel = context.getString(R.string.ui_undo),
+                    message = resources.getString(event.change.state.moveMessage()),
+                    actionLabel = resources.getString(R.string.ui_undo),
                     duration = SnackbarDuration.Short
                 )
                 if (viewModel.snackbarHandled(event) && result == SnackbarResult.ActionPerformed) {

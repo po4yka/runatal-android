@@ -103,7 +103,7 @@ fun NavGraph(
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) {
-    val draft = rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    val draft = rememberSaveable { mutableStateOf<List<String>?>(null) }
     val reveal = rememberSaveable { mutableStateOf<QuoteFilter?>(null) }
     var showingPacks by rememberSaveable { mutableStateOf(false) }
     val requiredRoot = startupRoot(backStack.lastOrNull(), hasCompletedOnboarding)
@@ -277,7 +277,7 @@ private data class LibraryNavigation(
 
 @Composable
 private fun navEntryProvider(
-    draft: MutableState<ArrayList<String>?>,
+    draft: MutableState<List<String>?>,
     library: LibraryNavigation,
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
@@ -315,7 +315,7 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
 private fun EntryProviderScope<NavKey>.TopLevelEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
-    draft: MutableState<ArrayList<String>?>,
+    draft: MutableState<List<String>?>,
     reveal: MutableState<QuoteFilter?>,
     showingPacks: Boolean,
     onShowPacks: (Boolean) -> Unit,
@@ -398,7 +398,7 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
 @Composable
 private fun EntryProviderScope<NavKey>.TranslationEntries(
     backStack: MutableList<NavKey>,
-    draft: MutableState<ArrayList<String>?>
+    draft: MutableState<List<String>?>
 ) {
     entry<TranslationRoute> {
         TranslationScreen(
@@ -421,7 +421,7 @@ private fun EntryProviderScope<NavKey>.TranslationEntries(
 private fun EntryProviderScope<NavKey>.DetailEntries(
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
-    draft: MutableState<ArrayList<String>?>,
+    draft: MutableState<List<String>?>,
     reveal: MutableState<QuoteFilter?>,
     viewLibrary: () -> Unit
 ) {

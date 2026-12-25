@@ -43,7 +43,10 @@
     </plurals>
     <string name="pack_read">Read</string>
     <string name="pack_inactive">Unavailable in Library</string>
-    <string name="pack_total">%1$d quotes</string>
+    <plurals name="pack_total">
+        <item quantity="one">%1$d quote</item>
+        <item quantity="other">%1$d quotes</item>
+    </plurals>
     <string name="pack_available">%1$d of %2$d in Library</string>
     <string name="reminder_schedule">Daily quote around %1$02d:00 and streak reminder around %2$02d:00 local time. Android may delay delivery.</string>
     <string name="use_write_draft">Use draft from Write</string>

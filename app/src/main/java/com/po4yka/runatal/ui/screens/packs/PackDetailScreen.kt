@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.screens.packs
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.stringResource
 import com.po4yka.runatal.R
@@ -201,7 +202,7 @@ private fun PackHeroCard(
 internal fun packCountLabel(pack: QuotePack): String {
     val total = QuotePackContentCatalog.previewQuotes(pack).size
     return if (pack.isInLibrary) stringResource(R.string.pack_available, pack.quoteCount, total)
-        else stringResource(R.string.pack_total, total)
+        else pluralStringResource(R.plurals.pack_total, total, total)
 }
 
 @Composable
