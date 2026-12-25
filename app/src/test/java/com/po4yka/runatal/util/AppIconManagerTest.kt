@@ -27,7 +27,8 @@ class AppIconManagerTest {
         AppIconManager(context, StandardTestDispatcher()).updateAliases(manager, AppIconVariant.DARK)
         verify(exactly = 1) { manager.setComponentEnabledSettings(capture(updates)) }
         val enabled = updates.captured.filter { it.enabledState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
-        assertThat(enabled.map { it.componentName.className }).containsExactly(AppIconVariant.DARK.aliasClassName)
+        assertThat(enabled.map { it.componentName })
+            .containsExactly(ComponentName(context, AppIconVariant.DARK.aliasClassName))
         assertThat(updates.captured).hasSize(AppIconVariant.entries.size)
         verify(exactly = 0) { manager.setComponentEnabledSetting(any(), any(), any()) }
     }
