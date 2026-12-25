@@ -105,7 +105,9 @@ class CoreFlowsUiTest {
         val choices = listOf("BabelStone Runic", "Rune Only", "Manual")
         choices.forEach { composeRule.onNodeWithText(it).performScrollTo().performClick() }
         val slider = composeRule.onNodeWithContentDescription("Rune size")
-        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1.2f) }
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
+            assertTrue("Rune size change to 1.2f was rejected", setProgress(1.2f))
+        }
         composeRule.onNodeWithTag("tab_today").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Widget content").fetchSemanticsNodes().isEmpty()
@@ -115,7 +117,9 @@ class CoreFlowsUiTest {
             composeRule.onAllNodesWithText("120% before Large Runes").fetchSemanticsNodes().isNotEmpty()
         }
         choices.forEach { composeRule.onNodeWithText(it).assertIsSelected() }
-        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
+            assertTrue("Rune size change to 1f was rejected", setProgress(1f))
+        }
         listOf("Noto Sans Runic", "Rune + Latin", "Daily").forEach {
             composeRule.onNodeWithText(it).performScrollTo().performClick()
         }
