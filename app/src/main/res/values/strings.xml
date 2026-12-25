@@ -135,4 +135,26 @@
         <item quantity="other">%1$d matching packs</item>
     </plurals>
     <string name="ui_copied">Copied to clipboard</string>
+    <string name="editor_latin">Write in Latin letters</string>
+    <string name="editor_author">Author</string>
+    <string name="editor_source">Name or source (required)</string>
+    <string name="editor_loading">Preparing preview…</string>
+    <string name="editor_cirth">Copied Cirth needs a Cirth font.</string>
+    <string name="editor_empty">No output available. Change the text or script.</string>
+    <string name="editor_discard_changes">Discard changes?</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_keep">Keep editing</string>
+    <string name="editor_unknown">Unknown</string>
+    <string name="editor_confirm_delete">Delete this quote?</string>
+    <string name="editor_delete">Delete</string>
+    <string name="editor_write_again">Write another quote</string>
+    <string name="editor_load_error">Unable to edit quote</string>
+    <string name="editor_unsaved">Your latest edits are not saved.</string>
+    <string name="editor_saving">Saving…</string>
+    <string name="editor_history">Historical translation · %1$s</string>
+    <string name="editor_direct">Transliteration</string>
+    <plurals name="glyph_count">
+        <item quantity="one">%1$d glyph</item>
+        <item quantity="other">%1$d glyphs</item>
+    </plurals>
 </resources>

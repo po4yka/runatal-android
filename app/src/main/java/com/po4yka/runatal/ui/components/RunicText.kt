@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.components
 
+import androidx.compose.ui.res.pluralStringResource
+import com.po4yka.runatal.R
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,4 +96,5 @@ fun RunicText(
 }
 
 /** Label the same glyph count in editor and translation previews. */
-internal fun glyphCountLabel(count: Int): String = if (count == 1) "1 glyph" else "$count glyphs"
+@Composable
+internal fun glyphCountLabel(count: Int): String = pluralStringResource(R.plurals.glyph_count, count, count)

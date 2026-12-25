@@ -279,15 +279,18 @@ private fun EditorTopBar(
 ) {
     RunicTopBar(
         navigationIcon = {
-            if (!root) IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            if (!root) IconButton(onClick = onNavigateBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+            }
         },
         trailingContent = {
             TextButton(onClick = onSave, enabled = saveEnabled, modifier = Modifier.testTag("add_edit_save_button")) {
-                Text(if (uiState.isSaving) "Saving…" else "Save quote")
+                Text(stringResource(if (uiState.isSaving) R.string.editor_saving else R.string.save_quote))
             }
         }
     ) {
-        Text(if (uiState.isEditing) "Edit quote" else "Write", Modifier.semantics { heading() },
+        Text(stringResource(if (uiState.isEditing) R.string.ui_edit else R.string.nav_write),
+            Modifier.semantics { heading() },
             style = if (root) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge)
     }
 }
@@ -316,17 +319,17 @@ private fun EditorPreview(
         IconButton(
             onClick = { clipboard.copyPlainTextToClipboard(script.displayName, output) },
             enabled = output.isNotBlank() && !state.isPreviewLoading
-        ) { Icon(Icons.Default.ContentCopy, "Copy runes") }
+        ) { Icon(Icons.Default.ContentCopy, stringResource(R.string.ui_copy_runes)) }
     }
     when {
-        state.isPreviewLoading -> Text("Preparing preview…")
+        state.isPreviewLoading -> Text(stringResource(R.string.editor_loading))
         output.isNotBlank() -> {
             RunicText(output, font = state.selectedFont, script = script,
                 role = RunicTextRole.EditorPreview, accessibilityText = source)
             Text("${state.renderingLabel()} · ${glyphCountLabel(output.glyphCount())}",
                 style = MaterialTheme.typography.bodyMedium)
             if (script == RunicScript.CIRTH) {
-                Text("Copied Cirth needs a Cirth font.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.editor_cirth), style = MaterialTheme.typography.bodySmall)
             }
             if (words.isNotEmpty()) {
                 TextButton(onClick = toggle) {
@@ -336,7 +339,7 @@ private fun EditorPreview(
                     variant = state.youngerVariant)
             }
         }
-        source.isNotBlank() -> Text("No output available. Change the text or script.")
+        source.isNotBlank() -> Text(stringResource(R.string.editor_empty))
         else -> Unit
     }
     HorizontalDivider()
@@ -350,10 +353,10 @@ private fun QuoteTextField(
     enabled: Boolean
 ) {
     EditorTextField(
-        label = "Quote",
+        label = stringResource(R.string.ui_quote),
         value = value,
         onValueChange = onValueChange,
-        placeholder = "Write in Latin letters",
+        placeholder = stringResource(R.string.editor_latin),
         error = error,
         enabled = enabled,
         singleLine = false,
@@ -375,10 +378,10 @@ private fun AuthorTextField(
     enabled: Boolean
 ) {
     EditorTextField(
-        label = "Author",
+        label = stringResource(R.string.editor_author),
         value = value,
         onValueChange = onValueChange,
-        placeholder = "Name or source (required)",
+        placeholder = stringResource(R.string.editor_source),
         error = error,
         enabled = enabled,
         singleLine = true,
@@ -448,7 +451,7 @@ private fun DeleteQuoteButton(
     onDelete: () -> Unit
 ) {
     RunicActionButton(
-        label = "Delete quote",
+        label = stringResource(R.string.ui_delete),
         onClick = onDelete,
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
@@ -473,17 +476,17 @@ private fun DiscardDialog(
     onDismiss: () -> Unit
 ) {
     ConfirmationDialog(
-        title = "Discard changes?",
-        message = "Your latest edits haven't been saved yet.",
-        confirmLabel = "Discard",
-        dismissLabel = "Keep editing",
+        title = stringResource(R.string.editor_discard_changes),
+        message = stringResource(R.string.editor_unsaved),
+        confirmLabel = stringResource(R.string.editor_discard),
+        dismissLabel = stringResource(R.string.editor_keep),
         onConfirm = onDiscard,
         onDismiss = onDismiss,
         isDestructive = true,
         supportingContent = {
             DialogQuotePreview(
                 text = quoteText,
-                author = author.ifBlank { "Unknown" }
+                author = author.ifBlank { stringResource(R.string.editor_unknown) }
             )
         }
     )
@@ -497,16 +500,16 @@ private fun DeleteDialog(
     onDismiss: () -> Unit
 ) {
     ConfirmationDialog(
-        title = "Delete this quote?",
-        message = "This removes the quote from your library immediately.",
-        confirmLabel = "Delete",
+        title = stringResource(R.string.editor_confirm_delete),
+        message = stringResource(R.string.ui_trash_hint),
+        confirmLabel = stringResource(R.string.editor_delete),
         onConfirm = onDelete,
         onDismiss = onDismiss,
         isDestructive = true,
         supportingContent = {
             DialogQuotePreview(
                 text = quoteText,
-                author = author.ifBlank { "Unknown" }
+                author = author.ifBlank { stringResource(R.string.editor_unknown) }
             )
         }
     )
@@ -533,7 +536,7 @@ private fun ConfirmationContent(
         Button(onClick = onViewInLibrary, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
             Text(stringResource(R.string.ui_view_in_library))
         }
-        TextButton(onClick = onCreateAnother) { Text("Write another quote") }
+        TextButton(onClick = onCreateAnother) { Text(stringResource(R.string.editor_write_again)) }
     }
 }
 
@@ -547,7 +550,7 @@ private fun EditorLoadState(uiState: AddEditQuoteUiState, requestExit: () -> Uni
                 CircularProgressIndicator()
             } else {
                 ErrorState(
-                    title = "Unable to edit quote",
+                    title = stringResource(R.string.editor_load_error),
                     description = uiState.loadError.orEmpty(),
                     onRetry = retry
                 )
@@ -556,7 +559,9 @@ private fun EditorLoadState(uiState: AddEditQuoteUiState, requestExit: () -> Uni
     }
 }
 
+@Composable
 private fun AddEditQuoteUiState.renderingLabel(): String {
-    val mode = historicalFidelity?.let { "Historical translation · ${it.label}" } ?: "Transliteration"
+    val mode = historicalFidelity?.let { stringResource(R.string.editor_history, it.label) }
+        ?: stringResource(R.string.editor_direct)
     return if (selectedScript == RunicScript.YOUNGER_FUTHARK) "$mode · ${youngerVariant.label}" else mode
 }
