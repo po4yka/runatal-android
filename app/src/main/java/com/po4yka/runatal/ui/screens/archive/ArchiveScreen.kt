@@ -96,7 +96,7 @@ fun ArchiveScreen(
             }
             is ArchiveSnackbarEvent.ShowMessage -> {
                 snackbarHostState.showSnackbar(event.message)
-                return@collect
+                return@CollectWhileResumed
             }
         }
         val result = snackbarHostState.showSnackbar(
