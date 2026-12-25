@@ -26,7 +26,7 @@ private const val DISPOSABLE_PACK_CONTENT =
 
 /** Owns the atomic pack, quote-content and membership aggregate. */
 @Dao
-interface QuotePackDao {
+interface QuotePackDao : PackContentMutations {
     /** Observes all pack metadata. */
     @Query(PACKS_WITH_AVAILABLE_COUNTS + "ORDER BY p.id ASC")
     fun getAllFlow(): Flow<List<QuotePackEntity>>
@@ -51,42 +51,6 @@ interface QuotePackDao {
     /** Updates metadata in place. */
     @Update
     suspend fun update(pack: QuotePackEntity)
-
-    /** Reuses identical library content, including favorite, user and shared quotes. */
-    @Query("SELECT * FROM quotes WHERE textLatin=:text AND author=:author " +
-        "ORDER BY CASE WHEN canonicalKey=:key THEN 0 ELSE 1 END, id LIMIT 1")
-    suspend fun findContent(text: String, author: String, key: String): QuoteEntity?
-
-    /** Inserts pack-owned canonical content without replacing any existing row. */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertContent(quote: QuoteEntity): Long
-
-    /** Idempotently attaches existing quote content. */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertMembership(membership: PackQuoteEntity)
-
-    /** Keeps only the current catalogue membership for this pack. */
-    @Query("DELETE FROM pack_quotes WHERE packId=:packId AND quoteId NOT IN (:keepIds)")
-    suspend fun detachObsolete(packId: Long, keepIds: List<Long>)
-
-    /** Deletes obsolete content only when this pack owns the last unprotected copy. */
-    @Query("DELETE FROM quotes WHERE " + DISPOSABLE_PACK_CONTENT +
-        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId) AND id NOT IN (:keepIds)")
-    suspend fun deleteObsolete(packId: Long, keepIds: List<Long>)
-
-    /** Finds a previous revision even when its text or attribution changed. */
-    @Query("SELECT * FROM quotes WHERE canonicalKey=:key")
-    suspend fun findRevision(key: String): QuoteEntity?
-
-    /** Only a membership in this pack proves that an unprotected old revision can be removed. */
-    @Query("DELETE FROM quotes WHERE canonicalKey=:key AND " + DISPOSABLE_PACK_CONTENT +
-        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId)")
-    suspend fun deleteOldRevision(packId: Long, key: String): Int
-
-    /** Keep protected content and all dependent data under the original database id. */
-    @Query("UPDATE quotes SET canonicalKey=NULL WHERE canonicalKey=:key AND isUserCreated=0 " +
-        "AND lifecycleState='ACTIVE' AND NOT (" + DISPOSABLE_PACK_CONTENT + ")")
-    suspend fun preserveOldRevision(packId: Long, key: String): Int
 
     /** Refreshes truthful metadata and materializes installed packs in one transaction. */
     @Transaction
@@ -129,16 +93,57 @@ interface QuotePackDao {
         return updated
     }
 
-    /** Honors explicit permanent deletion when materializing bundled content. */
-    @Query("SELECT EXISTS(SELECT 1 FROM canonical_quote_tombstones WHERE canonicalKey=:key)")
-    suspend fun wasPurged(key: String): Boolean
-
     /** Counts content currently visible from an installed pack. */
     @Query("SELECT COUNT(*) FROM pack_quotes JOIN quotes ON quotes.id=pack_quotes.quoteId " +
         "WHERE packId=:packId AND lifecycleState='ACTIVE'")
     suspend fun availableCount(packId: Long): Int
+}
 
-    private suspend fun installContent(packId: Long, content: List<QuoteEntity>) {
+/** Common Room operations for membership commands and edits to quotes that installed packs reuse. */
+interface PackContentMutations {
+    /** Reuses identical library content, including favorite, user and shared quotes. */
+    @Query("SELECT * FROM quotes WHERE textLatin=:text AND author=:author " +
+        "ORDER BY CASE WHEN canonicalKey=:key THEN 0 ELSE 1 END, id LIMIT 1")
+    suspend fun findContent(text: String, author: String, key: String): QuoteEntity?
+
+    /** Inserts pack-owned canonical content without replacing any existing row. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertContent(quote: QuoteEntity): Long
+
+    /** Idempotently attaches existing quote content. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMembership(membership: PackQuoteEntity)
+
+    /** Keeps only the current catalogue membership for this pack. */
+    @Query("DELETE FROM pack_quotes WHERE packId=:packId AND quoteId NOT IN (:keepIds)")
+    suspend fun detachObsolete(packId: Long, keepIds: List<Long>)
+
+    /** Deletes obsolete content only when this pack owns the last unprotected copy. */
+    @Query("DELETE FROM quotes WHERE " + DISPOSABLE_PACK_CONTENT +
+        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId) AND id NOT IN (:keepIds)")
+    suspend fun deleteObsolete(packId: Long, keepIds: List<Long>)
+
+    /** Finds a previous revision even when its text or attribution changed. */
+    @Query("SELECT * FROM quotes WHERE canonicalKey=:key")
+    suspend fun findRevision(key: String): QuoteEntity?
+
+    /** Only a membership in this pack proves that an unprotected old revision can be removed. */
+    @Query("DELETE FROM quotes WHERE canonicalKey=:key AND " + DISPOSABLE_PACK_CONTENT +
+        "AND id IN (SELECT quoteId FROM pack_quotes WHERE packId=:packId)")
+    suspend fun deleteOldRevision(packId: Long, key: String): Int
+
+    /** Keep protected content and all dependent data under the original database id. */
+    @Query("UPDATE quotes SET canonicalKey=NULL WHERE canonicalKey=:key AND isUserCreated=0 " +
+        "AND lifecycleState='ACTIVE' AND NOT (" + DISPOSABLE_PACK_CONTENT + ")")
+    suspend fun preserveOldRevision(packId: Long, key: String): Int
+
+    /** Honors explicit permanent deletion when materializing bundled content. */
+    @Query("SELECT EXISTS(SELECT 1 FROM canonical_quote_tombstones WHERE canonicalKey=:key)")
+    suspend fun wasPurged(key: String): Boolean
+
+    /** Rebuilds the membership from the current catalogue in the caller's transaction. */
+    @Transaction
+    suspend fun installContent(packId: Long, content: List<QuoteEntity>) {
         check(content.distinctBy { it.canonicalKey }.size == content.size) { "Duplicate pack content identity" }
         // Retire all changed sources first. A revision can reuse another entry's former text.
         val revisions = content.mapNotNull { quote ->
@@ -172,7 +177,9 @@ interface QuotePackDao {
         return null
     }
 
-    private suspend fun removeObsolete(packId: Long, keepIds: List<Long>) {
+    /** Removes outdated joins and unprotected quotes together. */
+    @Transaction
+    suspend fun removeObsolete(packId: Long, keepIds: List<Long>) {
         deleteObsolete(packId, keepIds)
         detachObsolete(packId, keepIds)
     }

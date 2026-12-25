@@ -8,13 +8,14 @@ import androidx.room3.Update
 import androidx.room3.Transaction
 import com.po4yka.runatal.data.local.entity.QuoteEntity
 import com.po4yka.runatal.data.local.entity.TranslationRecordEntity
+import com.po4yka.runatal.data.seed.QuotePackSeedData
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Data Access Object for Quote operations.
  */
 @Dao
-internal interface QuoteDao {
+internal interface QuoteDao : PackContentMutations {
 
     /** Seeds only missing canonical identities without replacing existing quote rows. */
     @Transaction
@@ -147,9 +148,24 @@ internal interface QuoteDao {
                 invalidateContentTranslations(quote.id)
                 invalidateBackfillCompletion(quote.id)
             }
+            if (expectedTextLatin != quote.textLatin || expectedAuthor != quote.author) {
+                refreshReusedContent(quote.id)
+            }
             getById(quote.id)
         } else {
             null
+        }
+    }
+
+    /** Lists installed packs that reused a user quote before its text or attribution changed. */
+    @Query("SELECT p.id FROM quote_packs p JOIN pack_quotes pq ON pq.packId=p.id " +
+        "WHERE pq.quoteId=:quoteId AND p.isInLibrary=1")
+    suspend fun installedPackIds(quoteId: Long): List<Long>
+
+    private suspend fun refreshReusedContent(quoteId: Long) {
+        installedPackIds(quoteId).forEach { packId ->
+            val content = QuotePackSeedData.getPackQuotes(packId)
+            if (content.isNotEmpty()) installContent(packId, content)
         }
     }
 

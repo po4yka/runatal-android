@@ -310,6 +310,58 @@ class QuotePackContentDatabaseTest {
             .containsExactlyElementsIn(updated.take(2).map { it.textLatin })
     }
 
+    @Test
+    fun `editing reused text or author keeps the edited quote separate from the installed pack`() = runTest {
+        val quotes = database.quoteDao()
+        val packs = database.quotePackDao()
+        val originals = QuotePackSeedData.getPackQuotes(1L).take(2)
+        val users = originals.mapIndexed { index, original ->
+            original.copy(id = index + 1L, canonicalKey = null, isUserCreated = true, isFavorite = true)
+        }
+        quotes.insertAll(users)
+        repository.seedIfNeeded()
+        repository.setLibraryMembership(1L, true)
+        users.forEach { assertThat(quotes.installedPackIds(it.id)).containsExactly(1L) }
+        packs.insert(QuotePackEntity(99L, "Custom", "Custom content", "ᚠ", 1, true))
+        packs.insertMembership(PackQuoteEntity(99L, users.first().id))
+        val edits = listOf(users[0].copy(textLatin = "My text"), users[1].copy(author = "My attribution"))
+        edits.forEachIndexed { index, edit ->
+            val original = originals[index]
+            assertThat(quotes.updateUserContent(edit, original.textLatin, original.author)).isEqualTo(edit)
+            assertThat(quotes.installedPackIds(edit.id)).doesNotContain(1L)
+            val replacement = checkNotNull(packs.findRevision(checkNotNull(original.canonicalKey)))
+            assertThat(replacement.copy(id = 0L)).isEqualTo(original)
+            assertThat(quotes.installedPackIds(replacement.id)).containsExactly(1L)
+            assertThat(membershipCount(1L)).isEqualTo(4L)
+        }
+        QuotePackRepositoryImpl(packs).seedIfNeeded()
+        assertThat(membershipCount(1L)).isEqualTo(4L)
+        assertThat(quotes.installedPackIds(users.first().id)).containsExactly(99L)
+        edits.forEach { assertThat(quotes.getById(it.id)).isEqualTo(it) }
+    }
+
+    @Test
+    fun `failed pack replacement rolls back the user edit and the original join`() = runTest {
+        val quotes = database.quoteDao()
+        val user = QuotePackSeedData.getPackQuotes(1L).first().copy(id = 1L, isUserCreated = true, canonicalKey = null)
+        quotes.insert(user)
+        repository.seedIfNeeded()
+        repository.setLibraryMembership(1L, true)
+        database.useWriterConnection { connection ->
+            connection.usePrepared(
+                "CREATE TRIGGER fail_replacement BEFORE INSERT ON quotes WHEN NEW.canonicalKey='pack:1:0' " +
+                    "BEGIN SELECT RAISE(ABORT, 'replacement failed'); END"
+            ) { it.step() }
+        }
+        val failure = runCatching {
+            quotes.updateUserContent(user.copy(author = "Edited"), user.textLatin, user.author)
+        }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(SQLException::class.java)
+        assertThat(quotes.getById(user.id)).isEqualTo(user)
+        assertThat(quotes.installedPackIds(user.id)).containsExactly(1L)
+        assertThat(membershipCount(1L)).isEqualTo(4L)
+    }
+
     private suspend fun membershipCount(packId: Long): Long = database.useReaderConnection { connection ->
         connection.usePrepared("SELECT COUNT(*) FROM pack_quotes WHERE packId=?") { statement ->
             statement.bindLong(1, packId)
