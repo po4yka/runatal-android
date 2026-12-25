@@ -15,6 +15,7 @@ import com.po4yka.runatal.util.TimeProvider
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -61,6 +62,7 @@ class QuoteSeedingDatabaseTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun `startup retries a full disk without replacing existing quotes`() = runTest {
         val dao = database.quoteDao()
         dao.insert(userQuote)
