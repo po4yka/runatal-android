@@ -1,35 +1,36 @@
 package com.po4yka.runatal.ui.screens.share
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.po4yka.runatal.data.preferences.UserPreferences
+import com.po4yka.runatal.data.preferences.UserPreferencesManager
+import com.po4yka.runatal.domain.model.Quote
+import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
 import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.domain.repository.TranslationRepository
-import com.po4yka.runatal.domain.model.Quote
-import com.po4yka.runatal.data.preferences.UserPreferences
-import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
-import com.po4yka.runatal.domain.usecase.quote.BuildQuotePresentationUseCase
-import com.po4yka.runatal.domain.transliteration.TransliterationFactory
-import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
-import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
-import com.po4yka.runatal.domain.transliteration.CirthTransliterator
-import io.mockk.every
-import kotlinx.coroutines.flow.flowOf
-import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.translation.HistoricalStage
 import com.po4yka.runatal.domain.translation.TranslationDerivationKind
 import com.po4yka.runatal.domain.translation.TranslationFidelity
+import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.translation.TranslationResolutionStatus
 import com.po4yka.runatal.domain.translation.TranslationResult
+import com.po4yka.runatal.domain.transliteration.CirthTransliterator
+import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
+import com.po4yka.runatal.domain.transliteration.TransliterationFactory
+import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
+import com.po4yka.runatal.domain.usecase.quote.BuildQuotePresentationUseCase
+import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
 import com.po4yka.runatal.util.ShareAppearance
 import com.po4yka.runatal.util.ShareTemplate
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -69,6 +70,7 @@ class ShareViewModelTest {
     private fun createViewModel(
         quoteId: Long = 0L,
         translationRepository: TranslationRepository = NoOpTranslationRepository,
+        routeScript: RunicScript? = null,
         script: RunicScript = RunicScript.DEFAULT
     ): ShareViewModel {
         val preferences = mockk<UserPreferencesManager>()
@@ -76,12 +78,41 @@ class ShareViewModelTest {
         return ShareViewModel(
             quoteRepository = quoteRepository,
             quoteId = quoteId,
+            script = routeScript,
             buildQuotePresentationUseCase = BuildQuotePresentationUseCase(ResolveQuoteRenderingUseCase(
                 TransliterationFactory(ElderFutharkTransliterator(), YoungerFutharkTransliterator(), CirthTransliterator()),
                 translationRepository
             )),
             userPreferencesManager = preferences
         )
+    }
+
+    @Test
+    fun `bookmark write failure reports the error and keeps the reading in place`() = runTest {
+        coEvery { quoteRepository.getQuoteById(7L) } returns testQuote
+        val viewModel = createViewModel(quoteId = 7L)
+        coEvery { quoteRepository.toggleFavorite(any(), any()) } throws IOException("disk")
+        advanceUntilIdle()
+        val original = viewModel.uiState.value
+        assertThat(original).isInstanceOf(ShareUiState.Success::class.java)
+        viewModel.bookmarkMessages.test {
+            viewModel.toggleSaved()
+            assertThat(awaitItem()).isEqualTo("Could not update the bookmark. Try again.")
+            assertThat(viewModel.uiState.value).isEqualTo(original)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a history script overrides preferences until the reader switches scripts`() = runTest {
+        coEvery { quoteRepository.getQuoteById(7L) } returns testQuote
+        val reader = createViewModel(quoteId = 7L, routeScript = RunicScript.CIRTH)
+        advanceUntilIdle()
+        assertThat((reader.uiState.value as ShareUiState.Success).content.script).isEqualTo(RunicScript.CIRTH)
+        reader.selectScript(RunicScript.YOUNGER_FUTHARK)
+        advanceUntilIdle()
+        assertThat((reader.uiState.value as ShareUiState.Success).content.script)
+            .isEqualTo(RunicScript.YOUNGER_FUTHARK)
     }
 
     @Test
@@ -135,7 +166,7 @@ class ShareViewModelTest {
         val viewModel = createViewModel(quoteId = 7L)
         advanceUntilIdle()
 
-        assertThat(viewModel.uiState.value).isEqualTo(ShareUiState.Error("Failed to load quote: disk"))
+        assertThat(viewModel.uiState.value).isEqualTo(ShareUiState.Error("Cannot read this quote right now. Try opening it again."))
     }
 
     @Test
@@ -209,7 +240,7 @@ class ShareViewModelTest {
         coEvery { quoteRepository.getQuoteById(7L) } throws IOException("disk") andThen testQuote
         val viewModel = createViewModel(quoteId = 7L)
         advanceUntilIdle()
-        assertThat(viewModel.uiState.value).isEqualTo(ShareUiState.Error("Failed to load quote: disk"))
+        assertThat(viewModel.uiState.value).isEqualTo(ShareUiState.Error("Cannot read this quote right now. Try opening it again."))
 
         viewModel.retry()
         advanceUntilIdle()

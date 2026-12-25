@@ -48,11 +48,11 @@ class CoreFlowsUiTest {
         }
         composeRule.onNodeWithText("View full quote history").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("reading days", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("reading day", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        val summary = composeRule.onNodeWithText("reading days", substring = true).fetchSemanticsNode()
+        val summary = composeRule.onNodeWithText("reading day", substring = true).fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString { it.text }
-        assertTrue(summary, Regex("[1-9][0-9]* reading days").containsMatchIn(summary))
+        assertTrue(summary, Regex("[1-9][0-9]* reading days?").containsMatchIn(summary))
     }
 
     @Test
@@ -67,10 +67,8 @@ class CoreFlowsUiTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Verse").fetchSemanticsNodes().isNotEmpty()
         }
-        // performScrollTo moves only the closest scroll parent, which for a template is the horizontal row.
-        // Scroll the page to an action below that row first, so that the template is on screen for the click.
         composeRule.onNodeWithContentDescription("Export quote as image").performScrollTo()
-        // The Card template offers export actions; Verse also exposes the copy action.
+        composeRule.onNodeWithContentDescription("Copy quote").assertExists()
         composeRule.onNodeWithText("Verse").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithContentDescription("Copy quote").fetchSemanticsNodes().isNotEmpty()
@@ -85,6 +83,7 @@ class CoreFlowsUiTest {
     @Test
     fun settingsScreen_opensPrivacyPolicyInsideTheApp() {
         dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.onNode(hasText("About") and hasClickAction()).performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
@@ -101,21 +100,23 @@ class CoreFlowsUiTest {
     @Test
     fun settingsScreen_keepsReadingAndWidgetChoices() {
         dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         val choices = listOf("BabelStone Runic", "Rune Only", "Manual")
         choices.forEach { composeRule.onNodeWithText(it).performScrollTo().performClick() }
         val slider = composeRule.onNodeWithContentDescription("Rune size")
-        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1.2f) }
-        composeRule.onNodeWithTag("tab_today").performClick()
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(1.2f)) }
+        composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Widget content").fetchSemanticsNodes().isEmpty()
         }
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("120% before Large Runes").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("120%").fetchSemanticsNodes().isNotEmpty()
         }
         choices.forEach { composeRule.onNodeWithText(it).assertIsSelected() }
-        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(1f)) }
         listOf("Noto Sans Runic", "Rune + Latin", "Daily").forEach {
             composeRule.onNodeWithText(it).performScrollTo().performClick()
         }
@@ -125,6 +126,7 @@ class CoreFlowsUiTest {
     fun settingsScreen_canOpenNotificationSchedule_andReturn() {
         dismissOnboardingIfNeeded(composeRule)
 
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
@@ -137,7 +139,7 @@ class CoreFlowsUiTest {
 
         composeRule.onNodeWithText("Daily Quote Alert").performClick()
         composeRule.onNodeWithText("Pack Updates").performClick()
-        composeRule.onNodeWithText("Back to settings").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Back to settings").performClick()
 
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
@@ -152,17 +154,13 @@ class CoreFlowsUiTest {
         dismissOnboardingIfNeeded(composeRule)
 
         composeRule.onNodeWithTag("tab_create").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Create").fetchSemanticsNodes().isNotEmpty()
-        }
 
-        composeRule.onNodeWithText("New custom quote").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Create Quote").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("add_edit_quote_text").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(quoteText)
-        composeRule.onNodeWithTag("add_edit_author_text").performTextInput(quoteAuthor)
+        composeRule.onNodeWithTag("add_edit_author_text").performScrollTo().performTextInput(quoteAuthor)
         composeRule.onNodeWithTag("add_edit_save_button").performClick()
 
         composeRule.waitUntil(10_000) {
@@ -171,17 +169,17 @@ class CoreFlowsUiTest {
         composeRule.onNodeWithText("View in Library").performClick()
 
         composeRule.waitForIdle()
-        if (composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isEmpty() &&
+        if (composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isEmpty() &&
             composeRule.onAllNodesWithTag("tab_library").fetchSemanticsNodes().isNotEmpty()
         ) {
             composeRule.onNodeWithTag("tab_library").performClick()
         }
 
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty()
         }
 
-        val customFilter = hasText("Custom ", substring = true) and
+        val customFilter = hasText("Mine") and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         composeRule.onNode(customFilter).performClick()
         composeRule.waitUntil(10_000) {
@@ -189,7 +187,7 @@ class CoreFlowsUiTest {
         }
         composeRule.onNode(customFilter).assertIsSelected()
 
-        val quoteLabel = "\"$quoteText\""
+        val quoteLabel = quoteText
         composeRule.onNodeWithTag("quote_list_lazy")
             .performScrollToNode(hasText(quoteLabel, substring = false))
         composeRule.onNodeWithText(quoteLabel)
@@ -197,7 +195,7 @@ class CoreFlowsUiTest {
             .filterToOne(hasContentDescription("More actions"))
             .performClick()
 
-        composeRule.onNodeWithText("Edit Quote").performClick()
+        composeRule.onNodeWithText("Edit quote").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodes(hasTestTag("add_edit_quote_text") and hasText(quoteText))
                 .fetchSemanticsNodes().isNotEmpty()

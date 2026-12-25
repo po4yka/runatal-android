@@ -95,6 +95,21 @@ class TranslationViewModelTest {
     }
 
     @Test
+    fun `a local script does not change Today or follow a later font update`() = runTest {
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.selectScript(RunicScript.CIRTH)
+            advanceUntilIdle()
+            assertThat(preferencesFlow.value.selectedScript).isEqualTo(RunicScript.ELDER_FUTHARK)
+            preferencesFlow.value = preferencesFlow.value.copy(selectedFont = "noto")
+            advanceUntilIdle()
+            assertThat(viewModel.uiState.value.selectedScript).isEqualTo(RunicScript.CIRTH)
+            assertThat(viewModel.uiState.value.selectedFont).isEqualTo("noto")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `disabled translation ignores a restored mode and new requests`() = runTest {
         val handle = SavedStateHandle(mapOf("translation.mode" to TranslationMode.TRANSLATE.name))
         val disabled = TranslationViewModel(

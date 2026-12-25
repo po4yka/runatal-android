@@ -79,9 +79,7 @@ data class RunicControlSizeTokens(
 data class RunicIconSizeTokens(
     val compact: Dp,
     val inline: Dp,
-    val standard: Dp,
-    val appIcon: Dp,
-    val selectedAppIcon: Dp
+    val standard: Dp
 )
 
 /** Layout defaults for shared top app bars and their centered title treatment. */
@@ -111,12 +109,12 @@ data class RunicMotionTokens(
 }
 
 private val DefaultRunicShapeTokens = RunicShapeTokens(
-    heroCard = RoundedCornerShape(24.dp),
-    contentCard = RoundedCornerShape(16.dp),
+    heroCard = RoundedCornerShape(12.dp),
+    contentCard = RoundedCornerShape(8.dp),
     collectionCard = RoundedCornerShape(12.dp),
-    panel = RoundedCornerShape(20.dp),
+    panel = RoundedCornerShape(12.dp),
     bottomSheet = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-    segmentedControl = RoundedCornerShape(16.dp),
+    segmentedControl = RoundedCornerShape(12.dp),
     segment = RoundedCornerShape(12.dp),
     dialog = RoundedCornerShape(20.dp),
     skeleton = RoundedCornerShape(12.dp),
@@ -165,9 +163,7 @@ private val DefaultRunicControlSizeTokens = RunicControlSizeTokens(
 private val DefaultRunicIconSizeTokens = RunicIconSizeTokens(
     compact = 14.dp,
     inline = 16.dp,
-    standard = 18.dp,
-    appIcon = 21.dp,
-    selectedAppIcon = 23.dp
+    standard = 18.dp
 )
 
 private val DefaultRunicTopBarTokens = RunicTopBarTokens(
@@ -177,9 +173,9 @@ private val DefaultRunicTopBarTokens = RunicTopBarTokens(
 )
 
 private val DefaultRunicMotionTokens = RunicMotionTokens(
-    shortDurationMillis = 220,
-    mediumDurationMillis = 420,
-    longDurationMillis = 620,
+    shortDurationMillis = 140,
+    mediumDurationMillis = 180,
+    longDurationMillis = 260,
     revealStepMillis = 42,
     maxRevealDelayMillis = 1600,
     emphasizedEasing = FastOutSlowInEasing,

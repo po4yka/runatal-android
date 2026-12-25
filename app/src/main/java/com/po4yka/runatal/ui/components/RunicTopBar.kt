@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,18 +20,13 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.VectorPainter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
 
-/**
- * Shared centered top app bar for Runatal screens.
- *
- * It keeps title content centered while reserving symmetrical space for navigation
- * and trailing actions so screens do not reimplement the same bar structure.
- */
+/** App bar with room for large titles and intrinsic action widths. */
 @Composable
 fun RunicTopBar(
     modifier: Modifier = Modifier,
@@ -46,58 +41,16 @@ fun RunicTopBar(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = topBars.horizontalPadding,
-                    vertical = topBars.verticalPadding
-                )
-                .heightIn(min = controls.minimumTouchTarget)
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = topBars.horizontalPadding, vertical = topBars.verticalPadding)
+                .heightIn(min = controls.minimumTouchTarget),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RunicExpressiveTheme.spacing.tight)
         ) {
-            if (navigationIcon != null) {
-                Box(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    navigationIcon()
-                }
-            } else {
-                Spacer(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(controls.minimumTouchTarget)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .padding(horizontal = topBars.titleSideClearance),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(RunicExpressiveTheme.spacing.tight),
-                    content = titleContent
-                )
-            }
-
-            if (trailingContent != null) {
-                Box(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    trailingContent()
-                }
-            } else {
-                Spacer(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(controls.minimumTouchTarget)
-                )
-            }
+            navigationIcon?.invoke()
+            Column(modifier = Modifier.weight(1f), content = titleContent)
+            trailingContent?.invoke()
         }
     }
 }

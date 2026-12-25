@@ -5,30 +5,32 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
-import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
-import com.po4yka.runatal.domain.repository.QuoteRepository
-import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.RunicScript
+import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
+import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
+import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.domain.transliteration.TransliterationFactory
-import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
 import com.po4yka.runatal.domain.usecase.quote.BuildQuotePresentationUseCase
 import com.po4yka.runatal.domain.usecase.quote.LoadQuoteSurfaceUseCase
 import com.po4yka.runatal.domain.usecase.quote.QuotePresentation
 import com.po4yka.runatal.domain.usecase.quote.QuoteSurfaceSource
+import com.po4yka.runatal.domain.usecase.quote.ResolveQuoteRenderingUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
-import javax.inject.Inject
 
 /**
  * ViewModel for the Quote screen.
@@ -67,9 +69,13 @@ internal class QuoteViewModel @Inject constructor(
         )
     )
 
+    private val messages = Channel<String>(Channel.BUFFERED)
+    val bookmarkMessages = messages.receiveAsFlow()
+
     private val _uiState = MutableStateFlow<QuoteUiState>(QuoteUiState.Loading)
     val uiState: StateFlow<QuoteUiState> = _uiState.asStateFlow()
     private val localWordByWordOverride = MutableStateFlow<Boolean?>(null)
+    private var random = false
     private var currentQuote: Quote? = null
     private var pendingScriptRead: Pair<Long, RunicScript>? = null
     private var displayedDay: java.time.LocalDate? = null
@@ -103,9 +109,9 @@ internal class QuoteViewModel @Inject constructor(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IOException) {
-            _uiState.value = QuoteUiState.Error(e.message ?: "Failed to refresh quote")
+            showReadingError(e)
         } catch (e: IllegalStateException) {
-            _uiState.value = QuoteUiState.Error(e.message ?: "Invalid quote state")
+            showReadingError(e)
         }
     }
 
@@ -129,6 +135,7 @@ internal class QuoteViewModel @Inject constructor(
             )
 
             if (loadedQuoteSurface != null) {
+                random = false
                 currentQuote = loadedQuoteSurface.quote
                 recentQuoteCandidates = loadedQuoteSurface.recentQuoteCandidates
                 emitSuccessState(loadedQuoteSurface.presentation, resolvedPreferences)
@@ -138,11 +145,11 @@ internal class QuoteViewModel @Inject constructor(
                 _uiState.update { QuoteUiState.Empty }
             }
         } catch (e: IOException) {
-            _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load quote") }
+            showReadingError(e)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IllegalStateException) {
-            _uiState.update { QuoteUiState.Error(e.message ?: "Invalid state") }
+            showReadingError(e)
         }
     }
 
@@ -162,6 +169,7 @@ internal class QuoteViewModel @Inject constructor(
                 )
 
                 if (loadedQuoteSurface != null) {
+                    random = true
                     currentQuote = loadedQuoteSurface.quote
                     recentQuoteCandidates = loadedQuoteSurface.recentQuoteCandidates
                     emitSuccessState(loadedQuoteSurface.presentation, preferences)
@@ -171,11 +179,11 @@ internal class QuoteViewModel @Inject constructor(
                     _uiState.update { QuoteUiState.Empty }
                 }
             } catch (e: IOException) {
-                _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load random quote") }
+                showReadingError(e)
             } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: IllegalStateException) {
-                _uiState.update { QuoteUiState.Error(e.message ?: "Invalid state") }
+                throw e
+            } catch (e: IllegalStateException) {
+                showReadingError(e)
             }
         }
     }
@@ -199,24 +207,24 @@ internal class QuoteViewModel @Inject constructor(
     /**
      * Toggles the favorite status of the current quote.
      */
-    @Suppress("SwallowedException") // Intentionally silent fail for non-critical favorite toggle
     fun toggleFavorite() {
+        val quote = (_uiState.value as? QuoteUiState.Success)?.quote ?: return
         viewModelScope.launch {
-            val currentState = _uiState.value
-            if (currentState is QuoteUiState.Success) {
-                try {
-                    val nextFavoriteState = !currentState.quote.isFavorite
-                    quoteRepository.toggleFavorite(
-                        currentState.quote.id,
-                        nextFavoriteState
-                    )
-                    currentQuote = currentState.quote.copy(isFavorite = nextFavoriteState)
-                    applyPreferencesToCurrentQuote(userPreferencesManager.userPreferencesFlow.first())
-                } catch (_: IOException) {
-                    // Error toggling favorite, silently fail - non-critical operation
-                } catch (_: IllegalStateException) {
-                    // Invalid state, silently fail - non-critical operation
+            try {
+                val saved = !quote.isFavorite
+                quoteRepository.toggleFavorite(quote.id, saved)
+                if (currentQuote?.id == quote.id) {
+                    currentQuote = currentQuote?.copy(isFavorite = saved)
+                    applyPreferencesToCurrentQuote(latestPreferences)
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: IOException) {
+                Log.e(TAG, "Bookmark write failed", error)
+                messages.send("Could not update the bookmark. Try again.")
+            } catch (error: IllegalStateException) {
+                Log.e(TAG, "Bookmark state changed", error)
+                messages.send("Could not update the bookmark. Try again.")
             }
         }
     }
@@ -235,8 +243,8 @@ internal class QuoteViewModel @Inject constructor(
                 } catch (e: IOException) {
                     Log.e(TAG, "IO error deleting quote", e)
                 } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: IllegalStateException) {
+                    throw e
+                } catch (e: IllegalStateException) {
                     Log.e(TAG, "Invalid state deleting quote", e)
                 }
             }
@@ -327,9 +335,15 @@ internal class QuoteViewModel @Inject constructor(
                 wordByWordEnabled = wordByWordEnabled,
                 wordBreakdown = presentation.wordBreakdown,
                 rendering = presentation.rendering,
-                recentQuotes = updatedRecent
+                recentQuotes = updatedRecent,
+                random = random
             )
         }
+    }
+
+    private fun showReadingError(error: Exception) {
+        Log.e(TAG, "Could not load quote", error)
+        _uiState.value = QuoteUiState.Error("Try again or choose a quote from Library.")
     }
 
     private companion object {

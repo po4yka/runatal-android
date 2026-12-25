@@ -120,7 +120,7 @@ class PackDetailViewModelTest {
             advanceUntilIdle()
 
             assertThat(awaitItem()).isEqualTo(
-                PackDetailEvent.ShowMessage("Failed to update pack: disk")
+                PackDetailEvent.ShowMessage("Could not change this pack. Please try again.")
             )
             cancelAndIgnoreRemainingEvents()
         }

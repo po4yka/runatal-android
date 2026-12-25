@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,32 +24,39 @@ class SavedRunesUiTest {
     @Test
     fun bookmarkedReferenceIsReachableFromProfileAndCanBeRemoved() {
         dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.onNodeWithText("Rune References").performScrollTo().performClick()
         waitFor("Fehu")
         composeRule.onNodeWithText("Fehu").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Save rune").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Remove saved rune").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("Save rune").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithContentDescription("Remove saved rune").fetchSemanticsNodes().isNotEmpty()
         }
-        if (composeRule.onAllNodesWithText("Remove saved rune").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Remove saved rune").performClick()
-            waitFor("Save rune")
+        if (composeRule.onAllNodesWithContentDescription("Remove saved rune").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithContentDescription("Remove saved rune").performClick()
+            waitForAction("Save rune")
         }
-        composeRule.onNodeWithText("Save rune").performClick()
-        waitFor("Remove saved rune")
-        composeRule.onNodeWithContentDescription("Navigate back").performClick()
-        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+        composeRule.onNodeWithContentDescription("Save rune").performClick()
+        waitForAction("Remove saved rune")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithText("Profile").performScrollTo().performClick()
-        composeRule.onNodeWithText("Saved Runes").performScrollTo().performClick()
+        composeRule.onNodeWithText("Saved runes").performScrollTo().performClick()
         waitFor("Fehu")
         composeRule.onNodeWithText("Fehu").performClick()
-        waitFor("Remove saved rune")
-        composeRule.onNodeWithText("Remove saved rune").performClick()
-        waitFor("Save rune")
-        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+        waitForAction("Remove saved rune")
+        composeRule.onNodeWithContentDescription("Remove saved rune").performClick()
+        waitForAction("Save rune")
+        composeRule.onNodeWithContentDescription("Back").performClick()
         waitFor("Saved runes")
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Fehu").fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun waitForAction(description: String) {
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun waitFor(text: String) {

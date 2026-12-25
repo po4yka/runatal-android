@@ -35,56 +35,56 @@ val BabelStoneRunicRuled = FontFamily(
 )
 
 /**
- * Typography aligned to the Figma foundation sheet.
+ * Serif titles and quotations with sans serif controls and metadata.
  */
 val RunicTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = RobotoFlex,
+        fontFamily = FontFamily.Serif,
         fontSize = 40.sp,
         lineHeight = 44.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Normal,
         letterSpacing = (-0.6).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = RobotoFlex,
+        fontFamily = FontFamily.Serif,
         fontSize = 32.sp,
         lineHeight = 36.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Normal,
         letterSpacing = (-0.4).sp
     ),
     displaySmall = TextStyle(
-        fontFamily = RobotoFlex,
+        fontFamily = FontFamily.Serif,
         fontSize = 28.sp,
         lineHeight = 32.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Normal,
         letterSpacing = (-0.2).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = RobotoFlex,
-        fontSize = 24.sp,
-        lineHeight = 28.sp,
-        fontWeight = FontWeight.Bold,
+        fontFamily = FontFamily.Serif,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        fontWeight = FontWeight.Normal,
         letterSpacing = (-0.2).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = RobotoFlex,
+        fontFamily = FontFamily.Serif,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Normal,
         letterSpacing = (-0.1).sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = RobotoFlex,
+        fontFamily = FontFamily.Serif,
         fontSize = 20.sp,
         lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Normal,
         letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = RobotoFlex,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = FontFamily.Serif,
+        fontSize = 21.sp,
+        lineHeight = 27.sp,
+        fontWeight = FontWeight.Normal,
         letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
@@ -265,7 +265,7 @@ private fun metricsByScript(
 
 private fun fixedRunicMetrics(role: RunicTextRole): RunicMetricSpec? {
     return when (role) {
-        RunicTextRole.EditorPreview -> RunicMetricSpec(17.sp, 28.sp, 0.425.sp)
+        RunicTextRole.EditorPreview -> RunicMetricSpec(24.sp, 36.sp, 0.45.sp)
         RunicTextRole.EditorConfirmation -> RunicMetricSpec(13.sp, 21.sp, 0.39.sp)
         RunicTextRole.OnboardingSample -> RunicMetricSpec(16.sp, 24.sp, 0.96.sp)
         RunicTextRole.OnboardingReveal -> RunicMetricSpec(17.sp, 30.sp, 0.68.sp)
@@ -284,9 +284,9 @@ private fun runicMetricsForRole(role: RunicTextRole, script: RunicScript): Runic
         RunicTextRole.Default -> defaultMetrics
         RunicTextRole.QuoteHero -> metricsByScript(
             script = script,
-            elderFuthark = RunicMetricSpec(19.sp, 34.sp, 0.72.sp),
-            youngerFuthark = RunicMetricSpec(18.sp, 32.sp, 0.5.sp),
-            cirth = RunicMetricSpec(20.sp, 34.sp, 0.56.sp)
+            elderFuthark = RunicMetricSpec(33.sp, 45.sp, 0.72.sp),
+            youngerFuthark = RunicMetricSpec(32.sp, 44.sp, 0.5.sp),
+            cirth = RunicMetricSpec(34.sp, 46.sp, 0.56.sp)
         )
 
         RunicTextRole.QuoteCard -> metricsByScript(
@@ -370,9 +370,9 @@ fun supportingTextStyleForRole(
         SupportingTextRole.DateMeta -> typography.bodySmall
         SupportingTextRole.HelperText -> typography.bodySmall
         SupportingTextRole.CompactMeta -> typography.labelSmall
-        SupportingTextRole.QuoteTransliteration -> typography.bodySmall.copy(
-            fontStyle = FontStyle.Italic,
-            lineHeight = 20.sp
+        SupportingTextRole.QuoteTransliteration -> typography.titleLarge.copy(
+            fontSize = 22.sp,
+            lineHeight = 29.sp
         )
 
         SupportingTextRole.QuoteMeta -> typography.labelMedium.copy(

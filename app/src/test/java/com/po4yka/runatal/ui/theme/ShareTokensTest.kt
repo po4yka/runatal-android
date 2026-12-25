@@ -13,7 +13,7 @@ class ShareTokensTest {
         assertThat(palette.background).isEqualTo(FoundationDarkBackground)
         assertThat(palette.surface).isEqualTo(FoundationDarkSurfaceContainerLow)
         assertThat(palette.primaryText).isEqualTo(FoundationDarkOnSurface)
-        assertThat(palette.actionFill).isEqualTo(FoundationDarkInversePrimary)
+        assertThat(palette.actionFill).isEqualTo(FoundationDarkPrimary)
         assertThat(palette.utilityContent).isEqualTo(FoundationDarkOnSurface)
     }
 

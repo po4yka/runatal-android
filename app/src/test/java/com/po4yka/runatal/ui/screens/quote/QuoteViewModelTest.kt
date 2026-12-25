@@ -4,35 +4,35 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.data.preferences.UserPreferences
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
-import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
-import com.po4yka.runatal.domain.repository.QuoteRepository
-import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
-import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.model.QuoteLifecycleChange
 import com.po4yka.runatal.domain.model.QuoteLifecycleState
 import com.po4yka.runatal.domain.model.RunicScript
-import com.po4yka.runatal.domain.transliteration.CirthTransliterator
-import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
-import com.po4yka.runatal.domain.transliteration.TransliterationFactory
-import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
-import com.po4yka.runatal.domain.translation.TranslationMode
+import com.po4yka.runatal.domain.repository.NoOpTranslationRepository
+import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.ReadingHistoryRepository
+import com.po4yka.runatal.domain.repository.TranslationRepository
 import com.po4yka.runatal.domain.translation.HistoricalStage
 import com.po4yka.runatal.domain.translation.TranslationDerivationKind
 import com.po4yka.runatal.domain.translation.TranslationFidelity
+import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.translation.TranslationProvenanceEntry
 import com.po4yka.runatal.domain.translation.TranslationResolutionStatus
 import com.po4yka.runatal.domain.translation.TranslationResult
 import com.po4yka.runatal.domain.translation.TranslationTokenBreakdown
+import com.po4yka.runatal.domain.transliteration.CirthTransliterator
+import com.po4yka.runatal.domain.transliteration.ElderFutharkTransliterator
+import com.po4yka.runatal.domain.transliteration.TransliterationFactory
+import com.po4yka.runatal.domain.transliteration.YoungerFutharkTransliterator
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -101,6 +101,22 @@ class QuoteViewModelTest {
     }
 
     @Test
+    fun `bookmark write failure reports the error and keeps the reading in place`() = runTest {
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        viewModel = createViewModel()
+        coEvery { quoteRepository.toggleFavorite(any(), any()) } throws IOException("disk")
+        advanceUntilIdle()
+        val original = viewModel.uiState.value
+        assertThat(original).isInstanceOf(QuoteUiState.Success::class.java)
+        viewModel.bookmarkMessages.test {
+            viewModel.toggleFavorite()
+            assertThat(awaitItem()).isEqualTo("Could not update the bookmark. Try again.")
+            assertThat(viewModel.uiState.value).isEqualTo(original)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `viewModel loads quote of the day on initialization`() = runTest {
         coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
 
@@ -130,7 +146,7 @@ class QuoteViewModelTest {
         viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertThat(viewModel.uiState.value).isEqualTo(QuoteUiState.Error("disk"))
+        assertThat(viewModel.uiState.value).isEqualTo(QuoteUiState.Error("Try again or choose a quote from Library."))
     }
 
     @Test

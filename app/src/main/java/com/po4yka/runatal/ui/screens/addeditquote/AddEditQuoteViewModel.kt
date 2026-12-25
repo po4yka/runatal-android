@@ -270,12 +270,12 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                 Log.e(TAG, "IO error saving quote", e)
                 _uiState.update { it.copy(isSaving = false) }
                 recomputeDerivedState()
-                _events.send(AddEditQuoteEvent.ShowMessage("Failed to save quote: ${e.message}"))
+                _events.send(AddEditQuoteEvent.ShowMessage("Could not save. Your draft is still here."))
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state saving quote", e)
                 _uiState.update { it.copy(isSaving = false) }
                 recomputeDerivedState()
-                _events.send(AddEditQuoteEvent.ShowMessage("Invalid state: ${e.message}"))
+                _events.send(AddEditQuoteEvent.ShowMessage("Could not save. Copy your draft and reopen the quote."))
             }
         }
     }
@@ -294,12 +294,12 @@ internal class AddEditQuoteViewModel @AssistedInject constructor(
                 Log.e(TAG, "IO error deleting quote", e)
                 _uiState.update { it.copy(isDeleting = false) }
                 recomputeDerivedState()
-                _events.send(AddEditQuoteEvent.ShowMessage("Failed to delete quote: ${e.message}"))
+                _events.send(AddEditQuoteEvent.ShowMessage("Could not move this quote to trash."))
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state deleting quote", e)
                 _uiState.update { it.copy(isDeleting = false) }
                 recomputeDerivedState()
-                _events.send(AddEditQuoteEvent.ShowMessage("Invalid state: ${e.message}"))
+                _events.send(AddEditQuoteEvent.ShowMessage("Could not move this quote to trash."))
             }
         }
     }

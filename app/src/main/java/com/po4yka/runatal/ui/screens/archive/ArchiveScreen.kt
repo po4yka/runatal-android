@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,15 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,26 +46,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.po4yka.runatal.domain.model.QuoteLifecycleState
 import com.po4yka.runatal.domain.model.ArchivedQuote
+import com.po4yka.runatal.domain.model.QuoteLifecycleState
 import com.po4yka.runatal.ui.components.ConfirmationDialog
+import com.po4yka.runatal.ui.components.EmptyState
 import com.po4yka.runatal.ui.components.ErrorState
+import com.po4yka.runatal.ui.components.ReadingTabs
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
-import com.po4yka.runatal.ui.components.SegmentedControl
 import com.po4yka.runatal.ui.components.SkeletonCard
 import com.po4yka.runatal.ui.components.rememberShimmerBrush
 import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
@@ -162,7 +158,8 @@ fun ArchiveScreen(
             if (showEmptyTrashDialog) {
                 ConfirmationDialog(
                     title = "Empty trash?",
-                    message = "All deleted quotes will be permanently removed. This action cannot be undone.",
+                    message = "Quotes in trash · ${uiState.deletedQuotes.size}\n" +
+                        "This permanently deletes them. You cannot undo it.",
                     confirmLabel = "Empty Trash",
                     confirmIcon = Icons.Default.Delete,
                     onConfirm = {
@@ -199,26 +196,10 @@ private fun ArchiveTopBar(onNavigateBack: () -> Unit) {
 
 @Composable
 private fun ArchiveTabSelector(selectedTab: ArchiveTab, onTabSelected: (ArchiveTab) -> Unit) {
-    val tabs = listOf("Archived", "Hidden", "Deleted")
-    val selectedIndex = when (selectedTab) {
-        ArchiveTab.ARCHIVED -> 0
-        ArchiveTab.HIDDEN -> 1
-        ArchiveTab.DELETED -> 2
-    }
-
-    SegmentedControl(
-        segments = tabs,
-        selectedIndex = selectedIndex,
-        onSegmentSelected = { index ->
-            onTabSelected(
-                when (index) {
-                    0 -> ArchiveTab.ARCHIVED
-                    1 -> ArchiveTab.HIDDEN
-                    else -> ArchiveTab.DELETED
-                }
-            )
-        },
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+    ReadingTabs(
+        ArchiveTab.entries, selectedTab, onTabSelected,
+        label = { it.name.lowercase().replaceFirstChar(Char::uppercase) },
+        modifier = Modifier.padding(horizontal = 20.dp)
     )
 }
 
@@ -252,7 +233,7 @@ private fun ArchiveContent(
                 start = 20.dp,
                 end = 20.dp,
                 top = 10.dp,
-                bottom = if (showBottomAction) 100.dp else 24.dp
+                bottom = 12.dp
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -281,50 +262,15 @@ private fun ArchiveContent(
 
 @Composable
 private fun ArchiveInfoRow(uiState: ArchiveUiState) {
-    val (icon, text) = when (uiState.selectedTab) {
-        ArchiveTab.ARCHIVED -> Icons.Default.Archive to buildString {
-            append(uiState.archivedQuotes.size)
-            append(" archived quotes")
-            if (uiState.archivedQuotes.isNotEmpty()) {
-                append(" · Won't appear in daily rotation")
-            }
-        }
-
-        ArchiveTab.HIDDEN -> Icons.Default.VisibilityOff to buildString {
-            append(uiState.hiddenQuotes.size)
-            append(" hidden quotes")
-        }
-
-        ArchiveTab.DELETED -> Icons.Default.Delete to buildString {
-            append(uiState.deletedQuotes.size)
-            append(" recently deleted")
-            if (uiState.deletedQuotes.isNotEmpty()) {
-                append(" · Use Empty Trash to remove them permanently")
-            }
-        }
+    val count = uiState.quotesForSelectedTab.size
+    if (count == 0) return
+    val text = when (uiState.selectedTab) {
+        ArchiveTab.ARCHIVED -> "Excluded from Today"
+        ArchiveTab.HIDDEN -> "Hidden from the library"
+        ArchiveTab.DELETED -> "Emptying trash permanently deletes these quotes"
     }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-        )
-        Spacer(modifier = Modifier.size(8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    Text("$count · $text", Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -334,62 +280,54 @@ private fun ArchiveQuoteCard(
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().testTag("archive_quote_${quote.id}"),
-        shape = RunicExpressiveTheme.shapes.contentCard,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = CardDefaults.outlinedCardBorder()
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
-            Text(
-                text = "\u201C${quote.textLatin}\u201D",
-                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    Column(Modifier.fillMaxWidth().testTag("archive_quote_${quote.id}").padding(vertical = 12.dp)) {
+        Text(
+            text = "\u201C${quote.textLatin}\u201D",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = buildMetaText(quote, selectedTab),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = buildMetaText(quote, selectedTab),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = onRestore,
+                modifier = Modifier.size(RunicExpressiveTheme.controls.minimumTouchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Restore, contentDescription = "Restore quote",
+                    modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (selectedTab != ArchiveTab.DELETED) {
                 IconButton(
-                    onClick = onRestore,
+                    onClick = onDelete,
                     modifier = Modifier.size(RunicExpressiveTheme.controls.minimumTouchTarget)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Restore, contentDescription = "Restore quote",
-                        modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        imageVector = Icons.Default.Delete, contentDescription = "Move to trash",
+                        modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error
                     )
-                }
-                if (selectedTab != ArchiveTab.DELETED) {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(RunicExpressiveTheme.controls.minimumTouchTarget)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete, contentDescription = "Move to trash",
-                            modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error
-                        )
-                    }
                 }
             }
         }
+        HorizontalDivider(Modifier.padding(top = 10.dp))
     }
 }
 
@@ -410,7 +348,7 @@ private fun ArchiveBottomAction(
 ) {
     val actionConfig = when (selectedTab) {
         ArchiveTab.ARCHIVED, ArchiveTab.HIDDEN -> ArchiveActionConfig(
-            label = "Restore All",
+            label = "Restore all",
             icon = Icons.Default.Restore,
             onClick = onRestoreAll,
             colors = ButtonDefaults.buttonColors(
@@ -442,7 +380,7 @@ private fun ArchiveBottomAction(
             onClick = actionConfig.onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(RunicExpressiveTheme.controls.minimumTouchTarget),
+                .heightIn(min = RunicExpressiveTheme.controls.minimumTouchTarget),
             shape = RunicExpressiveTheme.shapes.segmentedControl,
             colors = actionConfig.colors
         ) {
@@ -464,7 +402,7 @@ private fun ArchiveSnackbar(data: SnackbarData) {
         modifier = Modifier.clip(RunicExpressiveTheme.shapes.segmentedControl),
         containerColor = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        actionColor = MaterialTheme.colorScheme.primary,
+        actionColor = MaterialTheme.colorScheme.inversePrimary,
         dismissActionContentColor = MaterialTheme.colorScheme.inverseOnSurface
     )
 }
@@ -491,39 +429,7 @@ private fun ArchiveEmptyState(selectedTab: ArchiveTab, modifier: Modifier = Modi
         )
     }
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(RunicExpressiveTheme.shapes.segmentedControl)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    EmptyState(icon, title, description, modifier)
 }
 
 @Composable

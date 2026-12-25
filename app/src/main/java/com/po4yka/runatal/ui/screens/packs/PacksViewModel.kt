@@ -1,26 +1,25 @@
 package com.po4yka.runatal.ui.screens.packs
 
-import android.util.Log
 import android.database.SQLException
-import java.io.IOException
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.po4yka.runatal.data.repository.QuotePackRepository
-import com.po4yka.runatal.domain.model.QuotePackContentCatalog
 import com.po4yka.runatal.domain.model.QuotePack
+import com.po4yka.runatal.domain.model.QuotePackContentCatalog
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import java.text.Normalizer
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.Normalizer
-import javax.inject.Inject
 
 /**
  * ViewModel for browsing curated quote packs with search and library management.
@@ -33,13 +32,14 @@ class PacksViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(PacksUiState())
     val uiState: StateFlow<PacksUiState> = _uiState.asStateFlow()
 
-    private val _searchQuery = MutableStateFlow("")
+    private var allPacks: List<QuotePack> = emptyList()
     private val _events = Channel<PacksEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
     /** @suppress */
     companion object {
         private const val TAG = "PacksViewModel"
+        private val combiningMarks = "\\p{Mn}+".toRegex()
     }
 
     private var loadJob: Job? = null
@@ -54,31 +54,16 @@ class PacksViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 quotePackRepository.seedIfNeeded()
-                combine(
-                    quotePackRepository.getAllPacksFlow(),
-                    _searchQuery
-                ) { allPacks, query ->
-                    val filtered = if (query.isBlank()) {
-                        allPacks
-                    } else {
-                        val q = normalize(query)
-                        allPacks.filter { pack ->
-                            val source = QuotePackContentCatalog.sourceLabel(pack)
-                            normalize(pack.name).contains(q) ||
-                                normalize(pack.description).contains(q) ||
-                                normalize(source).contains(q)
-                        }
+                quotePackRepository.getAllPacksFlow().collect { packs ->
+                    allPacks = packs
+                    _uiState.update { state ->
+                        state.copy(
+                            packs = filterPacks(state.searchQuery),
+                            totalCount = packs.size,
+                            libraryCount = packs.count { it.isInLibrary },
+                            isLoading = false
+                        )
                     }
-
-                    PacksUiState(
-                        packs = filtered,
-                        totalCount = allPacks.size,
-                        libraryCount = allPacks.count { it.isInLibrary },
-                        searchQuery = query,
-                        isLoading = false
-                    )
-                }.collect { newState ->
-                    _uiState.value = newState
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -96,7 +81,13 @@ class PacksViewModel @Inject constructor(
      * Updates the search query for filtering packs.
      */
     fun updateSearchQuery(query: String) {
-        _searchQuery.value = query
+        _uiState.update { it.copy(searchQuery = query, packs = filterPacks(query)) }
+    }
+
+    private fun filterPacks(query: String): List<QuotePack> {
+        if (query.isBlank()) return allPacks
+        val normalized = normalize(query.trim())
+        return allPacks.filter { matches(it, normalized) }
     }
 
     /**
@@ -129,18 +120,26 @@ class PacksViewModel @Inject constructor(
     private fun showLoadError(error: Exception) {
         Log.e(TAG, "Error loading packs", error)
         _uiState.update {
-            it.copy(isLoading = false, errorMessage = "Failed to load packs: ${error.message}")
+            it.copy(isLoading = false, errorMessage = "Try reopening Packs to load your collections.")
         }
     }
 
     private suspend fun showUpdateError(error: Exception) {
         Log.e(TAG, "Error toggling library status", error)
-        _events.send(PacksEvent.ShowMessage("Failed to update pack: ${error.message}"))
+        _events.send(PacksEvent.ShowMessage("Could not change this pack. Please try again."))
+    }
+
+    private fun matches(pack: QuotePack, query: String): Boolean {
+        val fields = listOf(pack.name, pack.description, pack.coverRune, QuotePackContentCatalog.sourceLabel(pack))
+        return fields.any { normalize(it).contains(query) } ||
+            QuotePackContentCatalog.previewQuotes(pack).any {
+                normalize(it.text).contains(query) || normalize(it.label).contains(query)
+            }
     }
 
     private fun normalize(value: String): String {
         return Normalizer.normalize(value, Normalizer.Form.NFD)
-            .replace("\\p{Mn}+".toRegex(), "")
+            .replace(combiningMarks, "")
             .lowercase()
     }
 }

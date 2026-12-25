@@ -46,6 +46,7 @@ class NavigationStateRestorationTest {
 
     private fun openSettings() {
         dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         awaitRestoredSettings()
     }

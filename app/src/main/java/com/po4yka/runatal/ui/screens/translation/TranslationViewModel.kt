@@ -132,7 +132,8 @@ internal class TranslationViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             userPreferencesManager.userPreferencesFlow.collectLatest { preferences ->
-                _selectedScript.value = preferences.selectedScript
+                _selectedScript.value = savedStateHandle.get<String>("translation.script")
+                    ?.let(RunicScript::valueOf) ?: preferences.selectedScript
                 _selectedFont.value = preferences.selectedFont
                 _persistedWordByWordEnabled.value = preferences.wordByWordTransliterationEnabled
             }
@@ -255,17 +256,15 @@ internal class TranslationViewModel @Inject constructor(
     }
 
     /**
-     * Selects the active output script and persists it as the preferred script.
+     * Keeps this output script local to the tools screen.
      */
     fun selectScript(script: RunicScript) {
+        savedStateHandle["translation.script"] = script.name
         _selectedScript.value = script
-        viewModelScope.launch {
-            userPreferencesManager.updateSelectedScript(script)
-        }
     }
 
     /**
-     * Rotates to the next script. Used by the compact Figma quick action.
+     * Rotates to the next script.
      */
     fun cycleScript() {
         val scripts = RunicScript.entries

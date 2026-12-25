@@ -255,7 +255,7 @@ class RunatalWidget() : GlanceAppWidget() {
                     )
                     Spacer(modifier = GlanceModifier.width(10.dp))
                     Text(
-                        text = if (state.refreshOnTap) "Runatal · Tap to refresh" else "Runatal · Quote of the Day",
+                        text = if (state.refreshOnTap) "Runatal · Tap to refresh" else "Runatal · Today",
                         style = TextStyle(
                             color = widgetColor(state.palette.onSurfaceVariant),
                             fontSize = 10.sp
@@ -338,7 +338,7 @@ class RunatalWidget() : GlanceAppWidget() {
                     if (caption.latinText.isNotEmpty()) {
                         Spacer(modifier = GlanceModifier.height(4.dp))
                         Text(
-                            text = "\"${caption.latinText}\"",
+                            text = caption.latinText,
                             style = TextStyle(
                                 color = widgetColor(state.palette.onSurfaceVariant),
                                 fontSize = 12.sp
@@ -403,14 +403,12 @@ class RunatalWidget() : GlanceAppWidget() {
     private fun ScriptChip(state: WidgetState) {
         Box(
             modifier = GlanceModifier
-                .background(widgetColor(state.palette.surfaceMuted))
-                .cornerRadius(10.dp)
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Text(
                 text = state.scriptLabel,
                 style = TextStyle(
-                    color = widgetColor(state.palette.onSurfaceVariant),
+                    color = widgetColor(state.palette.primary),
                     fontSize = 9.sp
                 )
             )
@@ -426,14 +424,14 @@ class RunatalWidget() : GlanceAppWidget() {
         Box(
             modifier = GlanceModifier
                 .size(size)
-                .background(widgetColor(state.palette.surfaceMuted))
-                .cornerRadius(16.dp),
+                .background(widgetColor(state.palette.primaryContainer))
+                .cornerRadius(4.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "\u16B1",
                 style = TextStyle(
-                    color = widgetColor(state.palette.onSurfaceVariant),
+                    color = widgetColor(state.palette.primary),
                     fontSize = textSize,
                     textAlign = TextAlign.Center
                 )

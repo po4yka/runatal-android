@@ -112,12 +112,12 @@ class PackDetailViewModel @AssistedInject constructor(
 
     private fun showLoadError(error: Exception) {
         Log.e(TAG, "Error loading pack", error)
-        _uiState.value = PackDetailUiState.Error("Failed to load pack: ${error.message}")
+        _uiState.value = PackDetailUiState.Error("Return to Packs and open this selection again.")
     }
 
     private suspend fun showUpdateError(error: Exception) {
         Log.e(TAG, "Error toggling library status", error)
-        _events.send(PackDetailEvent.ShowMessage("Failed to update pack: ${error.message}"))
+        _events.send(PackDetailEvent.ShowMessage("Could not change this pack. Please try again."))
     }
 
     /**

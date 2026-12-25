@@ -6,12 +6,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,23 +14,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.SettingItem
 import com.po4yka.runatal.ui.components.SettingSection
 import com.po4yka.runatal.ui.components.toggleStateDescription
@@ -61,7 +63,16 @@ internal fun NotificationSettingsScreen(
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { paddingValues ->
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            RunicTopBar(navigationIcon = {
+                IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to settings") }
+            }) {
+                Text("Notifications", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -70,17 +81,7 @@ internal fun NotificationSettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text(
-                text = "Notifications",
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = "Quote delivery & reminders",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
+            state.deliveryNotice?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             if (!state.permissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Button(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
                     Text("Allow Notifications")
@@ -95,55 +96,33 @@ internal fun NotificationSettingsScreen(
                 }
             )
 
-            SettingSection(title = "Notification requests") {
+            SettingSection(title = "Reminders") {
                 NotificationToggleItem(
                     title = "Daily Quote Alert",
-                    subtitle = "A daily local quote reminder. " +
-                        state.deliveryStatus(state.dailyQuote, state.dailyAllowed),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
+                    subtitle = state.reminderText(
+                        "Remind me to read today’s quote.", state.dailyQuote, state.dailyAllowed
+                    ),
                     checked = state.dailyQuote,
                     onCheckedChange = viewModel::updateDailyQuote
                 )
                 NotificationToggleItem(
                     title = "Streak Reminders",
-                    subtitle = "Only when yesterday's reading streak needs today's reading. " +
-                        state.deliveryStatus(state.streak, state.streakAllowed),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
+                    subtitle = state.reminderText(
+                        "Remind me when my reading streak is at risk.", state.streak, state.streakAllowed
+                    ),
                     checked = state.streak,
                     onCheckedChange = viewModel::updateStreak
                 )
                 NotificationToggleItem(
                     title = "Pack Updates",
-                    subtitle = "Real changes to packs bundled with app updates. " +
-                        state.deliveryStatus(state.packUpdates, state.packsAllowed),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
+                    subtitle = state.reminderText(
+                        "Tell me when an update changes a pack.", state.packUpdates, state.packsAllowed
+                    ),
                     checked = state.packUpdates,
                     onCheckedChange = viewModel::updatePackUpdates
                 )
             }
 
-            SettingItem(
-                title = "Back to settings",
-                onClick = onNavigateBack
-            )
         }
     }
 }
@@ -152,7 +131,6 @@ internal fun NotificationSettingsScreen(
 private fun NotificationToggleItem(
     title: String,
     subtitle: String,
-    icon: @Composable () -> Unit,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -161,22 +139,7 @@ private fun NotificationToggleItem(
         subtitle = subtitle,
         onClick = { onCheckedChange(!checked) },
         role = Role.Switch,
-        stateDescription = "${toggleStateDescription(checked)}. $subtitle",
-        leadingIcon = icon,
-        trailing = {
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.semantics(mergeDescendants = true) {},
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.surface,
-                    checkedTrackColor = MaterialTheme.colorScheme.secondary,
-                    checkedBorderColor = MaterialTheme.colorScheme.secondary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
-            )
-        }
+        stateDescription = toggleStateDescription(checked),
+        trailing = { Switch(checked = checked, onCheckedChange = null) }
     )
 }

@@ -33,11 +33,11 @@ class WordByWordTransliterationUiTest {
         dismissOnboardingIfNeeded(composeRule)
 
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("quote_word_by_word_toggle").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("quote_transliteration_toggle").fetchSemanticsNodes().isNotEmpty()
         }
 
-        if (composeRule.onAllNodesWithContentDescription("Show transliteration").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithContentDescription("Show transliteration").performClick()
+        if (composeRule.onAllNodesWithContentDescription("Show original").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithContentDescription("Show original").performClick()
         }
 
         val wordToggle = hasTestTag("quote_word_by_word_toggle")
@@ -47,7 +47,7 @@ class WordByWordTransliterationUiTest {
         }
         // Other journeys persist this setting; start from the full-transliteration state.
         if (composeRule.onAllNodes(wordToggle and isSelected()).fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithTag("quote_word_by_word_toggle").performClick()
+            composeRule.onNodeWithTag("quote_word_by_word_toggle").performScrollTo().performClick()
         }
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodes(wordToggle and isSelected()).fetchSemanticsNodes().isEmpty() &&
@@ -55,7 +55,7 @@ class WordByWordTransliterationUiTest {
         }
         assertTrue(wordBreakdown.fetchSemanticsNodes().isEmpty())
 
-        composeRule.onNodeWithTag("quote_word_by_word_toggle").performClick()
+        composeRule.onNodeWithTag("quote_word_by_word_toggle").performScrollTo().performClick()
 
         composeRule.waitUntil(10_000) {
             wordBreakdown.fetchSemanticsNodes().isNotEmpty()
@@ -67,14 +67,15 @@ class WordByWordTransliterationUiTest {
     fun translationScreen_wordToggleShowsBreakdownSection() {
         dismissOnboardingIfNeeded(composeRule)
 
+        composeRule.onNodeWithTag("quick_settings").performClick()
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("Translation").performScrollTo().performClick()
+        composeRule.onNodeWithText("Rune tools").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Translate").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Rune tools").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNodeWithTag("translation_input_text").performTextInput("rune stone")

@@ -79,13 +79,20 @@ data class NotificationSettingsUiState(
     val packsAllowed: Boolean = false,
     val errorMessage: String? = null
 ) {
-    /** Reports effective delivery honestly even when the requested preference defaults to on. */
-    fun deliveryStatus(requested: Boolean, channelAllowed: Boolean): String = when {
-        errorMessage != null -> errorMessage
-        !requested -> "Off in Runatal"
-        !permissionGranted -> "Requested · Blocked until notification permission is allowed"
-        !appEnabled -> "Requested · Blocked in Android notification settings"
-        !channelAllowed -> "Requested · Channel disabled in Android notification settings"
-        else -> "Requested · Allowed by Android"
-    }
+    /** A system restriction applies to all reminders. Show it once above the list. */
+    val deliveryNotice: String?
+        get() = when {
+            errorMessage != null -> errorMessage
+            !permissionGranted -> "Allow notifications to receive reminders."
+            !appEnabled -> "Notifications are off in Android settings."
+            else -> null
+        }
+
+    /** Show channel restrictions only when Android permits notifications for the app. */
+    fun reminderText(description: String, requested: Boolean, channelAllowed: Boolean): String =
+        if (requested && !channelAllowed && deliveryNotice == null) {
+            "$description This channel is off in Android settings."
+        } else {
+            description
+        }
 }

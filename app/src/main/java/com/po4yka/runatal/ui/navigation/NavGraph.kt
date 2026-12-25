@@ -13,69 +13,74 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.scene.Scene
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEvent
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.ui.screens.about.AboutScreen
 import com.po4yka.runatal.ui.screens.addeditquote.AddEditQuoteScreen
 import com.po4yka.runatal.ui.screens.archive.ArchiveScreen
-import com.po4yka.runatal.ui.screens.create.CreateScreen
+import com.po4yka.runatal.ui.screens.history.ReadingHistoryScreen
 import com.po4yka.runatal.ui.screens.notificationsettings.NotificationSettingsScreen
 import com.po4yka.runatal.ui.screens.onboarding.OnboardingScreen
 import com.po4yka.runatal.ui.screens.packs.PackDetailScreen
 import com.po4yka.runatal.ui.screens.packs.PacksScreen
-import com.po4yka.runatal.ui.screens.references.SavedRunesScreen
-import com.po4yka.runatal.ui.screens.history.ReadingHistoryScreen
 import com.po4yka.runatal.ui.screens.profile.ProfileScreen
+import com.po4yka.runatal.ui.screens.quote.QuoteReader
 import com.po4yka.runatal.ui.screens.quote.QuoteScreen
 import com.po4yka.runatal.ui.screens.quotelist.QuoteListScreen
 import com.po4yka.runatal.ui.screens.references.ReferencesScreen
 import com.po4yka.runatal.ui.screens.references.RuneDetailScreen
+import com.po4yka.runatal.ui.screens.references.SavedRunesScreen
 import com.po4yka.runatal.ui.screens.settings.SettingsScreen
 import com.po4yka.runatal.ui.screens.share.ShareScreen
 import com.po4yka.runatal.ui.screens.translation.TranslationAccuracyScreen
 import com.po4yka.runatal.ui.screens.translation.TranslationScreen
 import com.po4yka.runatal.ui.theme.LocalReduceMotion
 import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
-import androidx.navigationevent.NavigationEvent
 
 /**
  * Main navigation graph using Navigation 3.
@@ -92,9 +97,9 @@ fun NavGraph(
     // Keep the saved stack intact and defer navigation until the persisted startup decision is known.
     if (hasCompletedOnboarding == null) return
 
+    var showingPacks by rememberSaveable { mutableStateOf(false) }
     val currentRoute = backStack.lastOrNull() ?: QuoteRoute
-    val showBottomBar = currentRoute is QuoteRoute || currentRoute is QuoteListRoute ||
-        currentRoute is CreateRoute || currentRoute is SettingsRoute
+    val showBottomBar = currentRoute.isRoot()
     val reducedMotion = LocalReduceMotion.current
     val motion = RunicExpressiveTheme.motion
 
@@ -113,167 +118,118 @@ fun NavGraph(
         base = motion.shortDurationMillis
     )
 
-    Scaffold(
-        bottomBar = {
-            AnimatedVisibility(
-                visible = showBottomBar,
-                enter = bottomBarEnterTransition(reducedMotion, bottomBarDuration),
-                exit = bottomBarExitTransition(reducedMotion, bottomBarDuration)
-            ) {
-                TopLevelBottomBar(currentRoute = currentRoute, backStack = backStack)
-            }
-        }
-    ) { paddingValues ->
-        NavDisplay(
-            backStack = backStack,
-            onBack = { backStack.removeLastOrNull() },
-            modifier = Modifier
-                .padding(paddingValues)
-                .consumeWindowInsets(paddingValues)
-                .testTag("nav_content"),
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator()
-            ),
-            transitionSpec = {
-                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = true)
-            },
-            popTransitionSpec = {
-                sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = false)
-            },
-            predictivePopTransitionSpec = { swipeEdge ->
-                val duration = motion.duration(
-                    reducedMotion = reducedMotion,
-                    base = motion.shortDurationMillis
-                )
-                if (duration == 0) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    val fromRight = swipeEdge == NavigationEvent.EDGE_RIGHT
-                    val direction = if (fromRight) {
-                        slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Right)
-                    } else {
-                        slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Left)
-                    }
-                    direction.first(duration, motion.standardEasing) togetherWith
-                        direction.second(duration, motion.standardEasing)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val rail = maxWidth >= 600.dp
+        Scaffold(
+            bottomBar = {
+                AnimatedVisibility(
+                    visible = showBottomBar && !rail,
+                    enter = bottomBarEnterTransition(reducedMotion, bottomBarDuration),
+                    exit = bottomBarExitTransition(reducedMotion, bottomBarDuration)
+                ) {
+                    TopLevelBottomBar(currentRoute, backStack)
                 }
-            },
-            entryProvider = navEntryProvider(
-                backStack = backStack,
-                selectedScript = selectedScript,
-                onSelectOnboardingStyle = onSelectOnboardingStyle,
-                onCompleteOnboarding = onCompleteOnboarding
-            )
-        )
-    }
-}
-
-@Composable
-private fun TopLevelBottomBar(
-    currentRoute: NavKey,
-    backStack: MutableList<NavKey>
-) {
-    val destinations = listOf(
-        TopLevelDestination("Today", Icons.Default.AutoAwesome, QuoteRoute, "tab_today"),
-        TopLevelDestination("Library", Icons.AutoMirrored.Filled.MenuBook, QuoteListRoute, "tab_library"),
-        TopLevelDestination("Create", Icons.Default.EditNote, CreateRoute, "tab_create"),
-        TopLevelDestination("Settings", Icons.Default.Settings, SettingsRoute, "tab_settings")
-    )
-    val navigationPadding = WindowInsets.navigationBars.asPaddingValues()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = 10.dp,
-                end = 10.dp,
-                top = 4.dp,
-                bottom = navigationPadding.calculateBottomPadding().coerceAtLeast(10.dp)
-            )
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 0.dp,
-            shadowElevation = 2.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                destinations.forEach { destination ->
-                    TopLevelBottomBarItem(
-                        label = destination.label,
-                        icon = destination.icon,
-                        selected = currentRoute::class == destination.route::class,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(destination.testTag),
-                        onClick = { switchTopLevelRoute(backStack, destination.route) }
+            }
+        ) { paddingValues ->
+            Row(Modifier.fillMaxSize().padding(paddingValues).consumeWindowInsets(paddingValues)) {
+                if (showBottomBar && rail) TopLevelRail(currentRoute, backStack)
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { backStack.removeLastOrNull() },
+                    modifier = Modifier.weight(1f).testTag("nav_content"),
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator()
+                    ),
+                    transitionSpec = {
+                        sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = true)
+                    },
+                    popTransitionSpec = {
+                        sceneTransitionOrNone(bottomBarDuration, motion.standardEasing, forward = false)
+                    },
+                    predictivePopTransitionSpec = { swipeEdge ->
+                        val duration = motion.duration(
+                            reducedMotion = reducedMotion,
+                            base = motion.shortDurationMillis
+                        )
+                        if (duration == 0) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val fromRight = swipeEdge == NavigationEvent.EDGE_RIGHT
+                            val direction = if (fromRight) {
+                                slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Right)
+                            } else {
+                                slideTransitionPair(AnimatedContentTransitionScope.SlideDirection.Left)
+                            }
+                            direction.first(duration, motion.standardEasing) togetherWith
+                                direction.second(duration, motion.standardEasing)
+                        }
+                    },
+                    entryProvider = navEntryProvider(
+                        showingPacks = showingPacks,
+                        onShowPacks = { showingPacks = it },
+                        backStack = backStack,
+                        selectedScript = selectedScript,
+                        onSelectOnboardingStyle = onSelectOnboardingStyle,
+                        onCompleteOnboarding = onCompleteOnboarding
                     )
-                }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TopLevelBottomBarItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
+private fun TopLevelRail(currentRoute: NavKey, backStack: MutableList<NavKey>) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp)
-            .semantics { contentDescription = label },
+        Modifier.width(96.dp).verticalScroll(rememberScrollState()).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        destinations.forEach { item ->
+            Destination(item, currentRoute, backStack, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun TopLevelBottomBar(currentRoute: NavKey, backStack: MutableList<NavKey>) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            destinations.forEach { item ->
+                Destination(item, currentRoute, backStack, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Destination(
+    item: TopLevelDestination,
+    currentRoute: NavKey,
+    backStack: MutableList<NavKey>,
+    modifier: Modifier
+) {
+    val active = currentRoute == item.route
+    val ink = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier.testTag(item.testTag)
+            .selectable(active, role = Role.Tab) { switchTopLevelRoute(backStack, item.route) }
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = 56.dp, height = 32.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
+        Icon(item.icon, null, Modifier.size(22.dp), tint = ink)
+        Text(item.label, style = MaterialTheme.typography.labelMedium, color = ink, textAlign = TextAlign.Center)
     }
 }
+
+private val destinations = listOf(
+    TopLevelDestination("Today", Icons.AutoMirrored.Filled.MenuBook, QuoteRoute, "tab_today"),
+    TopLevelDestination("Library", Icons.AutoMirrored.Filled.LibraryBooks, QuoteListRoute, "tab_library"),
+    TopLevelDestination("Write", Icons.Default.Edit, CreateRoute, "tab_create"),
+    TopLevelDestination("Runes", Icons.Default.GridView, ReferencesRoute, "tab_runes")
+)
 
 private data class TopLevelDestination(
     val label: String,
@@ -284,19 +240,25 @@ private data class TopLevelDestination(
 
 @Composable
 private fun navEntryProvider(
+    showingPacks: Boolean,
+    onShowPacks: (Boolean) -> Unit,
     backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) = entryProvider<NavKey> {
-    OnboardingEntries(backStack, selectedScript, onSelectOnboardingStyle, onCompleteOnboarding)
-    TopLevelEntries(backStack)
-    DetailEntries(backStack)
+    OnboardingEntries(selectedScript, onSelectOnboardingStyle, onCompleteOnboarding)
+    val viewLibrary = {
+        while (backStack.isNotEmpty() && !backStack.last().isRoot()) backStack.removeLastOrNull()
+        onShowPacks(false)
+        switchTopLevelRoute(backStack, QuoteListRoute)
+    }
+    TopLevelEntries(backStack, selectedScript, showingPacks, onShowPacks, viewLibrary)
+    DetailEntries(backStack, selectedScript, viewLibrary)
 }
 
 @Composable
 private fun EntryProviderScope<NavKey>.OnboardingEntries(
-    backStack: MutableList<NavKey>,
     selectedScript: RunicScript,
     onSelectOnboardingStyle: (RunicScript, String) -> Unit,
     onCompleteOnboarding: () -> Unit
@@ -305,43 +267,45 @@ private fun EntryProviderScope<NavKey>.OnboardingEntries(
         OnboardingScreen(
             selectedScript = selectedScript,
             onChooseStyle = onSelectOnboardingStyle,
-            onComplete = {
-                onCompleteOnboarding()
-                switchTopLevelRoute(backStack, QuoteRoute)
-            }
+            onComplete = onCompleteOnboarding
         )
     }
 }
 
 @Composable
 private fun EntryProviderScope<NavKey>.TopLevelEntries(
-    backStack: MutableList<NavKey>
+    backStack: MutableList<NavKey>,
+    selectedScript: RunicScript,
+    showingPacks: Boolean,
+    onShowPacks: (Boolean) -> Unit,
+    viewLibrary: () -> Unit
 ) {
     entry<QuoteRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteScreen(
             onNavigateToHistory = { backStack.add(ReadingHistoryRoute) },
-            onNavigateToShare = { quoteId ->
-                backStack.add(ShareRoute(quoteId = quoteId))
-            },
-            onBrowseLibrary = {
-                switchTopLevelRoute(backStack, QuoteListRoute)
-            }
+            onNavigateToShare = { id, script -> backStack.add(ShareRoute(id, script)) },
+            onSettings = { backStack.add(SettingsRoute) },
+            onRead = { id, script -> backStack.add(ReadQuoteRoute(id, script)) },
+            onOpenRune = { id, example -> backStack.add(RuneDetailRoute(id, example)) },
+            onBrowseLibrary = viewLibrary
         )
     }
-    entry<SettingsRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
+    entry<SettingsRoute> {
         SettingsScreen(
+            onNavigateBack = { backStack.removeLastOrNull() },
             onNavigateToNotifications = {
                 backStack.add(NotificationSettingsRoute)
             },
             onNavigateToAbout = { backStack.add(AboutRoute) },
             onNavigateToProfile = { backStack.add(ProfileRoute) },
-            onNavigateToReferences = { backStack.add(ReferencesRoute) },
+            onNavigateToReferences = { backStack.add(ReferenceLookupRoute) },
             onNavigateToTranslation = { backStack.add(TranslationRoute) },
             onNavigateToPacks = { backStack.add(PacksRoute) }
         )
     }
     entry<QuoteListRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
         QuoteListScreen(
+            onRead = { id, script -> backStack.add(ReadQuoteRoute(id, script)) },
             onNavigateToAddQuote = {
                 backStack.add(AddEditQuoteRoute())
             },
@@ -354,16 +318,25 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
             onNavigateToArchive = {
                 backStack.add(ArchiveRoute)
             },
-            onNavigateToPacks = {
-                backStack.add(PacksRoute)
-            }
+            showingPacks = showingPacks,
+            onShowPacks = onShowPacks,
+            onOpenPack = { backStack.add(PackDetailRoute(it)) }
         )
     }
     entry<CreateRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
-        CreateScreen(
-            onCreateQuote = { backStack.add(AddEditQuoteRoute()) },
-            onBrowsePacks = { backStack.add(PacksRoute) },
-            onOpenTranslation = { backStack.add(TranslationRoute) }
+        AddEditQuoteScreen(
+            quoteId = 0,
+            onNavigateBack = { switchTopLevelRoute(backStack, QuoteRoute) },
+            onViewLibrary = viewLibrary,
+            onOpenTools = { backStack.add(TranslationRoute) },
+            onOpenRune = { id, example -> backStack.add(RuneDetailRoute(id, example)) }
+        )
+    }
+    entry<ReferencesRoute>(metadata = mapOf(ROUTE_KIND to RouteKind.TOP_LEVEL)) {
+        ReferencesScreen(
+            initialScript = selectedScript,
+            onSavedRunes = { backStack.add(SavedRunesRoute) },
+            onNavigateToRuneDetail = { backStack.add(RuneDetailRoute(it)) }
         )
     }
     entry<PacksRoute> {
@@ -378,26 +351,23 @@ private fun EntryProviderScope<NavKey>.TopLevelEntries(
 
 @Composable
 private fun EntryProviderScope<NavKey>.DetailEntries(
-    backStack: MutableList<NavKey>
+    backStack: MutableList<NavKey>,
+    selectedScript: RunicScript,
+    viewLibrary: () -> Unit
 ) {
     entry<AddEditQuoteRoute> { route ->
         AddEditQuoteScreen(
             quoteId = route.quoteId,
+            onOpenRune = { id, example -> backStack.add(RuneDetailRoute(id, example)) },
             onNavigateBack = { backStack.removeLastOrNull() },
-            onViewLibrary = {
-                backStack.clear()
-                backStack.add(QuoteListRoute)
-            }
+            onViewLibrary = viewLibrary
         )
     }
     entry<PackDetailRoute> { route ->
         PackDetailScreen(
             packId = route.packId,
             onNavigateBack = { backStack.removeLastOrNull() },
-            onViewLibrary = {
-                backStack.clear()
-                backStack.add(QuoteListRoute)
-            }
+            onViewLibrary = viewLibrary
         )
     }
     entry<ArchiveRoute> {
@@ -405,8 +375,10 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
             onNavigateBack = { backStack.removeLastOrNull() }
         )
     }
-    entry<ReferencesRoute> {
+    entry<ReferenceLookupRoute> {
         ReferencesScreen(
+            initialScript = selectedScript,
+            onSavedRunes = { backStack.add(SavedRunesRoute) },
             onNavigateBack = { backStack.removeLastOrNull() },
             onNavigateToRuneDetail = { runeId ->
                 backStack.add(RuneDetailRoute(runeId))
@@ -416,17 +388,29 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
     entry<RuneDetailRoute> { route ->
         RuneDetailScreen(
             runeId = route.runeId,
+            example = route.example,
+            onAdjacent = { id -> backStack[backStack.lastIndex] = RuneDetailRoute(id) },
             onNavigateBack = { backStack.removeLastOrNull() }
+        )
+    }
+    entry<ReadQuoteRoute> { route ->
+        QuoteReader(
+            route.quoteId, route.script,
+            onBack = { backStack.removeLastOrNull() },
+            onShare = { backStack.add(ShareRoute(route.quoteId, it)) },
+            onOpenRune = { id, example -> backStack.add(RuneDetailRoute(id, example)) }
         )
     }
     entry<ShareRoute> { route ->
         ShareScreen(
+            script = route.script,
             quoteId = route.quoteId,
             onNavigateBack = { backStack.removeLastOrNull() }
         )
     }
     entry<TranslationRoute> {
         TranslationScreen(
+            onOpenRune = { id, example -> backStack.add(RuneDetailRoute(id, example)) },
             onNavigateBack = { backStack.removeLastOrNull() },
             onNavigateToAccuracyContext = { backStack.add(TranslationAccuracyRoute) }
         )
@@ -434,13 +418,13 @@ private fun EntryProviderScope<NavKey>.DetailEntries(
     entry<TranslationAccuracyRoute> {
         TranslationAccuracyScreen(
             onNavigateBack = { backStack.removeLastOrNull() },
-            onNavigateToReferences = { backStack.add(ReferencesRoute) }
+            onNavigateToReferences = { backStack.add(ReferenceLookupRoute) }
         )
     }
     entry<ReadingHistoryRoute> {
         ReadingHistoryScreen(
             onNavigateBack = { backStack.removeLastOrNull() },
-            onShareQuote = { backStack.add(ShareRoute(it)) }
+            onReadQuote = { id, script -> backStack.add(ReadQuoteRoute(id, script)) }
         )
     }
     entry<SavedRunesRoute> {
@@ -491,11 +475,13 @@ private typealias SlideTransitionPair = Pair<
     (Int, Easing) -> ExitTransition
 >
 
+private fun NavKey.isRoot(): Boolean = destinations.any { it.route == this }
+
 private fun switchTopLevelRoute(backStack: MutableList<NavKey>, route: NavKey) {
     if (backStack.lastOrNull() == route) {
         return
     }
-    backStack.clear()
+    backStack.remove(route)
     backStack.add(route)
 }
 

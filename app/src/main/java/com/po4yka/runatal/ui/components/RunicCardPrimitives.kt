@@ -17,7 +17,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -123,7 +122,7 @@ fun RunicSearchField(
             Text(
                 text = placeholderText,
                 style = RunicTypeRoles.supporting(SupportingTextRole.FormPlaceholder),
-                color = colors.onSurfaceVariant.copy(alpha = 0.72f)
+                color = colors.onSurfaceVariant
             )
         },
         leadingIcon = {
@@ -133,7 +132,7 @@ fun RunicSearchField(
                 tint = colors.onSurfaceVariant
             )
         },
-        trailingIcon = if (query.isNotBlank()) {
+        trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(
                     onClick = { onQueryChange("") },

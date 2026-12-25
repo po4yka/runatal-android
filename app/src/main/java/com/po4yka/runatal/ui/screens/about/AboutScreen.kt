@@ -3,11 +3,8 @@ package com.po4yka.runatal.ui.screens.about
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,11 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,24 +29,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.po4yka.runatal.BuildConfig
-import com.po4yka.runatal.ui.components.RunicArticleCard
-import com.po4yka.runatal.ui.components.RunicArticleDivider
+import com.po4yka.runatal.ui.components.EditionHeader
 import com.po4yka.runatal.ui.components.RunicArticleLinkCard
-import com.po4yka.runatal.ui.components.RunicBadge
-import com.po4yka.runatal.ui.components.RunicBadgeRow
-import com.po4yka.runatal.ui.components.RunicGlyphBadge
 import com.po4yka.runatal.ui.components.RunicTopBar
 import com.po4yka.runatal.ui.components.RunicTopBarActionStyle
 import com.po4yka.runatal.ui.components.RunicTopBarIconAction
-import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
 
 @Composable
 fun AboutScreen(
@@ -81,12 +70,10 @@ fun AboutScreen(
                 versionCode = versionCode
             )
 
-            AboutSectionHeader(text = "Links")
-
-            AboutLinkCard(
-                title = "Source Code",
-                subtitle = SOURCE_URL.removePrefix("https://"),
-                leadingIcon = Icons.Filled.Code,
+            RunicArticleLinkCard(
+                title = "Source code",
+                description = SOURCE_URL.removePrefix("https://"),
+                trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
                 onClick = { showSourceAddress = !openSourceRepository(context) }
             )
             if (showSourceAddress) {
@@ -96,24 +83,16 @@ fun AboutScreen(
 
             PrivacyPolicy()
 
-            AboutLinkCard(
-                title = "Acknowledgments",
-                subtitle = "Contributors & translators",
-                leadingIcon = Icons.Filled.FavoriteBorder,
-                onClick = null
-            )
-
-            AboutSectionHeader(
-                text = "Open source licenses",
-                meta = "${LICENSES.size} packages"
-            )
-
+            Text("Open source licenses", style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LICENSES.forEach { license ->
                     LicenseItem(license)
                 }
             }
 
+            Text("Thanks to the contributors and translators who help maintain Runatal.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
@@ -137,12 +116,11 @@ private fun PrivacyPolicy() {
     RunicArticleLinkCard(
         title = "Privacy Policy",
         description = if (expanded) "Hide policy" else "Read on this device",
-        leadingIcon = Icons.Filled.Description,
         trailingIcon = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
         onClick = { expanded = !expanded }
     )
     if (expanded) {
-        RunicArticleCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 text = "Runatal works offline. It stores your quotes, translations, favorites, reading history, " +
                     "search filters and settings on this device. It does not send them to a Runatal server."
@@ -172,13 +150,14 @@ private fun AboutTopBar(onNavigateBack: () -> Unit) {
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
                 onClick = onNavigateBack,
-                style = RunicTopBarActionStyle.Tonal
+                style = RunicTopBarActionStyle.Plain
             )
         },
         titleContent = {
             Text(
                 text = "About",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -186,165 +165,24 @@ private fun AboutTopBar(onNavigateBack: () -> Unit) {
 }
 
 @Composable
-private fun AboutHeader(
-    versionName: String,
-    versionCode: Int
-) {
-    RunicArticleCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
-        contentGap = 14.dp
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RunicGlyphBadge(
-                size = RunicExpressiveTheme.controls.aboutBadge,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Text(
-                    text = "\u16B1",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Runatal",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                RunicBadgeRow {
-                    RunicBadge(text = "v$versionName")
-                    RunicBadge(
-                        text = "build $versionCode",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
-        }
-
-        RunicArticleDivider()
-
-        Text(
-            text = "Transliterates quotes into ancient runic scripts. Built for readers drawn to " +
-                "Norse mythology, rune history, and expressive lettering.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
-private fun AboutLinkCard(
-    title: String,
-    subtitle: String,
-    leadingIcon: ImageVector,
-    onClick: (() -> Unit)?
-) {
-    if (onClick == null) {
-        RunicArticleCard(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            contentGap = 0.dp
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RunicGlyphBadge(
-                    size = RunicExpressiveTheme.controls.leadingBadgeMedium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    } else {
-        RunicArticleLinkCard(
-            title = title,
-            description = subtitle,
-            onClick = onClick,
-            titleColor = MaterialTheme.colorScheme.onSurface,
-            leadingIcon = leadingIcon,
-            trailingIcon = Icons.AutoMirrored.Filled.OpenInNew
-        )
-    }
-}
-
-@Composable
-private fun AboutSectionHeader(text: String, meta: String? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (meta != null) {
-            RunicBadge(text = meta)
-        }
+private fun AboutHeader(versionName: String, versionCode: Int) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        EditionHeader()
+        Text("Version $versionName · Build $versionCode", style = MaterialTheme.typography.labelMedium)
+        Text("Read quotes in Elder Futhark, Younger Futhark or Tolkien’s Cirth. " +
+            "A transliteration changes the writing system and keeps the original language.")
+        HorizontalDivider()
     }
 }
 
 @Composable
 private fun LicenseItem(license: LicenseEntry) {
-    RunicArticleCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        contentGap = 8.dp
-    ) {
-        Text(
-            text = license.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        RunicBadgeRow {
-            license.version?.let { RunicBadge(text = it) }
-            RunicBadge(
-                text = license.license,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-        Text(
-            text = license.description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(license.name, style = MaterialTheme.typography.titleMedium)
+        Text(license.description, style = MaterialTheme.typography.bodyMedium)
+        Text(listOfNotNull(license.version, license.license).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider(Modifier.padding(top = 8.dp))
     }
 }
 

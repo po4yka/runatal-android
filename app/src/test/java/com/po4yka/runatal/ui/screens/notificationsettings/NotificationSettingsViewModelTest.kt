@@ -57,6 +57,18 @@ class NotificationSettingsViewModelTest {
         viewModel = NotificationSettingsViewModel(userPreferencesManager, publisher)
     }
 
+    @Test
+    fun `global and channel restrictions do not repeat`() {
+        val blocked = NotificationSettingsUiState(permissionGranted = false)
+        assertThat(blocked.deliveryNotice).contains("Allow notifications")
+        assertThat(blocked.reminderText("Daily", true, false)).isEqualTo("Daily")
+        val enabled = blocked.copy(permissionGranted = true, appEnabled = true)
+        assertThat(enabled.deliveryNotice).isNull()
+        assertThat(enabled.reminderText("Daily", true, false)).contains("channel is off")
+        assertThat(enabled.reminderText("Daily", false, false)).isEqualTo("Daily")
+        assertThat(enabled.reminderText("Daily", true, true)).isEqualTo("Daily")
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()

@@ -1,7 +1,5 @@
 package com.po4yka.runatal.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,22 +11,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
-import com.po4yka.runatal.ui.theme.LocalReduceMotion
+import androidx.compose.ui.semantics.stateDescription
 import com.po4yka.runatal.ui.theme.RunicExpressiveTheme
 
 /**
@@ -56,34 +52,13 @@ fun SettingItem(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
-    val reducedMotion = LocalReduceMotion.current
-    val motion = RunicExpressiveTheme.motion
     val spacing = RunicExpressiveTheme.spacing
     val controls = RunicExpressiveTheme.controls
-    val itemShape = RunicExpressiveTheme.shapes.collectionCard
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        animationSpec = tween(
-            durationMillis = motion.duration(reducedMotion, motion.shortDurationMillis)
-        ),
-        label = "settingItemContainer"
-    )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth(),
-        color = containerColor,
-        shape = itemShape
-    ) {
+    Column(modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = controls.settingItemMinHeight)
-                .clip(itemShape)
                 .semantics(mergeDescendants = true) {
                     role?.let { this.role = it }
                     if (selected || role == Role.RadioButton || role == Role.Tab) {
@@ -99,7 +74,7 @@ fun SettingItem(
                     role = role,
                     onClickLabel = onClickLabel
                 ) { onClick?.invoke() }
-                .padding(horizontal = spacing.comfortable, vertical = spacing.standard),
+                .padding(horizontal = spacing.tight, vertical = spacing.compact),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingIcon != null) {
@@ -143,5 +118,6 @@ fun SettingItem(
                 )
             }
         }
+        HorizontalDivider()
     }
 }

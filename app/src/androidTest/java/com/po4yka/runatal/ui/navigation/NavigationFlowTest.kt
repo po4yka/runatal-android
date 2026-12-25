@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -43,20 +44,16 @@ class NavigationFlowTest {
         composeRule.onNodeWithTag("tab_library")
             .performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNodeWithTag("tab_create").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("New custom quote").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("New custom quote").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Create Quote").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("add_edit_quote_text").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(quoteText)
-        composeRule.onNodeWithTag("add_edit_author_text").performTextInput(quoteAuthor)
+        composeRule.onNodeWithTag("add_edit_author_text").performScrollTo().performTextInput(quoteAuthor)
         composeRule.onNodeWithTag("add_edit_save_button").performClick()
 
         composeRule.waitUntil(10_000) {
@@ -65,10 +62,10 @@ class NavigationFlowTest {
         composeRule.onNodeWithText("View in Library").performClick()
         composeRule.onNodeWithTag("tab_library").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Mine").fetchSemanticsNodes().isNotEmpty()
         }
 
-        val customFilter = hasText("Custom ", substring = true) and
+        val customFilter = hasText("Mine") and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         composeRule.onNode(customFilter).performClick()
         composeRule.waitUntil(10_000) {
@@ -76,7 +73,7 @@ class NavigationFlowTest {
         }
         composeRule.onNode(customFilter).assertIsSelected()
 
-        val quoteLabel = "\"$quoteText\""
+        val quoteLabel = quoteText
         composeRule.onNodeWithTag("quote_list_lazy")
             .performScrollToNode(hasText(quoteLabel, substring = false))
 
@@ -85,7 +82,7 @@ class NavigationFlowTest {
             .filterToOne(hasContentDescription("More actions"))
             .performClick()
 
-        composeRule.onNodeWithText("Edit Quote").performClick()
+        composeRule.onNodeWithText("Edit quote").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodes(hasTestTag("add_edit_quote_text") and hasText(quoteText))
                 .fetchSemanticsNodes().isNotEmpty()

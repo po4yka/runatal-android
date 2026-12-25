@@ -51,7 +51,7 @@ class ArchiveViewModel @Inject constructor(
             archiveRepository.getRetainedQuotesFlow().catch { e ->
                 Log.e(TAG, "Error loading archive", e)
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Failed to load archive: ${e.message}")
+                    it.copy(isLoading = false, errorMessage = "Try opening the archive again.")
                 }
             }.collect { quotes ->
                 _uiState.update { state ->
@@ -117,7 +117,7 @@ class ArchiveViewModel @Inject constructor(
 
     private suspend fun showMutationFailure(action: String, exception: Exception) {
         Log.e(TAG, "Failed to $action", exception)
-        _snackbarEvent.send(ArchiveSnackbarEvent.ShowMessage("Failed to $action: ${exception.message}"))
+        _snackbarEvent.send(ArchiveSnackbarEvent.ShowMessage("Could not $action. Please try again."))
     }
 
     /**

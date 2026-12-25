@@ -70,6 +70,13 @@ internal class QuoteListViewModel @Inject constructor(
         }
     }
 
+    /** Restarts the failed collection once and keeps the current search. */
+    fun retry() {
+        if (!_uiState.value.loadError) return
+        _uiState.update { it.copy(isLoading = true, loadError = false) }
+        observeQuotes()
+    }
+
     private fun observeQuotes() {
         viewModelScope.launch {
             try {
@@ -105,12 +112,10 @@ internal class QuoteListViewModel @Inject constructor(
                 throw e
             } catch (e: IOException) {
                 Log.e(TAG, "IO error loading quotes", e)
-                _uiState.update { it.copy(isLoading = false) }
-                _events.send(QuoteListEvent.ShowMessage("Failed to load quotes: ${e.message}"))
+                _uiState.update { it.copy(isLoading = false, loadError = true) }
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state loading quotes", e)
-                _uiState.update { it.copy(isLoading = false) }
-                _events.send(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
+                _uiState.update { it.copy(isLoading = false, loadError = true) }
             }
         }
     }
@@ -163,10 +168,10 @@ internal class QuoteListViewModel @Inject constructor(
                 quoteRepository.toggleFavorite(quote.id, !quote.isFavorite)
             } catch (e: IOException) {
                 Log.e(TAG, "IO error toggling favorite", e)
-                _events.send(QuoteListEvent.ShowMessage("Failed to update favorite: ${e.message}"))
+                _events.send(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
             } catch (e: IllegalStateException) {
                 Log.e(TAG, "Invalid state toggling favorite", e)
-                _events.send(QuoteListEvent.ShowMessage("Invalid state: ${e.message}"))
+                _events.send(QuoteListEvent.ShowMessage("Could not update the bookmark. Try again."))
             }
         }
     }
@@ -208,7 +213,7 @@ internal class QuoteListViewModel @Inject constructor(
 
     private suspend fun showLifecycleFailure(exception: Exception) {
         Log.e(TAG, "Quote lifecycle action failed", exception)
-        _events.send(QuoteListEvent.ShowMessage("Failed to update quote: ${exception.message}"))
+        _events.send(QuoteListEvent.ShowMessage("Could not change this quote. Try again."))
     }
 
     private data class SearchWrite(val query: String, val generation: Long)
@@ -239,6 +244,7 @@ data class QuoteListUiState(
     val selectedScript: RunicScript = RunicScript.ELDER_FUTHARK,
     val selectedFont: String = "noto",
     val isLoading: Boolean = false,
+    val loadError: Boolean = false,
     val filterCounts: Map<QuoteFilter, Int> = emptyMap()
 )
 
@@ -264,8 +270,8 @@ enum class QuoteFilter(
     val persistedValue: String
 ) {
     ALL("All", "all"),
-    FAVORITES("Favorites", "favorites"),
-    USER_CREATED("Custom", "user_created");
+    FAVORITES("Saved", "favorites"),
+    USER_CREATED("Mine", "user_created");
 
     /** @suppress */
     companion object {
