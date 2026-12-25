@@ -29,7 +29,10 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import java.io.IOException
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,9 +92,9 @@ class NotificationWorkManagerTest {
             override fun createWorker(appContext: Context, workerClassName: String,
                 workerParameters: WorkerParameters): ListenableWorker? = when (workerClassName) {
                 DailyQuoteNotificationWorker::class.java.name ->
-                    DailyQuoteNotificationWorker(appContext, workerParameters, delivery)
+                    DailyQuoteNotificationWorker(appContext, workerParameters, delivery, scheduler)
                 StreakNotificationWorker::class.java.name ->
-                    StreakNotificationWorker(appContext, workerParameters, delivery)
+                    StreakNotificationWorker(appContext, workerParameters, delivery, scheduler)
                 PackUpdateNotificationWorker::class.java.name ->
                     PackUpdateNotificationWorker(appContext, workerParameters, delivery)
                 else -> null
@@ -110,6 +113,36 @@ class NotificationWorkManagerTest {
     }
 
     @Test
+    fun `local reminders follow both daylight saving transitions without accumulating delays`() {
+        val spring = ZonedDateTime.parse("2026-03-07T09:25:00-05:00[America/New_York]")
+        val autumn = ZonedDateTime.parse("2026-10-31T20:00:00-04:00[America/New_York]")
+        assertThat(NotificationScheduler.delayUntilHour(9, spring)).isEqualTo(Duration.ofHours(23).minusMinutes(25))
+        assertThat(NotificationScheduler.delayUntilHour(20, autumn)).isEqualTo(Duration.ofHours(25))
+    }
+
+    @Test
+    fun `changing the local zone updates both pending reminders without recreating them`() = runTest {
+        scheduler.synchronize(preferences.notificationPreferencesFlow.first(), publisher.snapshot())
+        val manager = WorkManager.getInstance(context)
+        fun scheduled(name: String) = manager.getWorkInfosForUniqueWork(name).get().single()
+        val daily = scheduled(NotificationScheduler.DAILY_WORK)
+        val streak = scheduled(NotificationScheduler.STREAK_WORK)
+        val local = ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).plusDays(2).withHour(13)
+        scheduler.rescheduleReminders(now = local)
+
+        val newDaily = scheduled(NotificationScheduler.DAILY_WORK)
+        val newStreak = scheduled(NotificationScheduler.STREAK_WORK)
+        assertThat(newDaily.id).isEqualTo(daily.id)
+        assertThat(newStreak.id).isEqualTo(streak.id)
+        assertThat(newDaily.nextScheduleTimeMillis).isEqualTo(
+            local.toLocalDate().plusDays(1).atTime(9, 0).atZone(local.zone).toInstant().toEpochMilli()
+        )
+        assertThat(newStreak.nextScheduleTimeMillis).isEqualTo(
+            local.toLocalDate().atTime(20, 0).atZone(local.zone).toInstant().toEpochMilli()
+        )
+    }
+
+    @Test
     fun `scheduled daily work executes a real notification and disabling cancels work and posted output`() = runTest {
         scheduler.synchronize(preferences.notificationPreferencesFlow.first(), publisher.snapshot())
         val manager = WorkManager.getInstance(context)
@@ -124,6 +157,8 @@ class NotificationWorkManagerTest {
             }
         }
         assertThat(notifications.activeNotifications).hasLength(1)
+        val next = checkNotNull(manager.getWorkInfoById(daily.id).get())
+        assertThat(next.generation).isGreaterThan(daily.generation)
         preferences.updateDailyQuoteNotifications(false)
         scheduler.synchronize(preferences.notificationPreferencesFlow.first(), publisher.snapshot())
         assertThat(manager.getWorkInfosForUniqueWork(NotificationScheduler.DAILY_WORK).get().single().state.isFinished)

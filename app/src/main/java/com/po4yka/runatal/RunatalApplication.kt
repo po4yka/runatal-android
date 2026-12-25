@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -104,6 +105,17 @@ class RunatalApplication : Application(), Configuration.Provider {
             )
         } catch (exception: IllegalStateException) {
             Log.w(TAG, "WorkManager unavailable; skipping translation backfill scheduling", exception)
+        }
+    }
+
+    /** Schedule against the new local clock while the broadcast receiver holds its pending result. */
+    internal fun rescheduleNotifications() = applicationScope.launch {
+        try {
+            notificationScheduler.rescheduleReminders()
+        } catch (exception: IOException) {
+            Log.e(TAG, "Cannot read notification settings after clock change", exception)
+        } catch (exception: IllegalStateException) {
+            Log.e(TAG, "Cannot reschedule reminders after clock change", exception)
         }
     }
 

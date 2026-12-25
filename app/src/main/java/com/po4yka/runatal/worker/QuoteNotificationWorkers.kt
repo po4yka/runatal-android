@@ -7,6 +7,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.po4yka.runatal.notification.NotificationDelivery
 import com.po4yka.runatal.notification.NotificationKind
+import com.po4yka.runatal.notification.NotificationScheduler
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.IOException
@@ -16,18 +17,26 @@ import kotlinx.coroutines.CancellationException
 @HiltWorker
 internal class DailyQuoteNotificationWorker @AssistedInject constructor(
     @Assisted context: Context, @Assisted parameters: WorkerParameters,
-    private val delivery: NotificationDelivery
+    private val delivery: NotificationDelivery,
+    private val scheduler: NotificationScheduler
 ) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = notificationWork { delivery.deliver(NotificationKind.DAILY) }
+    override suspend fun doWork(): Result = notificationWork {
+        delivery.deliver(NotificationKind.DAILY)
+        scheduler.rescheduleReminders(NotificationKind.DAILY)
+    }
 }
 
 /** Reminds only an actual unfinished reading streak. */
 @HiltWorker
 internal class StreakNotificationWorker @AssistedInject constructor(
     @Assisted context: Context, @Assisted parameters: WorkerParameters,
-    private val delivery: NotificationDelivery
+    private val delivery: NotificationDelivery,
+    private val scheduler: NotificationScheduler
 ) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = notificationWork { delivery.deliver(NotificationKind.STREAK) }
+    override suspend fun doWork(): Result = notificationWork {
+        delivery.deliver(NotificationKind.STREAK)
+        scheduler.rescheduleReminders(NotificationKind.STREAK)
+    }
 }
 
 /** Announces real changes to bundled pack content. */

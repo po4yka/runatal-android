@@ -6,6 +6,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.await
 import androidx.work.WorkManager
 import com.po4yka.runatal.data.preferences.NotificationPreferencesSnapshot
 import com.po4yka.runatal.data.preferences.UserPreferencesManager
@@ -23,7 +24,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Application-scope scheduling follows requested settings and current system access. */
 @Singleton
@@ -34,6 +38,8 @@ internal class NotificationScheduler @Inject constructor(
     private val delivery: NotificationDelivery,
     private val catalogue: BundledPackCatalogue
 ) {
+    private val scheduleMutex = Mutex()
+
     // Resolved after Application member injection, when HiltWorkerFactory is available.
     private val workManager: WorkManager get() = WorkManager.getInstance(context)
 
@@ -59,8 +65,10 @@ internal class NotificationScheduler @Inject constructor(
     }
 
     suspend fun synchronize(prefs: NotificationPreferencesSnapshot, access: NotificationAccess) {
-        scheduleDaily(prefs.dailyQuote && access.allows(NotificationKind.DAILY))
-        scheduleStreak(prefs.streak && access.allows(NotificationKind.STREAK))
+        scheduleMutex.withLock {
+            scheduleReminder(NotificationKind.DAILY, prefs.dailyQuote && access.allows(NotificationKind.DAILY))
+            scheduleReminder(NotificationKind.STREAK, prefs.streak && access.allows(NotificationKind.STREAK))
+        }
         if (prefs.packUpdates && access.allows(NotificationKind.PACKS)) {
             workManager.enqueueUniqueWork(PACK_WORK, ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<PackUpdateNotificationWorker>().build())
@@ -70,20 +78,46 @@ internal class NotificationScheduler @Inject constructor(
         }
     }
 
-    private suspend fun scheduleDaily(enabled: Boolean) {
-        if (enabled) {
-            workManager.enqueueUniquePeriodicWork(DAILY_WORK, ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<DailyQuoteNotificationWorker>(1, TimeUnit.DAYS)
-                    .setInitialDelay(delayUntilHour(MORNING_HOUR).toMillis(), TimeUnit.MILLISECONDS).build())
-        } else cancel(NotificationKind.DAILY)
+    /** Recalculate one completed reminder or both reminders after a system clock change. */
+    suspend fun rescheduleReminders(
+        kind: NotificationKind? = null,
+        now: ZonedDateTime = ZonedDateTime.now()
+    ) = scheduleMutex.withLock {
+        val prefs = preferences.notificationPreferencesFlow.first()
+        val access = publisher.snapshot()
+        if (kind == null || kind == NotificationKind.DAILY) {
+            scheduleReminder(NotificationKind.DAILY, prefs.dailyQuote && access.allows(NotificationKind.DAILY), now)
+        }
+        if (kind == null || kind == NotificationKind.STREAK) {
+            scheduleReminder(NotificationKind.STREAK, prefs.streak && access.allows(NotificationKind.STREAK), now)
+        }
     }
 
-    private suspend fun scheduleStreak(enabled: Boolean) {
-        if (enabled) {
-            workManager.enqueueUniquePeriodicWork(STREAK_WORK, ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<StreakNotificationWorker>(1, TimeUnit.DAYS)
-                    .setInitialDelay(delayUntilHour(EVENING_HOUR).toMillis(), TimeUnit.MILLISECONDS).build())
-        } else cancel(NotificationKind.STREAK)
+    private suspend fun scheduleReminder(
+        kind: NotificationKind,
+        enabled: Boolean,
+        overrideFrom: ZonedDateTime? = null
+    ) {
+        if (!enabled) {
+            cancel(kind)
+            return
+        }
+        val builder = when (kind) {
+            NotificationKind.DAILY -> PeriodicWorkRequestBuilder<DailyQuoteNotificationWorker>(1, TimeUnit.DAYS)
+            NotificationKind.STREAK -> PeriodicWorkRequestBuilder<StreakNotificationWorker>(1, TimeUnit.DAYS)
+            NotificationKind.PACKS -> error("Pack notifications are not periodic")
+        }
+        val hour = if (kind == NotificationKind.DAILY) MORNING_HOUR else EVENING_HOUR
+        val policy = if (overrideFrom == null) {
+            // Starting the app must not postpone a reminder that is already due.
+            builder.setInitialDelay(delayUntilHour(hour).toMillis(), TimeUnit.MILLISECONDS)
+            ExistingPeriodicWorkPolicy.KEEP
+        } else {
+            val next = overrideFrom.plus(delayUntilHour(hour, overrideFrom))
+            builder.setNextScheduleTimeOverride(next.toInstant().toEpochMilli())
+            ExistingPeriodicWorkPolicy.UPDATE
+        }
+        workManager.enqueueUniquePeriodicWork(workName(kind), policy, builder.build()).await()
     }
 
     private suspend fun cancel(kind: NotificationKind) {
