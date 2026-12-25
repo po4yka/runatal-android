@@ -19,7 +19,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
@@ -55,14 +54,7 @@ class NavigationFlowTest {
             composeRule.onAllNodesWithText("Create Quote").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(quoteText)
-        composeRule.onNodeWithTag("add_edit_author_text").performTextInput(quoteAuthor)
-        composeRule.onNodeWithTag("add_edit_save_button").performClick()
-
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("View in Library").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("View in Library").performClick()
+        composeRule.saveNewQuoteAndOpenLibrary(quoteText, quoteAuthor)
         composeRule.onNodeWithTag("tab_library").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isNotEmpty()

@@ -19,7 +19,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
@@ -87,13 +86,7 @@ class QuoteLifecycleUiTest {
         dismissOnboardingIfNeeded(composeRule)
         composeRule.onNodeWithTag("tab_create").performClick()
         composeRule.onNodeWithText("New custom quote").performClick()
-        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(text)
-        composeRule.onNodeWithTag("add_edit_author_text").performTextInput("Lifecycle UI")
-        composeRule.onNodeWithTag("add_edit_save_button").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("View in Library").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("View in Library").performClick()
+        composeRule.saveNewQuoteAndOpenLibrary(text, "Lifecycle UI")
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isNotEmpty()
         }

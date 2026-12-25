@@ -25,7 +25,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
 import com.po4yka.runatal.ui.dismissOnboardingIfNeeded
@@ -165,14 +164,7 @@ class CoreFlowsUiTest {
             composeRule.onAllNodesWithText("Create Quote").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("add_edit_quote_text").performTextInput(quoteText)
-        composeRule.onNodeWithTag("add_edit_author_text").performTextInput(quoteAuthor)
-        composeRule.onNodeWithTag("add_edit_save_button").performClick()
-
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("View in Library").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("View in Library").performClick()
+        composeRule.saveNewQuoteAndOpenLibrary(quoteText, quoteAuthor)
 
         composeRule.waitForIdle()
         if (composeRule.onAllNodesWithText("Your collection").fetchSemanticsNodes().isEmpty() &&
