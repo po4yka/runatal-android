@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.work.Configuration
 import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
@@ -118,6 +119,8 @@ class NotificationWorkManagerTest {
         withContext(Dispatchers.IO) {
             withTimeout(5_000L) {
                 while (notifications.activeNotifications.isEmpty()) delay(10L)
+                // The worker posts before WorkManager stores its result; tearDown must not close the database earlier.
+                while (manager.getWorkInfoById(daily.id).get()?.state == WorkInfo.State.RUNNING) delay(10L)
             }
         }
         assertThat(notifications.activeNotifications).hasLength(1)
