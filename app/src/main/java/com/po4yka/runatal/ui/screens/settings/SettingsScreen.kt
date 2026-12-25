@@ -217,6 +217,14 @@ fun SettingsScreen(
                 }
             }
 
+            ReadingSettings(
+                preferences = preferences,
+                onFontChange = viewModel::updateSelectedFont,
+                onSizeChange = viewModel::updateFontSize,
+                onDisplayChange = viewModel::updateWidgetDisplayMode,
+                onUpdateChange = viewModel::updateWidgetUpdateMode
+            )
+
             SettingSection(title = "Reminders") {
                 LinkSettingItem(
                     title = "Notification schedule",

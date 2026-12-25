@@ -1,6 +1,7 @@
 package com.po4yka.runatal.ui.navigation
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.po4yka.runatal.MainActivity
@@ -76,6 +78,29 @@ class CoreFlowsUiTest {
         composeRule.onNodeWithContentDescription("Copy quote").performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Quote copied").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun settingsScreen_keepsReadingAndWidgetChoices() {
+        dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        val choices = listOf("BabelStone Runic", "Rune Only", "Manual")
+        choices.forEach { composeRule.onNodeWithText(it).performScrollTo().performClick() }
+        val slider = composeRule.onNodeWithContentDescription("Rune size")
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1.2f) }
+        composeRule.onNodeWithTag("tab_today").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Widget content").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("120% before Large Runes").fetchSemanticsNodes().isNotEmpty()
+        }
+        choices.forEach { composeRule.onNodeWithText(it).assertIsSelected() }
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        listOf("Noto Sans Runic", "Rune + Latin", "Daily").forEach {
+            composeRule.onNodeWithText(it).performScrollTo().performClick()
         }
     }
 
