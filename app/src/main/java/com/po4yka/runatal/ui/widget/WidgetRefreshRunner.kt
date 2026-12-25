@@ -16,10 +16,12 @@ internal interface WidgetRefreshRunner {
 internal object DefaultWidgetRefreshRunner : WidgetRefreshRunner {
 
     override suspend fun refreshAll(context: Context) {
+        WidgetInteractionState.invalidate()
         RunatalWidget().updateAll(context.applicationContext)
     }
 
     override suspend fun refresh(context: Context, glanceId: GlanceId) {
+        WidgetInteractionState.invalidate(glanceId.toString())
         RunatalWidget().update(context.applicationContext, glanceId)
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +54,7 @@ import dagger.hilt.android.EntryPointAccessors
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 
@@ -73,10 +75,20 @@ class RunatalWidget() : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val state = stateLoader.load(context, id)
+        val changes = WidgetInteractionState.refreshes(id.toString()).map { stateLoader.load(context, id) }
+        val initial = stateLoader.load(context, id)
 
         provideContent {
-            WidgetContent(state)
+            WidgetContent(changes.collectAsState(initial).value)
+        }
+    }
+
+    override suspend fun onDelete(context: Context, glanceId: GlanceId) {
+        val key = glanceId.toString()
+        WidgetInteractionState.clear(key)
+        WidgetContentLock.mutex.withLock {
+            WidgetStateCache.clear(key)
+            PersistentWidgetStateCache.clear(context, key)
         }
     }
 
