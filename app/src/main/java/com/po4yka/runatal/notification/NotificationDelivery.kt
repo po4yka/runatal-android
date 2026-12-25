@@ -112,24 +112,25 @@ internal class NotificationDelivery @Inject constructor(
     }
 
     /** Reserves before posting: process death in between may miss an optional reminder, but cannot duplicate it. */
+    // Undo the reservation for every pre-post failure and rethrow the original error to the worker.
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun postReserved(
         kind: NotificationKind, title: String, body: String,
         reserve: suspend () -> Unit, rollback: suspend () -> Unit, beforePost: suspend () -> Boolean
     ) {
-        try {
+        val posted = try {
             reserve()
             currentCoroutineContext().ensureActive()
-            if (!beforePost() || !publisher.post(kind, title, body)) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { rollback() }
-            }
-        } catch (exception: kotlinx.coroutines.CancellationException) {
+            beforePost() && publisher.post(kind, title, body)
+        } catch (exception: Exception) {
             try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { rollback() }
-            } catch (rollbackFailure: java.io.IOException) {
+            } catch (rollbackFailure: Exception) {
                 exception.addSuppressed(rollbackFailure)
             }
             throw exception
         }
+        if (!posted) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { rollback() }
     }
 
     suspend fun cancel(kind: NotificationKind) = deliveryMutex.withLock { publisher.cancel(kind) }

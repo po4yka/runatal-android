@@ -136,6 +136,25 @@ class NotificationDeliveryTest {
     }
 
     @Test
+    fun `a failed source recheck restores the previous day and allows a retry`() = runTest {
+        allow()
+        val previous = today.minusDays(1).toEpochDay()
+        preferences.markNotificationDelivered("DAILY", previous)
+        val readFailure = java.io.IOException("Quote unavailable")
+        coEvery { quotes.getQuoteById(1L) } throws readFailure
+
+        val failure = runCatching { delivery.deliver(NotificationKind.DAILY) }.exceptionOrNull()
+
+        assertThat(failure).isSameInstanceAs(readFailure)
+        assertThat(manager.activeNotifications).isEmpty()
+        assertThat(preferences.lastNotificationDay("DAILY")).isEqualTo(previous)
+        coEvery { quotes.getQuoteById(1L) } returns Quote(1L, "A test library quote", "Author", null, null, null)
+        delivery.deliver(NotificationKind.DAILY)
+        assertThat(manager.activeNotifications).hasLength(1)
+        assertThat(preferences.lastNotificationDay("DAILY")).isEqualTo(today.toEpochDay())
+    }
+
+    @Test
     fun `a physical reservation write failure cannot post and retry delivers once`() = runTest {
         allow()
         // Create and read the real file before making its parent unwritable as a directory.
