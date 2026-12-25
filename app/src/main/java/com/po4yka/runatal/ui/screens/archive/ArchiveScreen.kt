@@ -299,7 +299,7 @@ private fun ArchiveInfoRow(uiState: ArchiveUiState) {
             append(uiState.deletedQuotes.size)
             append(" recently deleted")
             if (uiState.deletedQuotes.isNotEmpty()) {
-                append(" · Permanently removed after 30 days")
+                append(" · Use Empty Trash to remove them permanently")
             }
         }
     }
@@ -398,7 +398,7 @@ private fun buildMetaText(quote: ArchivedQuote, selectedTab: ArchiveTab): String
     return when (selectedTab) {
         ArchiveTab.ARCHIVED -> base
         ArchiveTab.HIDDEN -> "$base · Hidden"
-        ArchiveTab.DELETED -> "$base · Pending removal"
+        ArchiveTab.DELETED -> "$base · In trash"
     }
 }
 
@@ -481,13 +481,13 @@ private fun ArchiveEmptyState(selectedTab: ArchiveTab, modifier: Modifier = Modi
         ArchiveTab.HIDDEN -> Triple(
             Icons.Default.VisibilityOff,
             "Nothing hidden",
-            "Hidden quotes are not available in this build yet."
+            "Quotes you hide will appear here."
         )
 
         ArchiveTab.DELETED -> Triple(
             Icons.Default.Delete,
             "Nothing deleted",
-            "Deleted quotes stay here for up to 30 days."
+            "Deleted quotes stay here until you restore them or empty the trash."
         )
     }
 
