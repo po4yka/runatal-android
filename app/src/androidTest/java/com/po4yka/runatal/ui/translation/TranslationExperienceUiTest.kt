@@ -34,6 +34,25 @@ class TranslationExperienceUiTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun translationScreen_directYoungerVariantChangesCopiedGlyphs() {
+        openTranslationScreen()
+        composeRule.onNodeWithTag("translation_script_younger_futhark").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("translation_variant_short_twig").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("translation_variant_short_twig").performScrollTo().performClick()
+        composeRule.onNodeWithTag("translation_input_text").performTextInput("a")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Copy").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            val clipboard = composeRule.activity.getSystemService(ClipboardManager::class.java)
+            assertEquals("ᛆ", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+    }
+
+    @Test
     fun translationScreen_attestedOutputShowsHeuristicScoreWithEvidenceAndContext() {
         openTranslationScreen()
 

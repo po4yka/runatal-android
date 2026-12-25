@@ -247,7 +247,7 @@ internal class TranslationViewModel @Inject constructor(
     }
 
     /**
-     * Selects the Younger Futhark rendering variant for historical translation mode.
+     * Selects the Younger Futhark variant for direct and historical output.
      */
     fun selectYoungerVariant(variant: YoungerFutharkVariant) {
         _selectedYoungerVariant.value = variant

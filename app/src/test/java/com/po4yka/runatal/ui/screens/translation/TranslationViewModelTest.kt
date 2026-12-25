@@ -121,6 +121,34 @@ class TranslationViewModelTest {
         }
     }
 
+    @Test
+    fun `Younger variants change direct output with historical translation disabled`() = runTest {
+        val direct = TranslationViewModel(
+            transliterationFactory, historicalTranslationService, quoteRepository,
+            translationRepository, userPreferencesManager, testDispatcher, translateFeatureEnabled = false
+        )
+        direct.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            direct.selectScript(RunicScript.YOUNGER_FUTHARK)
+            direct.updateInputText("a")
+            advanceUntilIdle()
+            assertThat(direct.uiState.value.transliteratedText).isEqualTo("ᛅ")
+            direct.selectYoungerVariant(YoungerFutharkVariant.SHORT_TWIG)
+            advanceUntilIdle()
+            assertThat(direct.uiState.value.transliteratedText).isEqualTo("ᛆ")
+            direct.saveToLibrary()
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                quoteRepository.saveUserQuote(match {
+                    it.renderingYoungerVariant == YoungerFutharkVariant.SHORT_TWIG && it.runicYounger == "ᛆ"
+                })
+            }
+            verify(exactly = 0) { historicalTranslationService.translate(any(), any(), any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @After
     fun tearDown() {
         Dispatchers.resetMain()

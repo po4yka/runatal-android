@@ -159,13 +159,13 @@ internal fun TranslationScreen(
                     selectedFidelity = uiState.selectedFidelity,
                     onSelectFidelity = viewModel::selectFidelity
                 )
+            }
 
-                if (uiState.selectedScript == RunicScript.YOUNGER_FUTHARK) {
-                    YoungerVariantSelector(
-                        selectedVariant = uiState.selectedYoungerVariant,
-                        onSelectVariant = viewModel::selectYoungerVariant
-                    )
-                }
+            if (uiState.selectedScript == RunicScript.YOUNGER_FUTHARK) {
+                YoungerVariantSelector(
+                    selectedVariant = uiState.selectedYoungerVariant,
+                    onSelectVariant = viewModel::selectYoungerVariant
+                )
             }
 
             TranslationSectionLabel("English text")
