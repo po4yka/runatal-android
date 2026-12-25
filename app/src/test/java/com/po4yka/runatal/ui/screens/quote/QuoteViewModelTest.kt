@@ -90,7 +90,7 @@ class QuoteViewModelTest {
         coEvery { userPreferencesManager.updateSelectedScript(any()) } coAnswers {
             preferencesFlow.value = preferencesFlow.value.copy(selectedScript = firstArg())
         }
-        coEvery { userPreferencesManager.updateShowTransliteration(any()) } returns Unit
+        coEvery { userPreferencesManager.toggleShowTransliteration() } returns Unit
         coEvery { quoteRepository.getQuoteById(any()) } returns testQuote
         coEvery { quoteRepository.getAllQuotes() } returns listOf(testQuote)
     }
@@ -196,7 +196,7 @@ class QuoteViewModelTest {
         viewModel.toggleTransliterationVisibility()
         advanceUntilIdle()
 
-        coVerify { userPreferencesManager.updateShowTransliteration(false) }
+        coVerify { userPreferencesManager.toggleShowTransliteration() }
     }
 
     @Test
@@ -336,6 +336,23 @@ class QuoteViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.uiState.value).isInstanceOf(QuoteUiState.Success::class.java)
         assertThat(states.filterIsInstance<QuoteUiState.Error>()).isEmpty()
+    }
+
+    @Test
+    fun `late favorite result cannot replace the new random quote`() = runTest {
+        val saved = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { quoteRepository.quoteOfTheDay() } returns testQuote
+        coEvery { quoteRepository.toggleFavorite(1L, true) } coAnswers { saved.await() }
+        coEvery { quoteRepository.randomQuote() } returns testQuote.copy(id = 2L)
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.toggleFavorite()
+        runCurrent()
+        viewModel.getRandomQuote()
+        advanceUntilIdle()
+        saved.complete(Unit)
+        advanceUntilIdle()
+        assertThat((viewModel.uiState.value as QuoteUiState.Success).quote.id).isEqualTo(2L)
     }
 
     private fun createViewModel(

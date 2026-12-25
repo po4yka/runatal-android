@@ -173,8 +173,8 @@ internal class QuoteViewModel @Inject constructor(
             } catch (e: IOException) {
                 _uiState.update { QuoteUiState.Error(e.message ?: "Failed to load random quote") }
             } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: IllegalStateException) {
+                throw e
+            } catch (e: IllegalStateException) {
                 _uiState.update { QuoteUiState.Error(e.message ?: "Invalid state") }
             }
         }
@@ -210,10 +210,13 @@ internal class QuoteViewModel @Inject constructor(
                         currentState.quote.id,
                         nextFavoriteState
                     )
+                    if (currentQuote?.id != currentState.quote.id) return@launch
                     currentQuote = currentState.quote.copy(isFavorite = nextFavoriteState)
                     applyPreferencesToCurrentQuote(userPreferencesManager.userPreferencesFlow.first())
                 } catch (_: IOException) {
                     // Error toggling favorite, silently fail - non-critical operation
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (_: IllegalStateException) {
                     // Invalid state, silently fail - non-critical operation
                 }
@@ -235,8 +238,8 @@ internal class QuoteViewModel @Inject constructor(
                 } catch (e: IOException) {
                     Log.e(TAG, "IO error deleting quote", e)
                 } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: IllegalStateException) {
+                    throw e
+                } catch (e: IllegalStateException) {
                     Log.e(TAG, "Invalid state deleting quote", e)
                 }
             }
@@ -263,8 +266,11 @@ internal class QuoteViewModel @Inject constructor(
     /** Toggles whether the Latin transliteration is visible on quote surfaces. */
     fun toggleTransliterationVisibility() {
         viewModelScope.launch {
-            val currentPreferences = userPreferencesManager.userPreferencesFlow.first()
-            userPreferencesManager.updateShowTransliteration(!currentPreferences.showTransliteration)
+            try {
+                userPreferencesManager.toggleShowTransliteration()
+            } catch (exception: IOException) {
+                Log.e(TAG, "Failed to save transliteration visibility", exception)
+            }
         }
     }
 
