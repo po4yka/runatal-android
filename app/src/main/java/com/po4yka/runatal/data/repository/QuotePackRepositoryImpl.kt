@@ -1,5 +1,7 @@
 package com.po4yka.runatal.data.repository
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.po4yka.runatal.domain.repository.QuotePackRepository
 import com.po4yka.runatal.data.local.dao.QuotePackDao
 import com.po4yka.runatal.data.local.entity.QuotePackEntity
@@ -19,11 +21,12 @@ class QuotePackRepositoryImpl @Inject constructor(
     private val quotePackDao: QuotePackDao
 ) : QuotePackRepository {
 
+    private val seedLock = Mutex()
     private var isSeeded = false
 
-    override suspend fun seedIfNeeded() {
+    override suspend fun seedIfNeeded() = seedLock.withLock {
         if (isSeeded) {
-            return
+            return@withLock
         }
 
         val canonicalPacks = QuotePackSeedData.getInitialPacks()

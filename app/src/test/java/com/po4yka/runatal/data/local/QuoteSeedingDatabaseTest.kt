@@ -1,5 +1,6 @@
 package com.po4yka.runatal.data.local
 
+import com.po4yka.runatal.data.repository.QuotePackRepositoryImpl
 import android.app.Application
 import android.database.sqlite.SQLiteFullException
 import com.po4yka.runatal.data.local.dao.QuoteDao
@@ -75,12 +76,18 @@ class QuoteSeedingDatabaseTest {
         }
         val repository = QuoteRepositoryImpl(intermittent, timeProvider, mockk(), database.archivedQuoteDao())
 
-        repository.seedAtStartup()
+        repository.seedAtStartup(QuotePackRepositoryImpl(database.quotePackDao()))
 
         assertThat(attempts).isEqualTo(2)
         assertThat(testScheduler.currentTime).isAtLeast(5_000L)
         assertThat(dao.getById(userQuote.id)).isEqualTo(userQuote)
-        assertCanonicalIdentities()
+        val initial = dao.getAll()
+        val expected = QuoteSeedData.getCanonicalQuotes() + listOf(2L, 5L).flatMap {
+            com.po4yka.runatal.data.seed.QuotePackSeedData.getPackQuotes(it)
+        }
+        assertThat(initial.mapNotNull { it.canonicalKey }).containsExactlyElementsIn(expected.map { it.canonicalKey })
+        QuotePackRepositoryImpl(database.quotePackDao()).seedIfNeeded()
+        assertThat(dao.getAll()).isEqualTo(initial)
     }
 
     @Test
