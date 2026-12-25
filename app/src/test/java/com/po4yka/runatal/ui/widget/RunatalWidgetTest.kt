@@ -14,10 +14,14 @@ import com.po4yka.runatal.domain.model.WidgetDisplayMode
 import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.Quote
 import com.po4yka.runatal.domain.repository.QuoteRepository
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -42,6 +46,43 @@ class RunatalWidgetTest {
             assertThat(awaitItem().sizeClass).isEqualTo(WidgetSizeClass.COMPACT)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `a failed preference snapshot retries before resolving the manual selection`() = runTest {
+        val settings = mockk<UserPreferencesRepository>()
+        val quotes = mockk<QuoteRepository>()
+        val selected = Quote(7L, "Selected", "Author", null, null, null)
+        coEvery { quotes.getQuoteById(selected.id) } returns selected
+        var reads = 0
+        every { settings.persistedPreferences } returns flow {
+            if (++reads == 1) throw IOException("disk")
+            emit(UserPreferences(widgetUpdateMode = "manual"))
+        }
+        val snapshot = settings.readWidgetPreferences()
+        val restored = selectWidgetQuote(
+            quotes,
+            WidgetDisplayMode.fromPersistedValue(snapshot.widgetDisplayMode),
+            WidgetUpdateMode.fromPersistedValue(snapshot.widgetUpdateMode),
+            randomRequested = false,
+            cachedId = selected.id
+        )
+        assertThat(reads).isEqualTo(2)
+        assertThat(restored).isEqualTo(selected)
+        coVerify(exactly = 0) { quotes.quoteOfTheDay() }
+    }
+
+    @Test
+    fun `a persistent read failure stops the snapshot instead of returning display defaults`() = runTest {
+        val settings = mockk<UserPreferencesRepository>()
+        var reads = 0
+        every { settings.persistedPreferences } returns flow {
+            reads++
+            throw IOException("disk")
+        }
+        val error = runCatching { settings.readWidgetPreferences() }.exceptionOrNull()
+        assertThat(error).isInstanceOf(IOException::class.java)
+        assertThat(reads).isEqualTo(2)
     }
 
     @Test

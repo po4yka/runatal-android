@@ -70,7 +70,7 @@ class RunatalApplication : Application(), Configuration.Provider {
         super.onCreate()
         applicationScope = CoroutineScope(SupervisorJob() + defaultDispatcher)
         widgetSyncManager = WidgetSyncManager(applicationScope)
-        widgetSyncManager.observePreferences(applicationContext, userPreferencesManager.userPreferencesFlow)
+        widgetSyncManager.observePreferences(applicationContext, userPreferencesManager)
         widgetSyncManager.observeLibrary(applicationContext, quoteRepository.getAllQuotesFlow())
         notificationScheduler.start(applicationScope)
 

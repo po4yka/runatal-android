@@ -4,8 +4,10 @@ import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import com.po4yka.runatal.domain.model.WidgetUpdateMode
 import com.po4yka.runatal.domain.model.UserPreferences
+import com.po4yka.runatal.domain.repository.UserPreferencesRepository
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -16,6 +18,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,7 +48,9 @@ class WidgetSyncManagerTest {
             workScheduler = scheduler,
             updateModeReader = FixedModeReader(WidgetUpdateMode.DAILY)
         )
-        val observer = manager.observePreferences(context, preferences)
+        val repository = mockk<UserPreferencesRepository>()
+        every { repository.persistedPreferences } returns preferences
+        val observer = manager.observePreferences(context, repository)
         runCurrent()
 
         preferences.value = preferences.value.copy(widgetUpdateMode = "manual", selectedFont = "babelstone")
@@ -55,6 +61,46 @@ class WidgetSyncManagerTest {
         assertThat(observedModes).containsExactly("daily", "manual").inOrder()
         assertThat(scheduler.cancelCalls).isEqualTo(1)
         observer.cancel()
+    }
+
+    @Test
+    fun `disk failure never schedules daily work before the manual preference recovers`() = scope.runTest {
+        val scheduler = RecordingScheduler()
+        val runner = RecordingRefreshRunner()
+        val repository = mockk<UserPreferencesRepository>()
+        var reads = 0
+        every { repository.persistedPreferences } returns flow {
+            if (++reads == 1) throw IOException("disk")
+            emit(UserPreferences(widgetUpdateMode = "manual"))
+        }
+        val manager = WidgetSyncManager(backgroundScope, runner, scheduler)
+        manager.observePreferences(context, repository)
+        runCurrent()
+        assertThat(scheduler.enqueuedIntervalHours).isNull()
+        assertThat(scheduler.cancelCalls).isEqualTo(0)
+        assertThat(runner.refreshAllCalls).isEqualTo(0)
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertThat(reads).isEqualTo(2)
+        assertThat(scheduler.cancelCalls).isEqualTo(1)
+        assertThat(scheduler.enqueuedIntervalHours).isNull()
+        assertThat(runner.refreshAllCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `clock broadcast keeps the existing schedule when storage is unavailable`() = scope.runTest {
+        val scheduler = RecordingScheduler()
+        val runner = RecordingRefreshRunner()
+        val unavailable = object : WidgetUpdateModeReader {
+            override suspend fun read(context: Context): WidgetUpdateMode = throw IOException("disk")
+        }
+        WidgetSyncManager(this, runner, scheduler, unavailable)
+            .refreshAndRescheduleAsync(context, clockChanged = true).join()
+
+        assertThat(scheduler.enqueuedIntervalHours).isNull()
+        assertThat(scheduler.cancelCalls).isEqualTo(0)
+        assertThat(runner.refreshAllCalls).isEqualTo(0)
     }
 
     @Test
@@ -215,7 +261,9 @@ class WidgetSyncManagerTest {
             this, RecordingRefreshRunner(), scheduler, FixedModeReader(WidgetUpdateMode.DAILY)
         )
         val preferences = MutableStateFlow(UserPreferences())
-        val observer = manager.observePreferences(context, preferences)
+        val repository = mockk<UserPreferencesRepository>()
+        every { repository.persistedPreferences } returns preferences
+        val observer = manager.observePreferences(context, repository)
         runCurrent()
         preferences.value = preferences.value.copy(selectedFont = "babelstone")
         runCurrent()

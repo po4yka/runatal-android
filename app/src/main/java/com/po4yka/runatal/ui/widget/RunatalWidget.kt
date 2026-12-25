@@ -59,7 +59,6 @@ import dagger.hilt.android.EntryPointAccessors
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -533,7 +532,7 @@ internal class DefaultWidgetStateLoader : WidgetStateLoader {
             WidgetContentLock.mutex.withLock {
                 try {
                     val today = LocalDate.now()
-                    val preferences = preferencesManager.userPreferencesFlow.first()
+                    val preferences = preferencesManager.readWidgetPreferences()
                     val displayMode = WidgetDisplayMode.fromPersistedValue(preferences.widgetDisplayMode)
                     val updateMode = WidgetUpdateMode.fromPersistedValue(preferences.widgetUpdateMode)
                     val randomRequested = WidgetInteractionState.consumeRandomQuoteRequest(widgetKey)
