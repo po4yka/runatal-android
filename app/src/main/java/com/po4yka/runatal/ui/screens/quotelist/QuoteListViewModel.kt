@@ -280,14 +280,14 @@ sealed interface QuoteListEvent {
     data class QuoteMoved(val change: QuoteLifecycleChange) : QuoteListEvent
 }
 
-/** Tab filters for the Library screen: All, Favorites, Custom. */
+/** Library tabs keep stable keys for saved filter preferences. */
 enum class QuoteFilter(
     val displayName: String,
     val persistedValue: String
 ) {
     ALL("All", "all"),
-    FAVORITES("Favorites", "favorites"),
-    USER_CREATED("Custom", "user_created");
+    FAVORITES("Saved", "favorites"),
+    USER_CREATED("Mine", "user_created");
 
     /** @suppress */
     companion object {
