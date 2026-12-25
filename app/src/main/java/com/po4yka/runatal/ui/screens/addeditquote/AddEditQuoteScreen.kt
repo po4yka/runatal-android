@@ -2,6 +2,7 @@
 
 package com.po4yka.runatal.ui.screens.addeditquote
 
+import com.po4yka.runatal.ui.util.CollectWhileResumed
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -44,11 +45,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,15 +111,14 @@ internal fun AddEditQuoteScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    val currentNavigateBack by rememberUpdatedState(onNavigateBack)
+    if (uiState.finished) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME, onEvent = onNavigateBack)
+        return
+    }
 
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is AddEditQuoteEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
-                AddEditQuoteEvent.NavigateBackAfterDelete,
-                AddEditQuoteEvent.NavigateBackAfterEdit -> currentNavigateBack()
-            }
+    CollectWhileResumed(viewModel.events) { event ->
+        when (event) {
+            is AddEditQuoteEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
         }
     }
 
