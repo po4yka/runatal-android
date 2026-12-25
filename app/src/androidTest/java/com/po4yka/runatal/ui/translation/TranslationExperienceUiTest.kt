@@ -240,11 +240,14 @@ class TranslationExperienceUiTest {
         val field = composeRule.onNodeWithTag("translation_input_text")
         val text = "a".repeat(277) + "END"
         field.performTextInput(text)
-        field.performTextInputSelection(TextRange(277)).performTextInput("X")
+        field.performTextInputSelection(TextRange(277))
+        field.performTextInput("X")
         field.assertTextEquals(text)
-        field.performTextInputSelection(TextRange(276, 277)).performTextInput("🌙")
+        field.performTextInputSelection(TextRange(276, 277))
+        field.performTextInput("🌙")
         field.assertTextEquals(text)
-        field.performTextInputSelection(TextRange(275, 277)).performTextInput("🌙Z")
+        field.performTextInputSelection(TextRange(275, 277))
+        field.performTextInput("🌙Z")
         field.assertTextEquals("a".repeat(275) + "🌙END")
     }
 
