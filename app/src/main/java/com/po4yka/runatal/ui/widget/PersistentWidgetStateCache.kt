@@ -23,9 +23,6 @@ internal object PersistentWidgetStateCache {
     private const val CACHE_DIR = "widget_state"
     private const val METADATA_EXTENSION = "json"
     private const val BITMAP_EXTENSION = "png"
-    private const val UNSIGNED_BYTE_MASK = 0xff
-    private const val HEX_PADDING = 0x100
-    private const val HEX_RADIX = 16
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -222,13 +219,17 @@ internal object PersistentWidgetStateCache {
     private fun bitmapFile(context: Context, widgetKey: String): File {
         return File(cacheRoot(context), "${fileKey(widgetKey)}.$BITMAP_EXTENSION")
     }
+}
 
-    private fun fileKey(widgetKey: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val bytes = digest.digest(widgetKey.toByteArray(Charsets.UTF_8))
-        return bytes.joinToString(separator = "") { byte ->
-            ((byte.toInt() and UNSIGNED_BYTE_MASK) + HEX_PADDING).toString(HEX_RADIX).substring(1)
-        }
+private const val UNSIGNED_BYTE_MASK = 0xff
+private const val HEX_PADDING = 0x100
+private const val HEX_RADIX = 16
+
+private fun fileKey(widgetKey: String): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val bytes = digest.digest(widgetKey.toByteArray(Charsets.UTF_8))
+    return bytes.joinToString(separator = "") { byte ->
+        ((byte.toInt() and UNSIGNED_BYTE_MASK) + HEX_PADDING).toString(HEX_RADIX).substring(1)
     }
 }
 
