@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -63,7 +64,29 @@ fun ProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val shareManager = rememberQuoteShareManager()
+    ProfileContent(
+        state = state,
+        onNavigateBack = onNavigateBack,
+        onNavigateToHistory = onNavigateToHistory,
+        onNavigateToSavedRunes = onNavigateToSavedRunes,
+        onShare = {
+            shareManager.shareQuoteText(
+                "I read runes with Runatal. Reading streak: ${state.streakDays} days. " +
+                    "https://github.com/po4yka/runatal-android",
+                "Runatal"
+            )
+        }
+    )
+}
 
+@Composable
+internal fun ProfileContent(
+    state: ProfileUiState,
+    onNavigateBack: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSavedRunes: () -> Unit,
+    onShare: () -> Unit
+) {
     Scaffold(
         topBar = {
             ProfileTopBar(onNavigateBack = onNavigateBack)
@@ -79,54 +102,21 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (state.isLoading) {
-                androidx.compose.material3.CircularProgressIndicator()
-                return@Column
-            }
-            if (state.unavailable) {
-                Text("Profile unavailable. Retrying…")
-                return@Column
-            }
-            ProfileHeroCard(streakDays = state.streakDays, firstReadDate = state.firstReadDate)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StatCard(
-                    icon = Icons.AutoMirrored.Filled.MenuBook,
-                    value = state.totalQuotes,
-                    label = "Quotes",
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    icon = Icons.Default.Favorite,
-                    value = state.favoriteCount,
-                    label = "Favorites",
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    icon = Icons.Default.Folder,
-                    value = state.createdCount,
-                    label = "Created",
-                    modifier = Modifier.weight(1f)
-                )
+            when {
+                state.isLoading -> CircularProgressIndicator()
+                state.unavailable -> Text("Statistics unavailable. Retrying…")
+                else -> ProfileStatistics(state)
             }
 
             ProfileSectionHeader("Account")
-
-            ProfileMenuItem(
-                icon = Icons.Default.Share,
-                title = "Share Profile",
-                subtitle = "Invite friends to Runatal",
-                onClick = {
-                    shareManager.shareQuoteText(
-                        "I read runes with Runatal. Reading streak: ${state.streakDays} days. " +
-                            "https://github.com/po4yka/runatal-android",
-                        "Runatal"
-                    )
-                }
-            )
+            if (!state.isLoading && !state.unavailable) {
+                ProfileMenuItem(
+                    icon = Icons.Default.Share,
+                    title = "Share Profile",
+                    subtitle = "Invite friends to Runatal",
+                    onClick = onShare
+                )
+            }
             ProfileMenuItem(
                 icon = Icons.Default.History,
                 title = "Streak History",
@@ -140,6 +130,35 @@ fun ProfileScreen(
                 onClick = onNavigateToSavedRunes
             )
         }
+    }
+}
+
+@Composable
+private fun ProfileStatistics(state: ProfileUiState) {
+    ProfileHeroCard(streakDays = state.streakDays, firstReadDate = state.firstReadDate)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        StatCard(
+            icon = Icons.AutoMirrored.Filled.MenuBook,
+            value = state.totalQuotes,
+            label = "Quotes",
+            modifier = Modifier.weight(1f)
+        )
+        StatCard(
+            icon = Icons.Default.Favorite,
+            value = state.favoriteCount,
+            label = "Favorites",
+            modifier = Modifier.weight(1f)
+        )
+        StatCard(
+            icon = Icons.Default.Folder,
+            value = state.createdCount,
+            label = "Created",
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
