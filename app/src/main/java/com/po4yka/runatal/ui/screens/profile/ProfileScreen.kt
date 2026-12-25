@@ -79,6 +79,14 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (state.isLoading) {
+                androidx.compose.material3.CircularProgressIndicator()
+                return@Column
+            }
+            if (state.unavailable) {
+                Text("Profile unavailable. Retrying…")
+                return@Column
+            }
             ProfileHeroCard(streakDays = state.streakDays, firstReadDate = state.firstReadDate)
 
             Row(
