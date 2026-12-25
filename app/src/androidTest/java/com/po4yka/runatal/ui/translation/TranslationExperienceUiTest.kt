@@ -208,6 +208,25 @@ class TranslationExperienceUiTest {
         }
     }
 
+    @Test
+    fun inputField_limitsLengthAndClears() {
+        openTranslationScreen()
+
+        composeRule.onNodeWithTag("translation_input_text").performTextInput("a".repeat(300))
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("280 / 280").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Clear").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("translation_secondary_action").performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("0 / 280").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Script").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun openTranslationScreen() {
         dismissOnboardingIfNeeded(composeRule)
 
