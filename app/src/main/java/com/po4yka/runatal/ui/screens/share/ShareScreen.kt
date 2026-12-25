@@ -89,6 +89,7 @@ internal fun ShareScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val quoteShareManager = rememberQuoteShareManager()
     val coroutineScope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -129,13 +130,20 @@ internal fun ShareScreen(
                         author = state.content.author
                     )
                 },
-                onShareAsImage = {
+                exporting = exporting,
+                onShareAsImage = share@{
+                    if (exporting) return@share
+                    exporting = true
                     coroutineScope.launch {
-                        val didShare = quoteShareManager.shareQuoteAsImage(
-                            content = state.content,
-                            template = selectedTemplate,
-                            appearance = selectedAppearance
-                        )
+                        val didShare = try {
+                            quoteShareManager.shareQuoteAsImage(
+                                content = state.content,
+                                template = selectedTemplate,
+                                appearance = selectedAppearance
+                            )
+                        } finally {
+                            exporting = false
+                        }
                         if (!didShare) {
                             snackbarHostState.showSnackbar("Couldn't share image")
                         }
@@ -193,6 +201,7 @@ private fun ShareContent(
     onSelectTemplate: (ShareTemplate) -> Unit,
     onSelectAppearance: (ShareAppearance) -> Unit,
     onShareAsText: () -> Unit,
+    exporting: Boolean,
     onShareAsImage: () -> Unit,
     onCopyQuote: () -> Unit,
     modifier: Modifier = Modifier
@@ -246,7 +255,7 @@ private fun ShareContent(
         )
 
         ShareActions(
-            imageReady = preview is SharePreviewState.Ready,
+            imageReady = !exporting && preview is SharePreviewState.Ready,
             selectedTemplate = selectedTemplate,
             palette = palette,
             shareStyle = shareStyle,

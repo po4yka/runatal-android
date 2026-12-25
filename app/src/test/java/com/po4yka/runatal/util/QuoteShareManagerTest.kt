@@ -13,6 +13,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -51,6 +53,35 @@ class QuoteShareManagerTest {
         assertThat(manager.renderQuoteImage(content, ShareTemplate.CARD, ShareAppearance.DARK)).isNull()
         assertThat(manager.shareQuoteAsImage(content)).isFalse()
         assertThat(shareDir.listFiles().orEmpty()).isEmpty()
+    }
+
+    @Test
+    fun `overlapping exports serialize before cache lookup and publish one complete file`() = runTest {
+        val renderer = mockk<QuoteImageGenerator>()
+        every { renderer.generateQuoteImage(any(), any(), any()) } returns
+            Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = mockk<com.po4yka.runatal.domain.repository.QuoteRepository>()
+        val quote = Quote(1L, "Two requests", "Archivist", null, null, null)
+        val content = QuoteShareContent(quote, RunicScript.ELDER_FUTHARK, "noto", rendering("ᚠ"))
+        val release = CompletableDeferred<Unit>()
+        var reads = 0
+        coEvery { repository.getQuoteById(1L) } coAnswers {
+            reads++
+            release.await()
+            quote
+        }
+        val manager = QuoteShareManager(context, renderer, dispatcher, dispatcher, repository)
+        val first = async(dispatcher) { manager.shareQuoteAsImage(content) }
+        val second = async(dispatcher) { manager.shareQuoteAsImage(content) }
+        assertThat(reads).isEqualTo(1)
+        release.complete(Unit)
+        assertThat(first.await()).isTrue()
+        assertThat(second.await()).isTrue()
+        verify(exactly = 1) { renderer.generateQuoteImage(any(), any(), any()) }
+        val file = shareDir.listFiles().orEmpty().single()
+        assertThat(file.extension).isEqualTo("png")
+        assertThat(file.length()).isGreaterThan(0L)
     }
 
     @Test

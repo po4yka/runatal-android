@@ -15,6 +15,8 @@ import com.po4yka.runatal.di.IoDispatcher
 import com.po4yka.runatal.di.MainDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -34,6 +36,8 @@ class QuoteShareManager @Inject constructor(
     @param:MainDispatcher private val mainDispatcher: CoroutineDispatcher,
     private val quoteRepository: com.po4yka.runatal.domain.repository.QuoteRepository
 ) {
+    private val exportMutex = Mutex()
+
     /** Returns null if the complete quote does not fit the selected template. */
     suspend fun renderQuoteImage(
         content: QuoteShareContent,
@@ -70,6 +74,14 @@ class QuoteShareManager @Inject constructor(
         content: QuoteShareContent,
         template: ShareTemplate = ShareTemplate.CARD,
         appearance: ShareAppearance = ShareAppearance.DARK
+    ): Boolean = exportMutex.withLock {
+        exportImage(content, template, appearance)
+    }
+
+    private suspend fun exportImage(
+        content: QuoteShareContent,
+        template: ShareTemplate,
+        appearance: ShareAppearance
     ): Boolean = withContext(ioDispatcher) {
         try {
             if (!isCurrentContent(content)) return@withContext false
@@ -176,19 +188,19 @@ class QuoteShareManager @Inject constructor(
     }
 
     private fun writeBitmap(bitmap: Bitmap, imageFile: File) {
-        val tempFile = File(imageFile.parentFile, "${imageFile.name}.tmp")
-        FileOutputStream(tempFile).use { outputStream ->
-            val compressed = bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-            if (!compressed) {
-                throw IOException("Failed to encode share image")
+        val tempFile = File.createTempFile("quote-", ".tmp", imageFile.parentFile)
+        try {
+            FileOutputStream(tempFile).use { outputStream ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)) {
+                    throw IOException("Failed to encode share image")
+                }
             }
-        }
-        if (imageFile.exists()) {
-            imageFile.delete()
-        }
-        if (!tempFile.renameTo(imageFile)) {
+            // Both files are on the same filesystem. Keep the old file until publication succeeds.
+            if (!tempFile.renameTo(imageFile)) {
+                throw IOException("Failed to move share image into cache")
+            }
+        } finally {
             tempFile.delete()
-            throw IOException("Failed to move share image into cache")
         }
     }
 
