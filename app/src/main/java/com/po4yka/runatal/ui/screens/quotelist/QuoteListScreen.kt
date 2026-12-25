@@ -1,5 +1,8 @@
 package com.po4yka.runatal.ui.screens.quotelist
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,6 +115,8 @@ internal fun QuoteListScreen(
     val haptics = rememberHapticFeedback()
     val packs: PacksViewModel? = if (showingPacks) hiltViewModel<PacksViewModel>() else null
     val focus = LocalFocusManager.current
+    val compactSearch = WindowInsets.ime.getBottom(LocalDensity.current) > 0 &&
+        LocalWindowInfo.current.containerDpSize.height < 500.dp
     BackHandler(showingPacks) { onShowPacks(false) }
     BackHandler(!showingPacks && uiState.searchQuery.isNotEmpty()) {
         focus.clearFocus()
@@ -150,17 +155,17 @@ internal fun QuoteListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = if (compactSearch) 0.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!compactSearch) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Library", Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.displaySmall)
                 IconButton(onClick = onNavigateToArchive) { Icon(Icons.Default.Archive, "Open archive") }
             }
 
             LibrarySearch(packs, uiState.searchQuery, viewModel::updateSearchQuery)
-            ReadingTabs(
+            if (!compactSearch) ReadingTabs(
                 items = QuoteFilter.entries + listOf(null),
                 current = uiState.currentFilter.takeUnless { showingPacks },
                 onSelect = { filter ->

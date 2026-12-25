@@ -158,6 +158,7 @@ class CoreFlowsUiTest {
 
         composeRule.onNodeWithTag("tab_library").performClick()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("unrelated previous search")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("tab_create").performClick()
 
         composeRule.waitUntil(10_000) {

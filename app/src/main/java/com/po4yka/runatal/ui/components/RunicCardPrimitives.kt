@@ -1,5 +1,9 @@
 package com.po4yka.runatal.ui.components
 
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -111,8 +115,11 @@ fun RunicSearchField(
 ) {
     val colors = MaterialTheme.colorScheme
 
+    val focus = LocalFocusManager.current
     OutlinedTextField(
         value = query,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         onValueChange = onQueryChange,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,

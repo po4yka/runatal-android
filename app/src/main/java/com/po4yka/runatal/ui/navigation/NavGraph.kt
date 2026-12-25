@@ -2,6 +2,11 @@
 
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.MutableState
 import com.po4yka.runatal.ui.screens.quotelist.QuoteFilter
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -117,11 +122,12 @@ fun NavGraph(
         base = motion.shortDurationMillis
     )
 
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val rail = LocalWindowInfo.current.containerDpSize.width >= 600.dp
     Scaffold(
         bottomBar = {
             AnimatedVisibility(
-                visible = showBottomBar && !rail,
+                visible = showBottomBar && !rail && !typing,
                 enter = bottomBarEnterTransition(reducedMotion, bottomBarDuration),
                 exit = bottomBarExitTransition(reducedMotion, bottomBarDuration)
             ) {
@@ -129,7 +135,7 @@ fun NavGraph(
             }
         }
     ) { paddingValues ->
-        Row(Modifier.fillMaxSize().padding(paddingValues).consumeWindowInsets(paddingValues)) {
+        Row(Modifier.fillMaxSize().padding(paddingValues).consumeWindowInsets(paddingValues).imePadding()) {
             if (showBottomBar && rail) TopLevelRail(currentRoute, backStack)
             NavDisplay(
                 backStack = backStack,
@@ -213,10 +219,17 @@ private fun Destination(
     Column(
         modifier.testTag(item.testTag)
             .selectable(active, role = Role.Tab) { switchTopLevelRoute(backStack, item.route) }
-            .padding(vertical = 10.dp),
+            .padding(top = 4.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        HorizontalDivider(
+            modifier = Modifier.width(32.dp).then(
+                if (active) Modifier.testTag("${item.testTag}_indicator") else Modifier
+            ),
+            thickness = 2.dp,
+            color = if (active) ink else Color.Transparent
+        )
         Icon(item.icon, null, Modifier.size(22.dp), tint = ink)
         Text(item.label, style = MaterialTheme.typography.labelMedium, color = ink, textAlign = TextAlign.Center)
     }

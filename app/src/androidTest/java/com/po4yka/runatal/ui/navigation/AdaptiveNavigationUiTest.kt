@@ -48,19 +48,23 @@ class AdaptiveNavigationUiTest {
 
         composeRule.onNodeWithTag("navigation_rail").assertDoesNotExist()
         composeRule.onNodeWithTag("tab_create").assertIsSelected()
+        composeRule.onNodeWithTag("tab_create_indicator", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("add_edit_quote_text").assertExists()
 
         composeRule.runOnIdle { width.value = 600.dp }
         composeRule.onNodeWithTag("navigation_rail").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_create").assertIsSelected()
+        composeRule.onNodeWithTag("tab_create_indicator", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("add_edit_quote_text").assertExists()
         composeRule.onNodeWithTag("tab_library").performClick()
         composeRule.onNodeWithTag("tab_library").assertIsSelected()
+        composeRule.onNodeWithTag("tab_library_indicator", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Mine").assertExists()
 
         composeRule.runOnIdle { width.value = 599.dp }
         composeRule.onNodeWithTag("navigation_rail").assertDoesNotExist()
         composeRule.onNodeWithTag("tab_library").assertIsSelected()
+        composeRule.onNodeWithTag("tab_library_indicator", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Mine").assertExists()
     }
 }
