@@ -22,6 +22,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -46,23 +48,31 @@ internal class NotificationScheduler @Inject constructor(
     fun start(scope: CoroutineScope) {
         publisher.createChannels()
         scope.launch {
-            try {
-                if (preferences.notificationPackCatalogue() == null) {
-                    preferences.markNotificationPackCatalogue(catalogue.fingerprints())
+            while (isActive) {
+                try {
+                    observeSettings()
+                    break
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: IOException) {
+                    Log.e(TAG, "Cannot read notification settings, retrying after cancellation of work", exception)
+                } catch (exception: IllegalStateException) {
+                    Log.e(TAG, "Cannot schedule notifications, retrying after cancellation of work", exception)
                 }
-                combine(preferences.notificationPreferencesFlow.distinctUntilChanged(), publisher.accessChecks) {
-                    prefs, _ -> prefs
-                }.collect { prefs -> synchronize(prefs, publisher.snapshot()) }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: IOException) {
+                // Do not deliver from defaults while the persisted settings are unavailable.
                 cancelAll()
-                Log.e(TAG, "Notification preferences unavailable; delivery stopped", exception)
-            } catch (exception: IllegalStateException) {
-                cancelAll()
-                Log.e(TAG, "Notification scheduling unavailable", exception)
+                delay(RETRY_DELAY_MS)
             }
         }
+    }
+
+    private suspend fun observeSettings() {
+        if (preferences.notificationPackCatalogue() == null) {
+            preferences.markNotificationPackCatalogue(catalogue.fingerprints())
+        }
+        combine(preferences.notificationPreferencesFlow.distinctUntilChanged(), publisher.accessChecks) {
+            prefs, _ -> prefs
+        }.collect { prefs -> synchronize(prefs, publisher.snapshot()) }
     }
 
     suspend fun synchronize(prefs: NotificationPreferencesSnapshot, access: NotificationAccess) {
@@ -136,6 +146,7 @@ internal class NotificationScheduler @Inject constructor(
         const val DAILY_WORK = "daily_quote_notification"
         const val STREAK_WORK = "reading_streak_notification"
         const val PACK_WORK = "bundled_pack_update_notification"
+        private const val RETRY_DELAY_MS = 60_000L
         private const val MORNING_HOUR = 9
         private const val EVENING_HOUR = 20
         private const val TAG = "NotificationScheduler"

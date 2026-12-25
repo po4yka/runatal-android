@@ -42,7 +42,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -198,6 +200,28 @@ class NotificationWorkManagerTest {
         assertThat(activeDailyWork()).isEqualTo(1)
         publisher.refreshAccess()
         runCurrent()
+        assertThat(activeDailyWork()).isEqualTo(1)
+    }
+
+    @Test
+    fun `settings failure cancels delivery until a successful subscription restores it`() = runTest {
+        val settings = observerPreferences()
+        val prefs = preferences.notificationPreferencesFlow.first().copy(packUpdates = false)
+        var subscriptions = 0
+        every { settings.notificationPreferencesFlow } returns flow {
+            if (++subscriptions == 1) throw IOException("storage unavailable")
+            emit(prefs)
+        }
+        val observer = NotificationScheduler(context, settings, publisher, delivery, BundledPackCatalogue())
+        observer.synchronize(prefs, publisher.snapshot())
+        assertThat(activeDailyWork()).isEqualTo(1)
+        observer.start(backgroundScope)
+        runCurrent()
+        assertThat(activeDailyWork()).isEqualTo(0)
+        assertThat(subscriptions).isEqualTo(1)
+        advanceTimeBy(60_000L)
+        runCurrent()
+        assertThat(subscriptions).isEqualTo(2)
         assertThat(activeDailyWork()).isEqualTo(1)
     }
 
