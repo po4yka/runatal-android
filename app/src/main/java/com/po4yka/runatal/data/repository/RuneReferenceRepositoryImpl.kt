@@ -57,7 +57,7 @@ class RuneReferenceRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getRuneById(id: Long): RuneReference? {
-        return runeReferenceDao.getById(id)?.toDomain()
+        return storageRead { runeReferenceDao.getById(id)?.toDomain() }
     }
 
     override suspend fun insertAllRunes(runes: List<RuneReference>) {

@@ -123,6 +123,11 @@ internal class QuoteRepositoryImpl @Inject constructor(
     override suspend fun hideQuote(quoteId: Long): QuoteLifecycleChange =
         moveActive(quoteId, QuoteLifecycleState.HIDDEN)
 
+    override suspend fun isCurrentChange(change: QuoteLifecycleChange): Boolean = storageRead {
+        val row = archivedQuoteDao.getRetainedById(change.quoteId)
+        row?.lifecycleState == change.state.name && row.lifecycleMutationId == change.mutationId
+    }
+
     override suspend fun undoLifecycleChange(change: QuoteLifecycleChange) {
         storageWrite { archivedQuoteDao.undoBatch(listOf(change)) }
     }
@@ -134,7 +139,7 @@ internal class QuoteRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getQuoteById(id: Long): Quote? {
-        return quoteDao.getById(id)?.toDomain()
+        return storageRead { quoteDao.getById(id)?.toDomain() }
     }
 
     /**

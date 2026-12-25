@@ -27,6 +27,16 @@ class RuneReferenceRepositoryImplTest {
     }
 
     @Test
+    fun `getRuneById reports storage errors and preserves cancellation`() = runTest {
+        coEvery { runeReferenceDao.getById(1L) } throws android.database.sqlite.SQLiteException()
+        val failure = runCatching { repository.getRuneById(1L) }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(java.io.IOException::class.java)
+        val cancelled = kotlinx.coroutines.CancellationException("stop")
+        coEvery { runeReferenceDao.getById(1L) } throws cancelled
+        assertThat(runCatching { repository.getRuneById(1L) }.exceptionOrNull()).isSameInstanceAs(cancelled)
+    }
+
+    @Test
     fun `seed synchronizes canonical identities on every call rather than trusting an empty count or memory flag`() = runTest {
         val captured = slot<List<RuneReferenceEntity>>()
         coEvery { runeReferenceDao.seedCanonicalReferences(capture(captured), any()) } returns Unit

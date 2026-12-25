@@ -134,6 +134,10 @@ internal fun QuoteListScreen(
                 viewModel.snackbarHandled(event)
             }
             is QuoteListEvent.QuoteMoved -> {
+                if (!viewModel.canUndo(event.change)) {
+                    viewModel.snackbarHandled(event)
+                    return@CollectWhileResumed
+                }
                 val result = snackbarHostState.showSnackbar(
                     message = event.change.state.moveMessage(),
                     actionLabel = "Undo",

@@ -129,6 +129,13 @@ internal class QuoteListViewModel @Inject constructor(
     }
 
     /** Acknowledge only after the snackbar returns a result. */
+    suspend fun canUndo(change: QuoteLifecycleChange): Boolean = try {
+        quoteRepository.isCurrentChange(change)
+    } catch (exception: IOException) {
+        showLifecycleFailure(exception)
+        false
+    }
+
     fun snackbarHandled(event: QuoteListEvent): Boolean = _events.acknowledge(event)
 
     /** Changes the active tab filter and persists it. */

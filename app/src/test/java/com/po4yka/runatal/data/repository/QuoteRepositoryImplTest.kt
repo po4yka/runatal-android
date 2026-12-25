@@ -99,6 +99,16 @@ class QuoteRepositoryImplTest {
     }
 
     @Test
+    fun `getQuoteById reports storage errors and preserves cancellation`() = runTest {
+        coEvery { quoteDao.getById(1L) } throws android.database.sqlite.SQLiteException()
+        val failure = runCatching { repository.getQuoteById(1L) }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(java.io.IOException::class.java)
+        val cancelled = kotlinx.coroutines.CancellationException("stop")
+        coEvery { quoteDao.getById(1L) } throws cancelled
+        assertThat(runCatching { repository.getQuoteById(1L) }.exceptionOrNull()).isSameInstanceAs(cancelled)
+    }
+
+    @Test
     fun `an edit that preserves quote IDs still invalidates observers`() = runTest {
         every { quoteDao.observeQuoteIdentities() } returns flowOf(listOf(1L), listOf(1L), emptyList())
         assertThat(repository.observeQuoteChanges().toList()).hasSize(3)

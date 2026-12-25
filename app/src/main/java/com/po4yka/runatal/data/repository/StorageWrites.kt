@@ -12,3 +12,11 @@ internal suspend fun <T> storageWrite(block: suspend () -> T): T = try {
     currentCoroutineContext().ensureActive()
     throw IOException("Database write failed.", exception)
 }
+
+/** Use the same recoverable error contract for lookups and writes. */
+internal suspend fun <T> storageRead(block: suspend () -> T): T = try {
+    block()
+} catch (exception: android.database.SQLException) {
+    currentCoroutineContext().ensureActive()
+    throw IOException("Database read failed.", exception)
+}

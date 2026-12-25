@@ -67,6 +67,9 @@ class RuneDetailViewModel @AssistedInject constructor(
                 } else {
                     _uiState.value = RuneDetailUiState.Error("Rune not found")
                 }
+            } catch (e: android.database.SQLException) {
+                Log.e(TAG, "Rune observation failed", e)
+                _uiState.value = RuneDetailUiState.Error("Cannot load this rune. Try again.")
             } catch (e: IOException) {
                 Log.e(TAG, "IO error loading rune", e)
                 _uiState.value = RuneDetailUiState.Error("Go back to Runes and open this entry again.")
