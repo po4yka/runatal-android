@@ -100,6 +100,7 @@ internal object PersistentWidgetStateCache {
             return null
         }
 
+        val mode = WidgetDisplayMode.entries.firstOrNull { it.name == record.displayMode } ?: return null
         val runicBitmap = loadBitmap(
             context = context,
             widgetKey = widgetKey,
@@ -117,7 +118,7 @@ internal object PersistentWidgetStateCache {
             updateModeLabel = record.updateModeLabel,
             palette = palette,
             sizeClass = sizeClass,
-            displayMode = WidgetDisplayMode.valueOf(record.displayMode),
+            displayMode = mode,
             updateMode = WidgetUpdateMode.fromPersistedValue(record.updateModePreference),
             isLoading = false,
             error = record.error
