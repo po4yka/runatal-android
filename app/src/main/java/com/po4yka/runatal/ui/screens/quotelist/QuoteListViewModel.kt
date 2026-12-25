@@ -70,7 +70,10 @@ internal class QuoteListViewModel @Inject constructor(
     init {
         viewModelScope.launch { persistSearchUpdates() }
         observer = viewModelScope.launch {
-            restorePersistedFilters()
+            // Restore filters only on the first load. A retry must keep edits made during the outage.
+            val prefs = userPreferencesManager.userPreferencesFlow.first()
+            if (!filterWasChanged) currentFilter.value = QuoteFilter.fromPersistedValue(prefs.quoteListFilter)
+            if (pendingSearchWrite.value == null) searchQuery.value = prefs.quoteSearchQuery
             observeQuotes()
         }
     }
@@ -236,12 +239,6 @@ internal class QuoteListViewModel @Inject constructor(
     }
 
     private data class SearchWrite(val query: String, val generation: Long)
-
-    private suspend fun restorePersistedFilters() {
-        val prefs = userPreferencesManager.userPreferencesFlow.first()
-        if (!filterWasChanged) currentFilter.value = QuoteFilter.fromPersistedValue(prefs.quoteListFilter)
-        if (pendingSearchWrite.value == null) searchQuery.value = prefs.quoteSearchQuery
-    }
 }
 
 private data class QuoteListSourceState(
