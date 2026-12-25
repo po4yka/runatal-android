@@ -95,7 +95,7 @@ Before you change translation code or data, read `docs/translation/IMPLEMENTED_A
 - Names use backticks: `` `transliterate f to FEHU`() ``. Assertions use Truth, mocks use MockK and Flow tests use Turbine.
 - Put a test in the same package as its class.
 - ViewModel tests use `Dispatchers.setMain(StandardTestDispatcher())` in `@Before` and `Dispatchers.resetMain()` in `@After`. Advance the scheduler explicitly.
-- Robolectric tests use `@Config(application = Application::class)`. If they start `RunatalApplication`, it seeds data and schedules work. Database tests also use `sdk = [34]` and `@SQLiteMode(SQLiteMode.Mode.NATIVE)`.
+- Robolectric tests use `@Config(application = Application::class)`. If they start `RunatalApplication`, it seeds data and schedules work. Database tests use `sdk = [34]` and the default native SQLite engine in Robolectric 4.18. Do not add the deprecated `@SQLiteMode` annotation.
 - The two coverage gates count JVM tests only. Their thresholds are in `app/build.gradle.kts`. All other coverage is reported and does not block CI.
 
 ## Git

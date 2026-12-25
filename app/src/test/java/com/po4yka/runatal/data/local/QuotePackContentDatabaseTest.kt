@@ -26,12 +26,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Real generated Room transactions and native SQLite, rather than a mock membership flag. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class QuotePackContentDatabaseTest {
     private lateinit var database: RunatalDatabase
     private lateinit var repository: QuotePackRepositoryImpl

@@ -19,12 +19,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Validates deduplication and row preservation against the exported v9 schema and generated Room v10. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class TranslationCacheKeyMigrationTest {
 
     private val context = RuntimeEnvironment.getApplication()

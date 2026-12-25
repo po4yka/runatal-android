@@ -55,12 +55,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Real WorkManager test driver executes the concrete worker and Android notification API. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class NotificationWorkManagerTest {
     private lateinit var context: Context
     private lateinit var preferences: UserPreferencesManager

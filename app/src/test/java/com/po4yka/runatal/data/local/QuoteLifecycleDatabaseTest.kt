@@ -28,12 +28,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Exercises persisted lifecycle commands and all metadata retention with native Room/SQLite. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class QuoteLifecycleDatabaseTest {
     private val context = RuntimeEnvironment.getApplication()
     private val databaseName = "quote-lifecycle.db"

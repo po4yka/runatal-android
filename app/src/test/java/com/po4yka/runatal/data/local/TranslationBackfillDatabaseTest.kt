@@ -36,12 +36,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.SQLiteMode
 
 /** Native database and actual bundled engines exercise dirty edits, restores and completed refusals. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class TranslationBackfillDatabaseTest {
     private val context = RuntimeEnvironment.getApplication()
     private val databaseName = "dirty-backfill.db"
