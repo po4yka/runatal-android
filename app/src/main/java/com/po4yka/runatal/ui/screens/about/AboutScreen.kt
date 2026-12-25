@@ -19,12 +19,18 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,19 +90,7 @@ fun AboutScreen(
                 }
             )
 
-            AboutLinkCard(
-                title = "Privacy Policy",
-                subtitle = "runatal.app/privacy",
-                leadingIcon = Icons.Filled.Description,
-                onClick = {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "https://runatal.app/privacy".toUri()
-                        )
-                    )
-                }
-            )
+            PrivacyPolicy()
 
             AboutLinkCard(
                 title = "Acknowledgments",
@@ -117,6 +111,39 @@ fun AboutScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun PrivacyPolicy() {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    RunicArticleLinkCard(
+        title = "Privacy Policy",
+        description = if (expanded) "Hide policy" else "Read on this device",
+        leadingIcon = Icons.Filled.Description,
+        trailingIcon = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+        onClick = { expanded = !expanded }
+    )
+    if (expanded) {
+        RunicArticleCard {
+            Text(
+                text = "Runatal works offline. It stores your quotes, translations, favorites, reading history, " +
+                    "search filters and settings on this device. It does not send them to a Runatal server."
+            )
+            Text(
+                text = "Android may back up your database and settings or transfer them to another device. " +
+                    "You can manage backups in Android settings."
+            )
+            Text(
+                text = "Widgets and notifications can show quotes outside the app. Copy puts text on the system " +
+                    "clipboard. Share gives the app you choose access to the text or image. " +
+                    "Runatal keeps exported images in its temporary cache."
+            )
+            Text(
+                text = "Empty Trash permanently deletes quotes in the trash. Clear app storage in Android " +
+                    "settings to remove all local data. This does not remove copies you shared or backed up."
+            )
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onChildren
@@ -79,6 +80,22 @@ class CoreFlowsUiTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Quote copied").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun settingsScreen_opensPrivacyPolicyInsideTheApp() {
+        dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNode(hasText("About") and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Privacy Policy").fetchSemanticsNodes().isNotEmpty()
+        }
+        val policy = composeRule.onNodeWithText("Privacy Policy")
+        policy.performScrollTo().performClick()
+        composeRule.onNodeWithText("Runatal works offline.", substring = true).performScrollTo()
+        composeRule.onNodeWithText("Android may back up", substring = true).performScrollTo()
+        policy.performScrollTo().performClick()
+        composeRule.onNodeWithText("Runatal works offline.", substring = true).assertDoesNotExist()
     }
 
     @Test
