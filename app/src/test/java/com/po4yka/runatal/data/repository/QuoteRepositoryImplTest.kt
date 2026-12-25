@@ -15,6 +15,7 @@ import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -94,6 +95,12 @@ class QuoteRepositoryImplTest {
     @After
     fun tearDown() {
         clearAllMocks()
+    }
+
+    @Test
+    fun `an edit that preserves quote IDs still invalidates observers`() = runTest {
+        every { quoteDao.observeQuoteIdentities() } returns flowOf(listOf(1L), listOf(1L), emptyList())
+        assertThat(repository.observeQuoteChanges().toList()).hasSize(3)
     }
 
     // ==================== Seed Logic Tests ====================

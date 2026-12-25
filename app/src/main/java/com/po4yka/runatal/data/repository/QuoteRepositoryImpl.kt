@@ -12,6 +12,7 @@ import com.po4yka.runatal.domain.repository.QuoteRepository
 import com.po4yka.runatal.util.TimeProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import com.po4yka.runatal.domain.translation.TranslationMode
 import com.po4yka.runatal.domain.translation.TranslationFidelity
 import com.po4yka.runatal.domain.translation.YoungerFutharkVariant
@@ -31,7 +32,7 @@ internal class QuoteRepositoryImpl @Inject constructor(
     private val archivedQuoteDao: ArchivedQuoteDao
 ) : QuoteRepository {
 
-    override fun observeQuoteChanges(): Flow<Unit> = quoteDao.observeQuoteIdentities().map { Unit }
+    override fun observeQuoteChanges(): Flow<Unit> = quoteDao.observeQuoteIdentities().transform { emit(Unit) }
 
     override suspend fun seedIfNeeded() {
         quoteDao.seedCanonicalQuotes(QuoteSeedData.getCanonicalQuotes())
