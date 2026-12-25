@@ -1,5 +1,6 @@
 package com.po4yka.runatal.ui.navigation
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -49,6 +50,28 @@ class QuoteLifecycleUiTest {
         composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("quote_list_lazy").performScrollToNode(hasText(text))
         composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    @Test
+    fun library_readerUpdatesTodayAndHideRemovesTheRecentEntry() {
+        val text = "Recently read ${System.nanoTime()}"
+        createQuote(text)
+        composeRule.onNodeWithText(text).performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription("Share quote").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithTag("tab_today").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("tab_library").performClick()
+        openActions(text)
+        composeRule.onNodeWithText("Hide quote").performScrollTo().performClick()
+        waitUntilAbsent(text)
+        composeRule.onNodeWithTag("tab_today").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("View full quote history").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(text).assertDoesNotExist()
     }
 
     @Test

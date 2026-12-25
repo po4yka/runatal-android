@@ -152,6 +152,28 @@ class CoreFlowsUiTest {
     }
 
     @Test
+    fun installedPack_opensItsActiveQuoteInReader() {
+        dismissOnboardingIfNeeded(composeRule)
+        composeRule.onNodeWithTag("tab_library").performClick()
+        composeRule.onNodeWithText("Packs").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Elder Voices")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Elder Voices").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Elder Voices").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("4 of 4 in Library", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Wealth must be shared", substring = true).performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription("Share quote").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("Wealth must be shared", substring = true).assertExists()
+    }
+
+    @Test
     fun createTab_canCreateQuote_andOpenItFromLibrary() {
         val quoteText = "Create flow quote ${System.currentTimeMillis()}"
         val quoteAuthor = "Create Flow"
