@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.screens.about
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,6 +60,7 @@ fun AboutScreen(
     val context = LocalContext.current
     val versionName = remember { BuildConfig.VERSION_NAME }
     val versionCode = remember { BuildConfig.VERSION_CODE }
+    var showSourceAddress by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -81,14 +85,14 @@ fun AboutScreen(
 
             AboutLinkCard(
                 title = "Source Code",
-                subtitle = "github.com/po4yka/runatal-android",
+                subtitle = SOURCE_URL.removePrefix("https://"),
                 leadingIcon = Icons.Filled.Code,
-                onClick = {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, "https://github.com/po4yka/runatal-android".toUri())
-                    )
-                }
+                onClick = { showSourceAddress = !openSourceRepository(context) }
             )
+            if (showSourceAddress) {
+                Text("Cannot open the link. Copy this address to a browser.")
+                SelectionContainer { Text(SOURCE_URL) }
+            }
 
             PrivacyPolicy()
 
@@ -113,6 +117,18 @@ fun AboutScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+}
+
+private const val SOURCE_URL = "https://github.com/po4yka/runatal-android"
+
+/** Let the user copy the URL if a browser is unavailable or blocked. */
+internal fun openSourceRepository(context: Context): Boolean = try {
+    context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
 }
 
 @Composable
