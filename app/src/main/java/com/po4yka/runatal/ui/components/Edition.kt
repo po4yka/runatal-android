@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.sp
 import com.po4yka.runatal.R
 import com.po4yka.runatal.domain.model.RunicScript
 import com.po4yka.runatal.domain.model.displayName
-import java.util.Locale
 
 /** Publisher's mark, drawn separately from the glyphs in the text. */
 @Composable
@@ -99,7 +99,7 @@ internal fun LakeIllustration(modifier: Modifier = Modifier) {
 @Composable
 internal fun ReadingLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(Locale.getDefault()),
+        text.uppercase(LocalLocale.current.platformLocale),
         modifier = modifier,
         style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant

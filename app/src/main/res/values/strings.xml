@@ -2,9 +2,6 @@
 <resources>
     <string name="app_name">Runatal</string>
     <string name="settings">Settings</string>
-    <string name="script_elder_futhark">Elder Futhark</string>
-    <string name="script_younger_futhark">Younger Futhark</string>
-    <string name="script_cirth">Cirth (Angerthas)</string>
     <string name="widget_description">Daily runic quote widget</string>
 
     <string name="settings_show_transliteration_title">Show original</string>

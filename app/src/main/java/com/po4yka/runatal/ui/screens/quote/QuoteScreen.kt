@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -65,7 +66,6 @@ import com.po4yka.runatal.ui.screens.share.ShareUiState
 import com.po4yka.runatal.ui.screens.share.ShareViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
@@ -231,7 +231,7 @@ private fun TodayPage(
     onNavigateToHistory: () -> Unit
 ) {
     val content = QuoteShareContent(state.quote, state.selectedScript, state.selectedFont, state.rendering)
-    val today = calendarDay.format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()))
+    val today = calendarDay.format(DateTimeFormatter.ofPattern("d MMMM", LocalLocale.current.platformLocale))
     BoxWithConstraints(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
         val study = state.wordByWordEnabled && state.showTransliteration && state.rendering.wordBreakdown.isNotEmpty()
         val drawPrint = maxHeight >= 540.dp && LocalDensity.current.fontScale < 1.5f &&
