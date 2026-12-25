@@ -1,5 +1,7 @@
 package com.po4yka.runatal.ui.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -108,7 +110,7 @@ class WidgetSyncManager internal constructor(
 
     private suspend fun schedule(context: Context, updateMode: WidgetUpdateMode) {
         val intervalHours = updateMode.intervalHours
-        if (intervalHours == null) {
+        if (intervalHours == null || !workScheduler.hasWidgets(context)) {
             workScheduler.cancel(context)
             return
         }
@@ -116,6 +118,8 @@ class WidgetSyncManager internal constructor(
         val nextHour = (now.hour / intervalHours + 1) * intervalHours
         val next = now.toLocalDate().atStartOfDay().plusHours(nextHour.toLong()).atZone(now.zone)
         workScheduler.enqueuePeriodicRefresh(context, intervalHours.toLong(), next.toInstant())
+        // The host can remove the last instance while the enqueue operation is in flight.
+        if (!workScheduler.hasWidgets(context)) workScheduler.cancel(context)
     }
 }
 
@@ -133,12 +137,20 @@ private fun UserPreferences.widgetPreferences() = UserPreferences(
 )
 
 internal interface WidgetWorkScheduler {
+    fun hasWidgets(context: Context): Boolean
+
     suspend fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, next: Instant)
 
     fun cancel(context: Context)
 }
 
 internal object WorkManagerWidgetWorkScheduler : WidgetWorkScheduler {
+    override fun hasWidgets(context: Context): Boolean {
+        val manager = context.getSystemService(AppWidgetManager::class.java) ?: return false
+        val provider = ComponentName(context, RunatalWidgetReceiver::class.java)
+        return manager.getAppWidgetIds(provider).isNotEmpty()
+    }
+
     override suspend fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, next: Instant) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)

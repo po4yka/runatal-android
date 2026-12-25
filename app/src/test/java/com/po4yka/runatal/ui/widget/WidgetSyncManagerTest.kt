@@ -208,6 +208,39 @@ class WidgetSyncManagerTest {
         }
     }
 
+    @Test
+    fun `startup and preference changes do not revive periodic work after the last widget is removed`() = scope.runTest {
+        val scheduler = RecordingScheduler().apply { installed = false }
+        val manager = WidgetSyncManager(
+            this, RecordingRefreshRunner(), scheduler, FixedModeReader(WidgetUpdateMode.DAILY)
+        )
+        val preferences = MutableStateFlow(UserPreferences())
+        val observer = manager.observePreferences(context, preferences)
+        runCurrent()
+        preferences.value = preferences.value.copy(selectedFont = "babelstone")
+        runCurrent()
+        manager.refreshAndRescheduleAsync(context, clockChanged = true)
+        runCurrent()
+        assertThat(scheduler.cancelCalls).isEqualTo(3)
+        assertThat(scheduler.next).isNull()
+        scheduler.installed = true
+        manager.refreshAndRescheduleAsync(context)
+        runCurrent()
+        assertThat(scheduler.next).isNotNull()
+        observer.cancel()
+    }
+
+    @Test
+    fun `removal during enqueue cancels the pending work`() = scope.runTest {
+        val scheduler = RecordingScheduler().apply { removeDuringEnqueue = true }
+        val manager = WidgetSyncManager(
+            this, RecordingRefreshRunner(), scheduler, FixedModeReader(WidgetUpdateMode.DAILY)
+        )
+        manager.reschedule(context)
+        assertThat(scheduler.enqueuedIntervalHours).isEqualTo(24L)
+        assertThat(scheduler.cancelCalls).isEqualTo(1)
+    }
+
     private fun fixedClock(instant: String): Clock {
         return Clock.fixed(Instant.parse(instant), ZoneId.of("UTC"))
     }
@@ -226,10 +259,15 @@ class WidgetSyncManagerTest {
         var enqueuedIntervalHours: Long? = null
         var next: Instant? = null
         var cancelCalls = 0
+        var installed = true
+        var removeDuringEnqueue = false
+
+        override fun hasWidgets(context: Context) = installed
 
         override suspend fun enqueuePeriodicRefresh(context: Context, intervalHours: Long, next: Instant) {
             enqueuedIntervalHours = intervalHours
             this.next = next
+            if (removeDuringEnqueue) installed = false
         }
 
         override fun cancel(context: Context) {
