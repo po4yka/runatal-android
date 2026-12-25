@@ -178,6 +178,20 @@ internal object PersistentWidgetStateCache {
         record.quoteId.takeIf { record.dateEpochDay == date.toEpochDay() && it > 0 }
     }.getOrNull()
 
+    /** Delete metadata and its bitmap together when the quote leaves the active library. */
+    fun retainQuotes(context: Context, ids: Set<Long>) {
+        val directory = cacheRoot(context)
+        directory.listFiles { file -> file.extension == METADATA_EXTENSION }?.forEach { file ->
+            val id = runCatching {
+                json.decodeFromString(CacheRecord.serializer(), file.readText()).quoteId
+            }.getOrNull()
+            if (id == null || id !in ids) {
+                file.delete()
+                File(directory, "${file.nameWithoutExtension}.$BITMAP_EXTENSION").delete()
+            }
+        }
+    }
+
     fun clear(context: Context, widgetKey: String) {
         metadataFile(context, widgetKey).delete()
         bitmapFile(context, widgetKey).delete()

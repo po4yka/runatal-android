@@ -45,13 +45,19 @@ class WidgetSyncManager internal constructor(
         }
     }
 
-    /** Invalidates both cache layers after committed source changes, including edits and deletions. */
+    /** Keep active selections. The loader checks each rendered snapshot against the current quote. */
     fun observeLibrary(context: Context, quotes: Flow<List<Quote>>): Job = scope.launch {
-        quotes.distinctUntilChanged().collect {
+        var previousIds: Set<Long>? = null
+        quotes.map { library ->
+            library.associateBy({ it.id }, { if (it.isFavorite) it.copy(isFavorite = false) else it })
+        }.distinctUntilChanged().collect { current ->
+            // An ID that left the active library cannot carry its old snapshot into a new selection.
+            val retained = previousIds?.intersect(current.keys) ?: current.keys
             WidgetContentLock.mutex.withLock {
-                WidgetStateCache.clear()
-                PersistentWidgetStateCache.clear(context.applicationContext)
+                WidgetStateCache.retainQuotes(retained)
+                PersistentWidgetStateCache.retainQuotes(context.applicationContext, retained)
             }
+            previousIds = current.keys
             refreshRunner.refreshAll(context.applicationContext)
         }
     }

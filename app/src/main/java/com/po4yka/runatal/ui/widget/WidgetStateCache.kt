@@ -88,6 +88,11 @@ object WidgetStateCache {
     fun quoteId(widgetKey: String, date: LocalDate): Long? = cache[widgetKey]
         ?.takeIf { it.date == date }?.state?.quoteId?.takeIf { it > 0 }
 
+    /** Discard selections that are no longer in the active library. */
+    internal fun retainQuotes(ids: Set<Long>) {
+        cache.entries.removeIf { it.value.state.quoteId !in ids }
+    }
+
     /** Removes the cached state for a single widget. */
     fun clear(widgetKey: String) {
         cache.remove(widgetKey)

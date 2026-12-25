@@ -33,6 +33,36 @@ class WidgetLibraryInvalidationTest {
     }
 
     @Test
+    fun `startup and unrelated writes preserve a selection until its source disappears`() = runTest {
+        val selected = Quote(7, "Selected", "Author", "ᚠ", null, null)
+        val other = selected.copy(id = 8)
+        val quotes = MutableStateFlow(listOf(selected, other))
+        val state = WidgetState(quoteId = selected.id, latinText = selected.textLatin, author = selected.author)
+        WidgetStateCache.put("widget", date, preferences, 300, 151, "test", state)
+        PersistentWidgetStateCache.put(context, "widget", date, preferences, 300, 151, "test", state, null)
+        var refreshes = 0
+        val manager = WidgetSyncManager(backgroundScope, refreshRunner = object : WidgetRefreshRunner {
+            override suspend fun refreshAll(context: Context) { refreshes++ }
+            override suspend fun refresh(context: Context, glanceId: GlanceId) = Unit
+        })
+        val observer = manager.observeLibrary(context, quotes)
+        runCurrent()
+        quotes.value = listOf(selected.copy(isFavorite = true), other)
+        runCurrent()
+        assertThat(refreshes).isEqualTo(1)
+        quotes.value = listOf(selected, other.copy(textLatin = "Edited"))
+        runCurrent()
+        assertThat(WidgetStateCache.quoteId("widget", date)).isEqualTo(selected.id)
+        assertThat(PersistentWidgetStateCache.quoteId(context, "widget", date)).isEqualTo(selected.id)
+        quotes.value = listOf(other)
+        runCurrent()
+        assertThat(WidgetStateCache.quoteId("widget", date)).isNull()
+        assertThat(PersistentWidgetStateCache.quoteId(context, "widget", date)).isNull()
+        assertThat(refreshes).isEqualTo(3)
+        observer.cancel()
+    }
+
+    @Test
     fun `committed source change invalidates snapshots after an older loader finishes`() = runTest {
         val quotes = MutableStateFlow(emptyList<Quote>())
         var refreshes = 0
