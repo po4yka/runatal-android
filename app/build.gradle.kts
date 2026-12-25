@@ -139,6 +139,9 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 requests kotlin-metadata-jvm 2.3.21, which cannot read Kotlin 2.5. Remove when Hilt updates it.
+    ksp(libs.kotlin.metadata.jvm)
+    annotationProcessor(libs.kotlin.metadata.jvm)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.hilt.work)
